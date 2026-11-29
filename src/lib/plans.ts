@@ -1,10 +1,29 @@
 import { getCurrentWeekDates, parseDateParts, type WeekDayInfo } from './dates';
+import type {
+  MonthlyOrdinal,
+  Plan,
+  PlanRoutine,
+  PlanRoutineInput,
+  RoutineFrequency,
+} from '../data/types';
 
 export type PlannerWeekChoice = 'this' | 'next';
 
+const DAY_MS = 86400000;
+const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const LONG_WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
 export function addDays(dateStr: string, days: number): string {
   const { year, month, day } = parseDateParts(dateStr);
-  const utc = Date.UTC(year, month - 1, day) + days * 86400000;
+  const utc = Date.UTC(year, month - 1, day) + days * DAY_MS;
   const d = new Date(utc);
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, '0');
@@ -12,25 +31,326 @@ export function addDays(dateStr: string, days: number): string {
   return `${y}-${m}-${dayStr}`;
 }
 
+export function getWeekday(dateStr: string): number {
+  const { year, month, day } = parseDateParts(dateStr);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+export function getSundayOfWeek(dateStr: string): string {
+  return addDays(dateStr, -getWeekday(dateStr));
+}
+
+export function getPlannerWeekDatesByOffset(
+  memberToday: string,
+  weekOffset: number
+): WeekDayInfo[] {
+  return getCurrentWeekDates(addDays(memberToday, weekOffset * 7));
+}
+
 export function getPlannerWeekDates(
   memberToday: string,
   which: 'prev' | PlannerWeekChoice
 ): WeekDayInfo[] {
-  const offset = which === 'prev' ? -7 : which === 'next' ? 7 : 0;
-  return getCurrentWeekDates(addDays(memberToday, offset));
+  const offset = which === 'prev' ? -1 : which === 'next' ? 1 : 0;
+  return getPlannerWeekDatesByOffset(memberToday, offset);
 }
 
-export function getPlannerFetchRange(memberToday: string): {
+export function getPlannerFetchRange(
+  memberToday: string,
+  centerOffset = 0
+): {
   startDate: string;
   endDate: string;
 } {
-  const thisWeek = getCurrentWeekDates(memberToday);
-  const sunday = thisWeek[0].date;
-  // Pad by 1 day on each side so members in other time zones are always covered
+  const centerWeek = getPlannerWeekDatesByOffset(memberToday, centerOffset);
+  const sunday = centerWeek[0].date;
+  // Cover 2 weeks before through 2 weeks after the viewed week, plus 1-day TZ padding
   return {
-    startDate: addDays(sunday, -8),
-    endDate: addDays(sunday, 14),
+    startDate: addDays(sunday, -15),
+    endDate: addDays(sunday, 21),
   };
+}
+
+export function formatPlanMonthDay(dateStr: string): string {
+  const { year, month, day } = parseDateParts(dateStr);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  return d.toLocaleDateString('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function formatPlannerWeekHeading(
+  weekDays: ReadonlyArray<WeekDayInfo>,
+  weekOffset: number,
+  todayDate: string
+): { title: string; range: string } {
+  let title: string;
+  if (weekOffset === 0) {
+    title = 'This week';
+  } else if (weekOffset === 1) {
+    title = 'Next week';
+  } else if (weekOffset === -1) {
+    title = 'Last week';
+  } else if (weekOffset > 1) {
+    title = `In ${weekOffset} weeks`;
+  } else {
+    title = `${Math.abs(weekOffset)} weeks ago`;
+  }
+
+  const first = weekDays[0]?.date ?? todayDate;
+  const last = weekDays[weekDays.length - 1]?.date ?? todayDate;
+  const startParts = parseDateParts(first);
+  const endParts = parseDateParts(last);
+  const todayYear = parseDateParts(todayDate).year;
+
+  const startLabel = formatPlanMonthDay(first);
+  const endDateObj = new Date(Date.UTC(endParts.year, endParts.month - 1, endParts.day));
+  const endLabel =
+    startParts.month === endParts.month && startParts.year === endParts.year
+      ? String(endParts.day)
+      : endDateObj.toLocaleDateString('en-US', {
+          timeZone: 'UTC',
+          month: 'short',
+          day: 'numeric',
+        });
+
+  const yearSuffix =
+    endParts.year !== todayYear || startParts.year !== todayYear
+      ? `, ${endParts.year}`
+      : '';
+
+  return {
+    title,
+    range: `${startLabel} – ${endLabel}${yearSuffix}`,
+  };
+}
+
+export function getEffectiveRoutineStartDate(
+  startDate: string | null | undefined,
+  todayDate: string,
+  frequency: RoutineFrequency
+): string {
+  if (!startDate) return todayDate;
+  if (startDate >= todayDate) return startDate;
+
+  if (frequency === 'biweekly') {
+    const todaySunday = getSundayOfWeek(todayDate);
+    const startSunday = getSundayOfWeek(startDate);
+    const todayParts = parseDateParts(todaySunday);
+    const startParts = parseDateParts(startSunday);
+    const diffDays = Math.round(
+      (Date.UTC(todayParts.year, todayParts.month - 1, todayParts.day) -
+        Date.UTC(startParts.year, startParts.month - 1, startParts.day)) /
+        DAY_MS
+    );
+    if (diffDays % 14 === 0) {
+      return todayDate;
+    }
+    return addDays(todaySunday, 7);
+  }
+
+  return todayDate;
+}
+
+export function routineMatchesDate(
+  routine: Pick<PlanRoutine, 'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate'>,
+  dateStr: string
+): boolean {
+  if (dateStr < routine.startDate) {
+    return false;
+  }
+
+  const dow = getWeekday(dateStr);
+  if (!routine.weekdays.includes(dow)) {
+    return false;
+  }
+
+  if (routine.frequency === 'weekly') {
+    return true;
+  }
+
+  if (routine.frequency === 'biweekly') {
+    const targetSunday = getSundayOfWeek(dateStr);
+    const startSunday = getSundayOfWeek(routine.startDate);
+    const targetParts = parseDateParts(targetSunday);
+    const startParts = parseDateParts(startSunday);
+    const diffDays = Math.round(
+      (Date.UTC(targetParts.year, targetParts.month - 1, targetParts.day) -
+        Date.UTC(startParts.year, startParts.month - 1, startParts.day)) /
+        DAY_MS
+    );
+    return diffDays % 14 === 0;
+  }
+
+  if (routine.frequency === 'monthly') {
+    if (routine.monthlyOrdinal === -1) {
+      return addDays(dateStr, 7).slice(5, 7) !== dateStr.slice(5, 7);
+    }
+    const { day } = parseDateParts(dateStr);
+    const nth = Math.floor((day - 1) / 7) + 1;
+    return nth === routine.monthlyOrdinal;
+  }
+
+  return false;
+}
+
+export interface ResolvedDatePlan {
+  text: string | null;
+  source: 'none' | 'routine' | 'override' | 'skip';
+  routineText: string | null;
+  matchingRoutines: PlanRoutine[];
+}
+
+export function resolvePlanForDate(
+  dateStr: string,
+  memberPlansByDate: ReadonlyMap<string, Pick<Plan, 'text' | 'isSkip'>>,
+  memberRoutines: ReadonlyArray<PlanRoutine>
+): ResolvedDatePlan {
+  const matchingRoutines = memberRoutines.filter((r) => routineMatchesDate(r, dateStr));
+  const routineText =
+    matchingRoutines.length > 0
+      ? matchingRoutines.map((r) => r.text).join(', ')
+      : null;
+
+  const entry = memberPlansByDate.get(dateStr);
+  if (entry) {
+    if (entry.isSkip) {
+      return {
+        text: null,
+        source: 'skip',
+        routineText,
+        matchingRoutines,
+      };
+    }
+    const clean = entry.text.trim();
+    if (clean.length > 0) {
+      return {
+        text: clean,
+        source: 'override',
+        routineText,
+        matchingRoutines,
+      };
+    }
+  }
+
+  if (routineText) {
+    return {
+      text: routineText,
+      source: 'routine',
+      routineText,
+      matchingRoutines,
+    };
+  }
+
+  return {
+    text: null,
+    source: 'none',
+    routineText: null,
+    matchingRoutines: [],
+  };
+}
+
+export function getOrdinalOfDateInMonth(dateStr: string): MonthlyOrdinal {
+  const { day } = parseDateParts(dateStr);
+  const nth = Math.floor((day - 1) / 7) + 1;
+  if (nth >= 5) {
+    return -1;
+  }
+  return nth as 1 | 2 | 3 | 4;
+}
+
+export function formatMonthlyOrdinal(ordinal: MonthlyOrdinal): string {
+  switch (ordinal) {
+    case 1:
+      return '1st';
+    case 2:
+      return '2nd';
+    case 3:
+      return '3rd';
+    case 4:
+      return '4th';
+    case -1:
+      return 'Last';
+  }
+}
+
+export function formatRoutineScheduleSummary(
+  routine: Pick<PlanRoutine, 'frequency' | 'weekdays' | 'monthlyOrdinal'>
+): string {
+  const sortedDays = [...routine.weekdays].sort((a, b) => a - b);
+  if (routine.frequency === 'monthly') {
+    const dayIdx = sortedDays[0] ?? 0;
+    const ordLabel = formatMonthlyOrdinal(routine.monthlyOrdinal ?? 1);
+    return `Monthly · ${ordLabel} ${LONG_WEEKDAYS[dayIdx]}`;
+  }
+
+  const dayList =
+    sortedDays.length === 7
+      ? 'Every day'
+      : sortedDays.map((d) => SHORT_WEEKDAYS[d]).join(', ');
+  const prefix = routine.frequency === 'weekly' ? 'Every week' : 'Every 2 weeks';
+  return `${prefix} · ${dayList}`;
+}
+
+export function formatRoutineSourceCaption(
+  matchingRoutines: ReadonlyArray<Pick<PlanRoutine, 'frequency'>>
+): string {
+  if (matchingRoutines.length === 0) return '';
+  if (matchingRoutines.length === 1) {
+    switch (matchingRoutines[0].frequency) {
+      case 'weekly':
+        return 'Repeats weekly';
+      case 'biweekly':
+        return 'Repeats every 2 weeks';
+      case 'monthly':
+        return 'Repeats monthly';
+    }
+  }
+  return 'From routines';
+}
+
+export function buildRoutinesFromWeek(params: {
+  weekDays: ReadonlyArray<WeekDayInfo>;
+  resolvedTextByDate: ReadonlyMap<string, string>;
+  frequency: 'weekly' | 'biweekly';
+  startDate: string;
+  todayDate: string;
+}): { routines: PlanRoutineInput[]; redundantDates: string[] } {
+  const { weekDays, resolvedTextByDate, frequency, startDate, todayDate } = params;
+  const groups = new Map<string, number[]>();
+  const redundantDates: string[] = [];
+
+  for (const day of weekDays) {
+    const clean = (resolvedTextByDate.get(day.date) ?? '').trim().slice(0, 200);
+    if (!clean) continue;
+
+    const dow = getWeekday(day.date);
+    const existing = groups.get(clean);
+    if (existing) {
+      if (!existing.includes(dow)) existing.push(dow);
+    } else {
+      groups.set(clean, [dow]);
+    }
+
+    if (day.date >= todayDate) {
+      redundantDates.push(day.date);
+    }
+  }
+
+  const routines: PlanRoutineInput[] = [];
+  for (const [text, weekdays] of groups.entries()) {
+    routines.push({
+      text,
+      frequency,
+      weekdays: [...weekdays].sort((a, b) => a - b),
+      monthlyOrdinal: null,
+      startDate,
+    });
+  }
+
+  return { routines, redundantDates };
 }
 
 export interface CopyLastWeekParams {
@@ -72,14 +392,4 @@ export function computeCopyLastWeekUpdates({
   }
 
   return updates;
-}
-
-export function formatPlanMonthDay(dateStr: string): string {
-  const { year, month, day } = parseDateParts(dateStr);
-  const d = new Date(Date.UTC(year, month - 1, day));
-  return d.toLocaleDateString('en-US', {
-    timeZone: 'UTC',
-    month: 'short',
-    day: 'numeric',
-  });
 }

@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { MockDataClient } from '../data/mockClient';
+import type { Plan, PlanRoutine } from '../data/types';
 import { todayLocal } from './dates';
 import {
   addDays,
+  buildRoutinesFromWeek,
   computeCopyLastWeekUpdates,
+  formatPlannerWeekHeading,
+  formatRoutineScheduleSummary,
+  getEffectiveRoutineStartDate,
   getPlannerFetchRange,
   getPlannerWeekDates,
+  getPlannerWeekDatesByOffset,
+  resolvePlanForDate,
+  routineMatchesDate,
 } from './plans';
 
 describe('Planner date helpers', () => {
@@ -15,11 +23,13 @@ describe('Planner date helpers', () => {
     expect(addDays('2028-02-28', 1)).toBe('2028-02-29');
   });
 
-  it('getPlannerWeekDates returns Sunday-to-Saturday for prev, this, and next week', () => {
+  it('getPlannerWeekDates and offset navigation return Sunday-to-Saturday for any week', () => {
     // Wed Nov 25, 2026 -> this week Sun Nov 22 .. Sat Nov 28
     const prev = getPlannerWeekDates('2026-11-25', 'prev');
     const cur = getPlannerWeekDates('2026-11-25', 'this');
     const next = getPlannerWeekDates('2026-11-25', 'next');
+    const inSixWeeks = getPlannerWeekDatesByOffset('2026-11-25', 6);
+    const threeWeeksAgo = getPlannerWeekDatesByOffset('2026-11-25', -3);
 
     expect(prev[0].date).toBe('2026-11-15');
     expect(prev[6].date).toBe('2026-11-21');
@@ -27,13 +37,30 @@ describe('Planner date helpers', () => {
     expect(cur[6].date).toBe('2026-11-28');
     expect(next[0].date).toBe('2026-11-29');
     expect(next[6].date).toBe('2026-12-05');
+    expect(inSixWeeks[0].date).toBe('2027-01-03');
+    expect(inSixWeeks[6].date).toBe('2027-01-09');
+    expect(threeWeeksAgo[0].date).toBe('2026-11-01');
+    expect(threeWeeksAgo[6].date).toBe('2026-11-07');
+
+    expect(formatPlannerWeekHeading(cur, 0, '2026-11-25')).toEqual({
+      title: 'This week',
+      range: 'Nov 22 – 28',
+    });
+    expect(formatPlannerWeekHeading(next, 1, '2026-11-25')).toEqual({
+      title: 'Next week',
+      range: 'Nov 29 – Dec 5',
+    });
+    expect(formatPlannerWeekHeading(inSixWeeks, 6, '2026-11-25')).toEqual({
+      title: 'In 6 weeks',
+      range: 'Jan 3 – 9, 2027',
+    });
   });
 
-  it('getPlannerFetchRange spans last week through next week with timezone buffer', () => {
+  it('getPlannerFetchRange spans two weeks before through two weeks after with timezone buffer', () => {
     const range = getPlannerFetchRange('2026-11-25');
     expect(range).toEqual({
-      startDate: '2026-11-14',
-      endDate: '2026-12-06',
+      startDate: '2026-11-07',
+      endDate: '2026-12-13',
     });
   });
 
@@ -50,9 +77,7 @@ describe('Planner date helpers', () => {
       ['2026-11-21', '5k'], // Sat -> target Nov 28 (future, empty -> SHOULD copy)
     ]);
 
-    const existingMap = new Map<string, string>([
-      ['2026-11-26', 'lift'],
-    ]);
+    const existingMap = new Map<string, string>([['2026-11-26', 'lift']]);
 
     const updates = computeCopyLastWeekUpdates({
       targetWeekDates: thisWeek,
@@ -69,24 +94,199 @@ describe('Planner date helpers', () => {
   });
 });
 
-describe('MockDataClient plans support', () => {
-  it('reads seeded demo plans, edits/deletes plans, and rejects past dates', async () => {
+describe('Repeating workout routines & single-day overrides', () => {
+  it('matches weekly, biweekly, and monthly weekday-position rules accurately', () => {
+    const weekly: PlanRoutine = {
+      id: 'r1',
+      memberId: 'm1',
+      text: 'run',
+      frequency: 'weekly',
+      weekdays: [1, 3, 5],
+      monthlyOrdinal: null,
+      startDate: '2026-11-28',
+      createdAt: '',
+      updatedAt: '',
+    };
+    expect(routineMatchesDate(weekly, '2026-11-27')).toBe(false); // before startDate
+    expect(routineMatchesDate(weekly, '2026-11-30')).toBe(true); // Mon
+    expect(routineMatchesDate(weekly, '2026-12-01')).toBe(false); // Tue
+    expect(routineMatchesDate(weekly, '2026-12-04')).toBe(true); // Fri
+
+    // Biweekly anchored on week of Nov 22 (startDate Nov 28, Sat)
+    const biweekly: PlanRoutine = {
+      id: 'r2',
+      memberId: 'm1',
+      text: 'long run',
+      frequency: 'biweekly',
+      weekdays: [6],
+      monthlyOrdinal: null,
+      startDate: '2026-11-28',
+      createdAt: '',
+      updatedAt: '',
+    };
+    expect(routineMatchesDate(biweekly, '2026-11-28')).toBe(true); // Sat (on week)
+    expect(routineMatchesDate(biweekly, '2026-12-05')).toBe(false); // Sat (off week)
+    expect(routineMatchesDate(biweekly, '2026-12-12')).toBe(true); // Sat (on week)
+
+    // Monthly: 1st Saturday
+    const firstSat: PlanRoutine = {
+      id: 'r3',
+      memberId: 'm1',
+      text: 'hike',
+      frequency: 'monthly',
+      weekdays: [6],
+      monthlyOrdinal: 1,
+      startDate: '2026-11-28',
+      createdAt: '',
+      updatedAt: '',
+    };
+    expect(routineMatchesDate(firstSat, '2026-12-05')).toBe(true); // 1st Sat of Dec 2026
+    expect(routineMatchesDate(firstSat, '2026-12-12')).toBe(false); // 2nd Sat
+    expect(routineMatchesDate(firstSat, '2027-01-02')).toBe(true); // 1st Sat of Jan 2027
+
+    // Monthly: Last Monday (handles 5-Monday Nov 2026 vs 4-Monday Dec 2026)
+    const lastMon: PlanRoutine = {
+      id: 'r4',
+      memberId: 'm1',
+      text: 'yoga',
+      frequency: 'monthly',
+      weekdays: [1],
+      monthlyOrdinal: -1,
+      startDate: '2026-11-01',
+      createdAt: '',
+      updatedAt: '',
+    };
+    expect(routineMatchesDate(lastMon, '2026-11-23')).toBe(false); // 4th Mon (Nov 30 exists)
+    expect(routineMatchesDate(lastMon, '2026-11-30')).toBe(true); // 5th/Last Mon of Nov
+    expect(routineMatchesDate(lastMon, '2026-12-28')).toBe(true); // 4th/Last Mon of Dec
+    expect(formatRoutineScheduleSummary(firstSat)).toBe('Monthly · 1st Saturday');
+    expect(formatRoutineScheduleSummary(lastMon)).toBe('Monthly · Last Monday');
+  });
+
+  it('preserves biweekly parity when editing a routine during an off-week', () => {
+    // Anchored week of Nov 22; edited on Wed Dec 2 (off-week) -> advances to Sun Dec 6
+    expect(getEffectiveRoutineStartDate('2026-11-28', '2026-12-02', 'biweekly')).toBe(
+      '2026-12-06'
+    );
+    // Edited on Tue Dec 8 (on-week) -> starts today Dec 8 (same Sun Dec 6 week)
+    expect(getEffectiveRoutineStartDate('2026-11-28', '2026-12-08', 'biweekly')).toBe(
+      '2026-12-08'
+    );
+  });
+
+  it('resolves overrides, skips, and multi-routine days in priority order', () => {
+    const routines: PlanRoutine[] = [
+      {
+        id: 'r1',
+        memberId: 'm1',
+        text: 'run',
+        frequency: 'weekly',
+        weekdays: [1, 3],
+        monthlyOrdinal: null,
+        startDate: '2026-11-28',
+        createdAt: '',
+        updatedAt: '',
+      },
+      {
+        id: 'r2',
+        memberId: 'm1',
+        text: 'core',
+        frequency: 'weekly',
+        weekdays: [3],
+        monthlyOrdinal: null,
+        startDate: '2026-11-28',
+        createdAt: '',
+        updatedAt: '',
+      },
+    ];
+    const overrides = new Map<string, Plan>([
+      ['2026-11-30', { memberId: 'm1', date: '2026-11-30', text: 'spin', isSkip: false, updatedAt: '' }],
+      ['2026-12-07', { memberId: 'm1', date: '2026-12-07', text: '', isSkip: true, updatedAt: '' }],
+    ]);
+
+    expect(resolvePlanForDate('2026-12-02', overrides, routines)).toMatchObject({
+      text: 'run, core',
+      source: 'routine',
+      routineText: 'run, core',
+    });
+    expect(resolvePlanForDate('2026-11-30', overrides, routines)).toMatchObject({
+      text: 'spin',
+      source: 'override',
+      routineText: 'run',
+    });
+    expect(resolvePlanForDate('2026-12-07', overrides, routines)).toMatchObject({
+      text: null,
+      source: 'skip',
+      routineText: 'run',
+    });
+    expect(resolvePlanForDate('2026-12-01', overrides, routines)).toMatchObject({
+      text: null,
+      source: 'none',
+    });
+  });
+
+  it('buildRoutinesFromWeek groups matching workouts into weekday rules', () => {
+    const weekDays = getPlannerWeekDatesByOffset('2026-11-28', 1); // Nov 29..Dec 5
+    const resolvedTexts = new Map<string, string>([
+      ['2026-11-30', 'run'],
+      ['2026-12-02', 'run'],
+      ['2026-12-04', 'run'],
+      ['2026-12-05', 'yoga'],
+    ]);
+    const built = buildRoutinesFromWeek({
+      weekDays,
+      resolvedTextByDate: resolvedTexts,
+      frequency: 'biweekly',
+      startDate: '2026-11-29',
+      todayDate: '2026-11-28',
+    });
+
+    expect(built.routines).toEqual([
+      {
+        text: 'run',
+        frequency: 'biweekly',
+        weekdays: [1, 3, 5],
+        monthlyOrdinal: null,
+        startDate: '2026-11-29',
+      },
+      {
+        text: 'yoga',
+        frequency: 'biweekly',
+        weekdays: [6],
+        monthlyOrdinal: null,
+        startDate: '2026-11-29',
+      },
+    ]);
+    expect(built.redundantDates).toEqual([
+      '2026-11-30',
+      '2026-12-02',
+      '2026-12-04',
+      '2026-12-05',
+    ]);
+  });
+});
+
+describe('MockDataClient plans & routines support', () => {
+  it('reads seeded demo plans, edits/skips/deletes plans, and rejects past dates', async () => {
     const client = new MockDataClient('test');
     const today = todayLocal();
     const { startDate, endDate } = getPlannerFetchRange(today);
 
     const initial = await client.getPlans(startDate, endDate);
-    expect(initial.some((p) => p.memberId === 'm-jackie' && p.date === today)).toBe(
-      true
-    );
+    expect(initial.some((p) => p.memberId === 'm-jackie' && p.date === today)).toBe(true);
 
     const tomorrow = addDays(today, 1);
-    await client.setPlan('m-jackie', tomorrow, '  tempo run  ');
+    await client.setPlan('m-jackie', tomorrow, '  tempo run  ', false);
     const afterAdd = await client.getPlans(tomorrow, tomorrow);
     expect(afterAdd.find((p) => p.memberId === 'm-jackie')?.text).toBe('tempo run');
 
-    // Whitespace-only deletes the plan
-    await client.setPlan('m-jackie', tomorrow, '   ');
+    // Skip tomorrow explicitly
+    await client.setPlan('m-jackie', tomorrow, '', true);
+    const afterSkip = await client.getPlans(tomorrow, tomorrow);
+    expect(afterSkip.find((p) => p.memberId === 'm-jackie')?.isSkip).toBe(true);
+
+    // Clear override / skip
+    await client.setPlan('m-jackie', tomorrow, '   ', false);
     const afterDelete = await client.getPlans(tomorrow, tomorrow);
     expect(afterDelete.find((p) => p.memberId === 'm-jackie')).toBeUndefined();
 
@@ -95,5 +295,66 @@ describe('MockDataClient plans support', () => {
     await expect(client.setPlan('m-jackie', yesterday, 'yoga')).rejects.toThrow(
       'past plans cannot be edited'
     );
+  });
+
+  it('creates, updates, deletes, and replaces routines in mock mode', async () => {
+    const client = new MockDataClient('test');
+    const today = todayLocal();
+
+    const initialRoutines = await client.getPlanRoutines();
+    expect(initialRoutines.length).toBeGreaterThan(0);
+
+    const newId = await client.upsertPlanRoutine('m-jackie', {
+      text: 'core',
+      frequency: 'monthly',
+      weekdays: [0],
+      monthlyOrdinal: -1,
+      startDate: today,
+    });
+    let all = await client.getPlanRoutines();
+    expect(all.find((r) => r.id === newId)).toMatchObject({
+      text: 'core',
+      frequency: 'monthly',
+      monthlyOrdinal: -1,
+    });
+
+    await client.upsertPlanRoutine('m-jackie', {
+      id: newId,
+      text: 'core+mobility',
+      frequency: 'weekly',
+      weekdays: [0, 3],
+      monthlyOrdinal: null,
+      startDate: today,
+    });
+    all = await client.getPlanRoutines();
+    expect(all.find((r) => r.id === newId)?.text).toBe('core+mobility');
+
+    await client.deletePlanRoutine('m-jackie', newId);
+    all = await client.getPlanRoutines();
+    expect(all.find((r) => r.id === newId)).toBeUndefined();
+
+    const tomorrow = addDays(today, 1);
+    await client.setPlan('m-jackie', tomorrow, 'swim', false);
+    await client.replaceMemberRoutines(
+      'm-jackie',
+      [
+        {
+          text: 'swim',
+          frequency: 'weekly',
+          weekdays: [0, 1, 2, 3, 4, 5, 6],
+          monthlyOrdinal: null,
+          startDate: today,
+        },
+      ],
+      true,
+      [tomorrow]
+    );
+    const jackieRoutines = (await client.getPlanRoutines()).filter(
+      (r) => r.memberId === 'm-jackie'
+    );
+    expect(jackieRoutines).toHaveLength(1);
+    expect(jackieRoutines[0].text).toBe('swim');
+    const plansTomorrow = await client.getPlans(tomorrow, tomorrow);
+    expect(plansTomorrow.find((p) => p.memberId === 'm-jackie')).toBeUndefined();
   });
 });

@@ -4,16 +4,22 @@ import type {
   MemberPause,
   MemberWorkedOutDate,
   Plan,
+  PlanRoutine,
+  PlanRoutineInput,
 } from '../data/types';
 import { computeMemberYearAccounting } from '../lib/pauses';
 import {
   computeCopyLastWeekUpdates,
   formatPlanMonthDay,
-  getPlannerWeekDates,
-  type PlannerWeekChoice,
+  formatPlannerWeekHeading,
+  formatRoutineSourceCaption,
+  getPlannerFetchRange,
+  getPlannerWeekDatesByOffset,
+  resolvePlanForDate,
 } from '../lib/plans';
 import { compareGroupMembers, computeStats } from '../lib/stats';
-import { CheckIcon } from '../components/Icons';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from '../components/Icons';
+import { RoutinesModal, WeekAsRoutineModal } from '../components/PlannerModals';
 
 type PlannerScope = 'mine' | 'everyone';
 
@@ -27,7 +33,16 @@ interface PlannerScreenProps {
   workedOutDates: MemberWorkedOutDate[];
   memberPauses: MemberPause[];
   plans: Plan[];
-  onSavePlan: (date: string, text: string) => Promise<void>;
+  planRoutines: PlanRoutine[];
+  onSavePlan: (date: string, text: string, isSkip?: boolean) => Promise<void>;
+  onEnsurePlanRange: (startDate: string, endDate: string) => Promise<void>;
+  onSaveRoutine: (routine: PlanRoutineInput) => Promise<void>;
+  onDeleteRoutine: (routineId: string) => Promise<void>;
+  onReplaceMemberRoutines: (
+    routines: PlanRoutineInput[],
+    replaceExisting: boolean,
+    redundantDates: string[]
+  ) => Promise<void>;
 }
 
 export function PlannerScreen({
@@ -38,29 +53,45 @@ export function PlannerScreen({
   workedOutDates,
   memberPauses,
   plans,
+  planRoutines,
   onSavePlan,
+  onEnsurePlanRange,
+  onSaveRoutine,
+  onDeleteRoutine,
+  onReplaceMemberRoutines,
 }: PlannerScreenProps) {
   const [scope, setScope] = useState<PlannerScope>('mine');
-  const [weekChoice, setWeekChoice] = useState<PlannerWeekChoice>('this');
+  const [weekOffset, setWeekOffset] = useState<number>(0);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [isCopying, setIsCopying] = useState(false);
+  const [showRoutinesModal, setShowRoutinesModal] = useState(false);
+  const [showWeekRoutineModal, setShowWeekRoutineModal] = useState(false);
 
   const draftsRef = useRef(drafts);
 
-  const savedByDate = new Map<string, string>();
+  const myPlanEntries = new Map<string, Plan>();
   for (const plan of plans) {
     if (plan.memberId === signedInMemberId) {
-      savedByDate.set(plan.date, plan.text);
+      myPlanEntries.set(plan.date, plan);
     }
   }
-  const savedByDateRef = useRef(savedByDate);
+  const myPlanEntriesRef = useRef(myPlanEntries);
+
+  const myRoutines = planRoutines.filter((r) => r.memberId === signedInMemberId);
+  const myRoutinesRef = useRef(myRoutines);
 
   const onSavePlanRef = useRef(onSavePlan);
 
   const dirtyDatesRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  // Load adjacent/distant weeks lazily whenever user navigates past the initial window
+  useEffect(() => {
+    const { startDate, endDate } = getPlannerFetchRange(todayDate, weekOffset);
+    void onEnsurePlanRange(startDate, endDate);
+  }, [todayDate, weekOffset, onEnsurePlanRange]);
 
   const flushDate = useCallback(async (date: string) => {
     const existingTimer = timersRef.current.get(date);
@@ -80,23 +111,13 @@ export function PlannerScreen({
     }
 
     const cleanedDraft = draftVal.trim().slice(0, 200);
-    const savedVal = (savedByDateRef.current.get(date) ?? '').trim();
+    const resolved = resolvePlanForDate(
+      date,
+      myPlanEntriesRef.current,
+      myRoutinesRef.current
+    );
 
-    if (cleanedDraft === savedVal) {
-      dirtyDatesRef.current.delete(date);
-      setDrafts((prev) => {
-        if (!(date in prev)) return prev;
-        const next = { ...prev };
-        delete next[date];
-        return next;
-      });
-      return;
-    }
-
-    setSaveNotice('Saving...');
-    try {
-      await onSavePlanRef.current(date, cleanedDraft);
-      // Only clear dirty flag if user has not typed something newer while saving
+    const clearDraftIfUnchanged = () => {
       if (draftsRef.current[date] === draftVal) {
         dirtyDatesRef.current.delete(date);
         setDrafts((prev) => {
@@ -106,6 +127,47 @@ export function PlannerScreen({
           return next;
         });
       }
+    };
+
+    let targetText = cleanedDraft;
+    let targetSkip = false;
+    let isNoOp = false;
+
+    if (resolved.routineText !== null) {
+      if (cleanedDraft === '') {
+        if (resolved.source === 'skip') {
+          isNoOp = true;
+        } else {
+          targetText = '';
+          targetSkip = true;
+        }
+      } else if (cleanedDraft === resolved.routineText) {
+        if (resolved.source === 'override' || resolved.source === 'skip') {
+          // Matching the underlying routine reverts any custom override/skip
+          targetText = '';
+          targetSkip = false;
+        } else {
+          isNoOp = true;
+        }
+      } else if (resolved.source === 'override' && resolved.text === cleanedDraft) {
+        isNoOp = true;
+      }
+    } else {
+      const currentText = resolved.text ?? '';
+      if (cleanedDraft === currentText) {
+        isNoOp = true;
+      }
+    }
+
+    if (isNoOp) {
+      clearDraftIfUnchanged();
+      return;
+    }
+
+    setSaveNotice('Saving...');
+    try {
+      await onSavePlanRef.current(date, targetText, targetSkip);
+      clearDraftIfUnchanged();
       setSaveNotice('Saved');
     } catch {
       setSaveNotice('Save failed');
@@ -128,7 +190,8 @@ export function PlannerScreen({
 
   useEffect(() => {
     draftsRef.current = drafts;
-    savedByDateRef.current = savedByDate;
+    myPlanEntriesRef.current = myPlanEntries;
+    myRoutinesRef.current = myRoutines;
     onSavePlanRef.current = onSavePlan;
     flushAllRef.current = flushAllPending;
   });
@@ -159,16 +222,26 @@ export function PlannerScreen({
     setScope(nextScope);
   };
 
-  const handleWeekChange = (nextWeek: PlannerWeekChoice) => {
+  const handleStepWeek = (nextOffset: number) => {
     flushAllPending();
-    setWeekChoice(nextWeek);
+    setWeekOffset(nextOffset);
     setSaveNotice(null);
   };
 
-  const weekDays = getPlannerWeekDates(todayDate, weekChoice);
+  const weekDays = getPlannerWeekDatesByOffset(todayDate, weekOffset);
+  const weekHeading = formatPlannerWeekHeading(weekDays, weekOffset, todayDate);
   const editableDates = weekDays
     .filter((d) => d.date >= todayDate)
     .map((d) => d.date);
+
+  const resolvedWeekTexts = new Map<string, string>();
+  for (const day of weekDays) {
+    const resolved = resolvePlanForDate(day.date, myPlanEntries, myRoutines);
+    const val = day.date in drafts ? drafts[day.date] : (resolved.text ?? '');
+    if (val.trim()) {
+      resolvedWeekTexts.set(day.date, val.trim());
+    }
+  }
 
   const handleDraftChange = (date: string, nextValue: string) => {
     dirtyDatesRef.current.add(date);
@@ -185,24 +258,46 @@ export function PlannerScreen({
     timersRef.current.set(date, timer);
   };
 
+  const handleResetDay = async (date: string) => {
+    const existingTimer = timersRef.current.get(date);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      timersRef.current.delete(date);
+    }
+    dirtyDatesRef.current.delete(date);
+    setDrafts((prev) => {
+      if (!(date in prev)) return prev;
+      const next = { ...prev };
+      delete next[date];
+      return next;
+    });
+
+    setSaveNotice('Saving...');
+    try {
+      await onSavePlan(date, '', false);
+      setSaveNotice('Saved');
+    } catch {
+      setSaveNotice('Save failed');
+    }
+  };
+
   const handleCopyLastWeek = async () => {
     if (isCopying) return;
     flushAllPending();
 
-    const prevWeekDays = getPlannerWeekDates(
-      todayDate,
-      weekChoice === 'this' ? 'prev' : 'this'
-    );
+    const prevWeekDays = getPlannerWeekDatesByOffset(todayDate, weekOffset - 1);
 
     const currentMap = new Map<string, string>();
     for (const day of weekDays) {
-      const val = day.date in drafts ? drafts[day.date] : (savedByDate.get(day.date) ?? '');
+      const resolved = resolvePlanForDate(day.date, myPlanEntries, myRoutines);
+      const val = day.date in drafts ? drafts[day.date] : (resolved.text ?? '');
       currentMap.set(day.date, val);
     }
 
     const prevMap = new Map<string, string>();
     for (const day of prevWeekDays) {
-      const val = day.date in drafts ? drafts[day.date] : (savedByDate.get(day.date) ?? '');
+      const resolved = resolvePlanForDate(day.date, myPlanEntries, myRoutines);
+      const val = day.date in drafts ? drafts[day.date] : (resolved.text ?? '');
       prevMap.set(day.date, val);
     }
 
@@ -222,7 +317,7 @@ export function PlannerScreen({
     setIsCopying(true);
     setSaveNotice('Saving...');
     try {
-      await Promise.all(updates.map((u) => onSavePlan(u.date, u.text)));
+      await Promise.all(updates.map((u) => onSavePlan(u.date, u.text, false)));
       setSaveNotice('Saved');
     } catch {
       setSaveNotice('Save failed');
@@ -258,14 +353,24 @@ export function PlannerScreen({
     set.add(item.logDate);
   }
 
-  const plansByMember = new Map<string, Map<string, string>>();
+  const plansByMember = new Map<string, Map<string, Plan>>();
   for (const plan of plans) {
     let map = plansByMember.get(plan.memberId);
     if (!map) {
-      map = new Map<string, string>();
+      map = new Map<string, Plan>();
       plansByMember.set(plan.memberId, map);
     }
-    map.set(plan.date, plan.text);
+    map.set(plan.date, plan);
+  }
+
+  const routinesByMember = new Map<string, PlanRoutine[]>();
+  for (const routine of planRoutines) {
+    let list = routinesByMember.get(routine.memberId);
+    if (!list) {
+      list = [];
+      routinesByMember.set(routine.memberId, list);
+    }
+    list.push(routine);
   }
 
   const orderedMembers = statsRows
@@ -314,20 +419,38 @@ export function PlannerScreen({
           </button>
         </div>
 
-        <div className="segmented-control" role="group" aria-label="Week selection">
+        <div className="planner-week-nav" aria-label="Week navigation">
           <button
             type="button"
-            className={`segmented-btn ${weekChoice === 'this' ? 'active' : ''}`}
-            onClick={() => handleWeekChange('this')}
+            className="planner-week-arrow"
+            aria-label="Previous week"
+            onClick={() => handleStepWeek(weekOffset - 1)}
           >
-            This week
+            <ChevronLeftIcon size={18} />
           </button>
+
+          <div className="planner-week-center">
+            <span className="planner-week-title">{weekHeading.title}</span>
+            <span className="planner-week-range">{weekHeading.range}</span>
+          </div>
+
+          {weekOffset !== 0 && (
+            <button
+              type="button"
+              className="planner-today-jump"
+              onClick={() => handleStepWeek(0)}
+            >
+              Today
+            </button>
+          )}
+
           <button
             type="button"
-            className={`segmented-btn ${weekChoice === 'next' ? 'active' : ''}`}
-            onClick={() => handleWeekChange('next')}
+            className="planner-week-arrow"
+            aria-label="Next week"
+            onClick={() => handleStepWeek(weekOffset + 1)}
           >
-            Next week
+            <ChevronRightIcon size={18} />
           </button>
         </div>
       </div>
@@ -340,11 +463,18 @@ export function PlannerScreen({
               const isToday = day.date === todayDate;
               const editIdx = editableDates.indexOf(day.date);
               const isLastEditable = editIdx === editableDates.length - 1;
-              const savedText = savedByDate.get(day.date) ?? '';
-              const value = day.date in drafts ? drafts[day.date] : savedText;
+
+              const resolved = resolvePlanForDate(day.date, myPlanEntries, myRoutines);
+              const value =
+                day.date in drafts ? drafts[day.date] : (resolved.text ?? '');
 
               const isWorkedOut = myWorkedOutSet.has(day.date);
               const isPaused = !isWorkedOut && myPausedSet.has(day.date);
+
+              const routineCaption =
+                resolved.source === 'routine'
+                  ? formatRoutineSourceCaption(resolved.matchingRoutines)
+                  : null;
 
               return (
                 <div
@@ -374,7 +504,11 @@ export function PlannerScreen({
                         id={`plan-input-${day.date}`}
                         type="text"
                         className="planner-input"
-                        placeholder="What's the plan?"
+                        placeholder={
+                          resolved.source === 'skip'
+                            ? 'Skipped today'
+                            : "What's the plan?"
+                        }
                         maxLength={200}
                         enterKeyHint={isLastEditable ? 'done' : 'next'}
                         value={value}
@@ -394,11 +528,46 @@ export function PlannerScreen({
                           }
                         }}
                       />
+                      {resolved.matchingRoutines.length > 0 && (
+                        <div className="planner-input-sub">
+                          {resolved.source === 'routine' && routineCaption && (
+                            <span className="planner-source-note">{routineCaption}</span>
+                          )}
+                          {resolved.source === 'override' && (
+                            <>
+                              <span className="planner-source-note">This day only</span>
+                              <button
+                                type="button"
+                                className="planner-reset-btn"
+                                onClick={() => {
+                                  void handleResetDay(day.date);
+                                }}
+                              >
+                                Reset
+                              </button>
+                            </>
+                          )}
+                          {resolved.source === 'skip' && (
+                            <>
+                              <span className="planner-source-note">Skipped</span>
+                              <button
+                                type="button"
+                                className="planner-reset-btn"
+                                onClick={() => {
+                                  void handleResetDay(day.date);
+                                }}
+                              >
+                                Restore
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="planner-readonly-col">
                       <span className="planner-readonly-text">
-                        {savedText || ''}
+                        {resolved.text ?? ''}
                       </span>
                       {isWorkedOut ? (
                         <span
@@ -432,59 +601,119 @@ export function PlannerScreen({
             })}
           </div>
 
-          <div className="planner-copy-row">
-            <button
-              type="button"
-              className="btn-secondary planner-copy-btn"
-              onClick={handleCopyLastWeek}
-              disabled={isCopying}
-            >
-              {isCopying ? 'Copying...' : 'Copy last week'}
-            </button>
+          <div className="planner-actions-bar">
+            <div className="planner-actions-group">
+              <button
+                type="button"
+                className="btn-secondary planner-action-btn"
+                onClick={() => {
+                  flushAllPending();
+                  setShowRoutinesModal(true);
+                }}
+              >
+                {myRoutines.length > 0 ? `Routines (${myRoutines.length})` : 'Routines'}
+              </button>
+              <button
+                type="button"
+                className="btn-secondary planner-action-btn"
+                disabled={resolvedWeekTexts.size === 0}
+                onClick={() => {
+                  flushAllPending();
+                  setShowWeekRoutineModal(true);
+                }}
+              >
+                Use week as routine
+              </button>
+            </div>
+
+            {editableDates.length > 0 && (
+              <button
+                type="button"
+                className="btn-secondary planner-copy-btn"
+                onClick={() => {
+                  void handleCopyLastWeek();
+                }}
+                disabled={isCopying}
+              >
+                {isCopying ? 'Copying...' : 'Copy last week'}
+              </button>
+            )}
           </div>
         </>
       ) : (
-        <div className="planner-everyone-list" role="region" aria-label="Group weekly plans">
+        <div className="planner-everyone-list" aria-label="Everyone's weekly plans">
           {orderedMembers.map(({ row }) => {
-            const isSelf = row.memberId === signedInMemberId;
-            const memberPlans = plansByMember.get(row.memberId);
-            const hasAnyPlan = weekDays.some((day) => {
-              const txt =
-                isSelf && day.date in drafts
-                  ? drafts[day.date]
-                  : (memberPlans?.get(day.date) ?? '');
-              return txt.trim().length > 0;
-            });
+            const memberPlans = plansByMember.get(row.memberId) ?? new Map<string, Plan>();
+            const memberRoutines = routinesByMember.get(row.memberId) ?? [];
+            const isSignedIn = row.memberId === signedInMemberId;
+
+            const plannedLines = weekDays
+              .map((day, idx) => {
+                const resolved = resolvePlanForDate(
+                  day.date,
+                  memberPlans,
+                  memberRoutines
+                );
+                return {
+                  date: day.date,
+                  shortDay: SHORT_DAY_NAMES[idx],
+                  text: resolved.text ?? '',
+                };
+              })
+              .filter((item) => item.text.length > 0);
 
             return (
-              <section key={row.memberId} className={`planner-member-card ${isSelf ? 'is-self' : ''}`}>
+              <div
+                key={row.memberId}
+                className={`planner-member-card ${isSignedIn ? 'is-self' : ''}`}
+              >
                 <div className="planner-member-header">
-                  <span className="stats-name">{row.name}</span>
-                  {isSelf && <span className="stats-you-badge">YOU</span>}
+                  <span className="planner-member-name">
+                    {row.name}
+                    {isSignedIn ? ' (You)' : ''}
+                  </span>
                 </div>
 
-                {!hasAnyPlan ? (
+                {plannedLines.length === 0 ? (
                   <p className="planner-empty-note">No plans yet</p>
                 ) : (
                   <ul className="planner-member-days">
-                    {weekDays.map((day, idx) => {
-                      const planText =
-                        isSelf && day.date in drafts
-                          ? drafts[day.date].trim()
-                          : (memberPlans?.get(day.date) ?? '');
-                      return (
-                        <li key={day.date} className="planner-member-day-line">
-                          <span className="planner-abbr">{SHORT_DAY_NAMES[idx]}</span>
-                          <span className="planner-member-plan-text">{planText}</span>
-                        </li>
-                      );
-                    })}
+                    {plannedLines.map((line) => (
+                      <li key={line.date} className="planner-member-day-line">
+                        <span className="planner-abbr">{line.shortDay}</span>
+                        <span className="planner-member-plan-text">{line.text}</span>
+                      </li>
+                    ))}
                   </ul>
                 )}
-              </section>
+              </div>
             );
           })}
         </div>
+      )}
+
+      {showRoutinesModal && (
+        <RoutinesModal
+          routines={myRoutines}
+          todayDate={todayDate}
+          viewedWeekDays={weekDays}
+          weekOffset={weekOffset}
+          onSaveRoutine={onSaveRoutine}
+          onDeleteRoutine={onDeleteRoutine}
+          onClose={() => setShowRoutinesModal(false)}
+        />
+      )}
+
+      {showWeekRoutineModal && (
+        <WeekAsRoutineModal
+          weekDays={weekDays}
+          resolvedTextByDate={resolvedWeekTexts}
+          todayDate={todayDate}
+          weekOffset={weekOffset}
+          existingRoutineCount={myRoutines.length}
+          onConfirm={onReplaceMemberRoutines}
+          onClose={() => setShowWeekRoutineModal(false)}
+        />
       )}
     </div>
   );

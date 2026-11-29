@@ -59,7 +59,33 @@ export interface Plan {
   memberId: string;
   date: string; // YYYY-MM-DD
   text: string;
+  isSkip?: boolean;
   updatedAt: string; // ISO timestamp
+}
+
+export type RoutineFrequency = 'weekly' | 'biweekly' | 'monthly';
+
+export type MonthlyOrdinal = 1 | 2 | 3 | 4 | -1;
+
+export interface PlanRoutine {
+  id: string;
+  memberId: string;
+  text: string;
+  frequency: RoutineFrequency;
+  weekdays: number[]; // 0 (Sun) .. 6 (Sat)
+  monthlyOrdinal: MonthlyOrdinal | null;
+  startDate: string; // YYYY-MM-DD
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlanRoutineInput {
+  id?: string | null;
+  text: string;
+  frequency: RoutineFrequency;
+  weekdays: number[];
+  monthlyOrdinal: MonthlyOrdinal | null;
+  startDate: string; // YYYY-MM-DD
 }
 
 export interface DataClient {
@@ -82,5 +108,14 @@ export interface DataClient {
   getMemberPauses(year: number): Promise<MemberPause[]>;
   setMemberPause(memberId: string, year: number, isPaused: boolean): Promise<void>;
   getPlans(startDate: string, endDate: string): Promise<Plan[]>;
-  setPlan(memberId: string, date: string, text: string): Promise<void>;
+  setPlan(memberId: string, date: string, text: string, isSkip?: boolean): Promise<void>;
+  getPlanRoutines(): Promise<PlanRoutine[]>;
+  upsertPlanRoutine(memberId: string, routine: PlanRoutineInput): Promise<string>;
+  deletePlanRoutine(memberId: string, routineId: string): Promise<void>;
+  replaceMemberRoutines(
+    memberId: string,
+    routines: PlanRoutineInput[],
+    replaceExisting: boolean,
+    redundantDates?: string[]
+  ): Promise<void>;
 }

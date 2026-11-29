@@ -12,6 +12,8 @@ import type {
   MemberPause,
   MemberWorkedOutDate,
   Plan,
+  PlanRoutine,
+  PlanRoutineInput,
 } from './data/types';
 import { createDataClient, isMockMode } from './data';
 import { deviceTimeZone, todayLocal } from './lib/dates';
@@ -21,7 +23,7 @@ import {
   computeMemberYearAccounting,
   getUnloggedPastDates,
 } from './lib/pauses';
-import { getPlannerFetchRange } from './lib/plans';
+import { getPlannerFetchRange, resolvePlanForDate } from './lib/plans';
 import { isIOS, isStandalone } from './lib/platform';
 import { unsubscribeFromPush } from './lib/push';
 import {
@@ -61,6 +63,9 @@ export function App() {
   const [groupWorkedOutDates, setGroupWorkedOutDates] = useState<MemberWorkedOutDate[]>([]);
   const [goalHistory, setGoalHistory] = useState<GoalHistoryEntry[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [planRoutines, setPlanRoutines] = useState<PlanRoutine[]>([]);
+  const loadedPlanRangesRef = useRef<{ startDate: string; endDate: string }[]>([]);
+  const pendingPlanRangesRef = useRef<Set<string>>(new Set());
   const [isChangingGoal, setIsChangingGoal] = useState(false);
   const [skipFrictionPassage, setSkipFrictionPassage] = useState(false);
   const [isUnfeasibleAlertDismissed, setIsUnfeasibleAlertDismissed] = useState(false);
@@ -157,13 +162,20 @@ export function App() {
       const logs = await client.getMemberLogs(memberId, currentYear);
       setMemberLogs(logs);
 
-      // 3. Fetch goals, goal changes, pauses, worked-out dates, and planner range
+      // 3. Fetch goals, goal changes, pauses, worked-out dates, plans, and routines
       const pausesPromise = client.getMemberPauses(currentYear);
       const workedOutDatesPromise = client.getGroupWorkedOutDates(currentYear);
-      const { startDate: planStart, endDate: planEnd } = getPlannerFetchRange(currentDate);
+      const { startDate: defaultStart, endDate: defaultEnd } = getPlannerFetchRange(currentDate);
+      let planStart = defaultStart;
+      let planEnd = defaultEnd;
+      for (const r of loadedPlanRangesRef.current) {
+        if (r.startDate < planStart) planStart = r.startDate;
+        if (r.endDate > planEnd) planEnd = r.endDate;
+      }
       const plansPromise = client.getPlans(planStart, planEnd);
+      const routinesPromise = client.getPlanRoutines();
       if (currentYear >= GOALS_START_YEAR) {
-        const [goals, changes, pauses, workedOutDates, history, loadedPlans] =
+        const [goals, changes, pauses, workedOutDates, history, loadedPlans, loadedRoutines] =
           await Promise.all([
             client.getGoals(currentYear),
             client.getGoalChanges(currentYear),
@@ -171,6 +183,7 @@ export function App() {
             workedOutDatesPromise,
             client.getGoalHistory(currentYear),
             plansPromise,
+            routinesPromise,
           ]);
         setMemberGoals(goals);
         setGoalChanges(changes);
@@ -178,18 +191,23 @@ export function App() {
         setGroupWorkedOutDates(workedOutDates);
         setGoalHistory(history);
         setPlans(loadedPlans);
+        setPlanRoutines(loadedRoutines);
+        loadedPlanRangesRef.current = [{ startDate: planStart, endDate: planEnd }];
       } else {
         setMemberGoals([]);
         setGoalChanges([]);
         setGoalHistory([]);
-        const [pauses, workedOutDates, loadedPlans] = await Promise.all([
+        const [pauses, workedOutDates, loadedPlans, loadedRoutines] = await Promise.all([
           pausesPromise,
           workedOutDatesPromise,
           plansPromise,
+          routinesPromise,
         ]);
         setMemberPauses(pauses);
         setGroupWorkedOutDates(workedOutDates);
         setPlans(loadedPlans);
+        setPlanRoutines(loadedRoutines);
+        loadedPlanRangesRef.current = [{ startDate: planStart, endDate: planEnd }];
       }
 
       // If viewing another member's history, load their logs too
@@ -392,17 +410,61 @@ export function App() {
     }
   };
 
-  // Save or delete a single day's plan without triggering a full reload
-  const handleSavePlan = async (date: string, text: string) => {
+  const ensurePlannerRange = useCallback(
+    async (startDate: string, endDate: string) => {
+      if (!passcode || !memberId) return;
+
+      const isCovered = loadedPlanRangesRef.current.some(
+        (r) => r.startDate <= startDate && r.endDate >= endDate
+      );
+      if (isCovered) return;
+
+      const key = `${startDate}:${endDate}`;
+      if (pendingPlanRangesRef.current.has(key)) return;
+      pendingPlanRangesRef.current.add(key);
+
+      try {
+        const fetched = await client.getPlans(startDate, endDate);
+        setPlans((prev) => [
+          ...prev.filter((p) => p.date < startDate || p.date > endDate),
+          ...fetched,
+        ]);
+
+        const merged = [...loadedPlanRangesRef.current, { startDate, endDate }].sort(
+          (a, b) => a.startDate.localeCompare(b.startDate)
+        );
+        const collapsed: { startDate: string; endDate: string }[] = [];
+        for (const item of merged) {
+          const prev = collapsed[collapsed.length - 1];
+          if (!prev || item.startDate > prev.endDate) {
+            collapsed.push({ ...item });
+          } else if (item.endDate > prev.endDate) {
+            prev.endDate = item.endDate;
+          }
+        }
+        loadedPlanRangesRef.current = collapsed;
+      } catch (err) {
+        if (!handleAuthError(err)) {
+          setErrorMessage('Could not load plans for that week.');
+        }
+      } finally {
+        pendingPlanRangesRef.current.delete(key);
+      }
+    },
+    [passcode, memberId, client, handleAuthError]
+  );
+
+  // Save, skip, or delete a single day's plan without triggering a full reload
+  const handleSavePlan = async (date: string, text: string, isSkip = false) => {
     if (!memberId) return;
     try {
-      await client.setPlan(memberId, date, text);
-      const cleaned = text.trim().slice(0, 200);
+      await client.setPlan(memberId, date, text, isSkip);
+      const cleaned = isSkip ? '' : text.trim().slice(0, 200);
       setPlans((prev) => {
         const filtered = prev.filter(
           (p) => !(p.memberId === memberId && p.date === date)
         );
-        if (cleaned.length === 0) {
+        if (!isSkip && cleaned.length === 0) {
           return filtered;
         }
         return [
@@ -411,6 +473,7 @@ export function App() {
             memberId,
             date,
             text: cleaned,
+            isSkip,
             updatedAt: new Date().toISOString(),
           },
         ];
@@ -418,6 +481,64 @@ export function App() {
     } catch (err) {
       if (!handleAuthError(err)) {
         setErrorMessage('Failed to save plan. Try again.');
+      }
+      throw err;
+    }
+  };
+
+  const handleSaveRoutine = async (routine: PlanRoutineInput) => {
+    if (!memberId) return;
+    try {
+      await client.upsertPlanRoutine(memberId, routine);
+      const refreshed = await client.getPlanRoutines();
+      setPlanRoutines(refreshed);
+    } catch (err) {
+      if (!handleAuthError(err)) {
+        setErrorMessage('Failed to save routine. Try again.');
+      }
+      throw err;
+    }
+  };
+
+  const handleDeleteRoutine = async (routineId: string) => {
+    if (!memberId) return;
+    try {
+      await client.deletePlanRoutine(memberId, routineId);
+      setPlanRoutines((prev) => prev.filter((r) => r.id !== routineId));
+    } catch (err) {
+      if (!handleAuthError(err)) {
+        setErrorMessage('Failed to delete routine. Try again.');
+      }
+      throw err;
+    }
+  };
+
+  const handleReplaceMemberRoutines = async (
+    routines: PlanRoutineInput[],
+    replaceExisting: boolean,
+    redundantDates: string[]
+  ) => {
+    if (!memberId) return;
+    try {
+      await client.replaceMemberRoutines(
+        memberId,
+        routines,
+        replaceExisting,
+        redundantDates
+      );
+      const refreshed = await client.getPlanRoutines();
+      setPlanRoutines(refreshed);
+      if (redundantDates.length > 0) {
+        const redundantSet = new Set(redundantDates);
+        setPlans((prev) =>
+          prev.filter(
+            (p) => !(p.memberId === memberId && redundantSet.has(p.date) && !p.isSkip)
+          )
+        );
+      }
+    } catch (err) {
+      if (!handleAuthError(err)) {
+        setErrorMessage('Failed to save week as routine. Try again.');
       }
       throw err;
     }
@@ -532,11 +653,22 @@ export function App() {
   const viewingId = historyViewingMemberId ?? memberId;
   const viewingMember = members.find((m) => m.id === viewingId) ?? signedInMember;
 
-  // Find signed-in member's today log and today's plan
+  // Find signed-in member's today log and resolved today plan (override, skip, or routine)
   const todayLog = signedInTodayLog;
-  const todayPlan =
-    plans.find((p) => p.memberId === signedInMember.id && p.date === currentDate)
-      ?.text ?? null;
+  const signedInPlanMap = new Map<string, Plan>();
+  for (const p of plans) {
+    if (p.memberId === signedInMember.id) {
+      signedInPlanMap.set(p.date, p);
+    }
+  }
+  const signedInRoutines = planRoutines.filter(
+    (r) => r.memberId === signedInMember.id
+  );
+  const todayPlan = resolvePlanForDate(
+    currentDate,
+    signedInPlanMap,
+    signedInRoutines
+  ).text;
 
   // Unlogged days calculation (same shared helper as HistoryScreen "Only unlogged")
   const unloggedDates = getUnloggedPastDates(
@@ -644,7 +776,12 @@ export function App() {
             workedOutDates={groupWorkedOutDates}
             memberPauses={memberPauses}
             plans={plans}
+            planRoutines={planRoutines}
             onSavePlan={handleSavePlan}
+            onEnsurePlanRange={ensurePlannerRange}
+            onSaveRoutine={handleSaveRoutine}
+            onDeleteRoutine={handleDeleteRoutine}
+            onReplaceMemberRoutines={handleReplaceMemberRoutines}
           />
         )}
         {activeTab === 'settings' && (

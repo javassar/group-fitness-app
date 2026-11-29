@@ -10,7 +10,10 @@ import type {
   MemberGoal,
   MemberPause,
   MemberWorkedOutDate,
+  MonthlyOrdinal,
   Plan,
+  PlanRoutine,
+  PlanRoutineInput,
 } from './types';
 import {
   deviceTimeZone,
@@ -18,7 +21,7 @@ import {
   getYesterday,
   todayLocal,
 } from '../lib/dates';
-import { getPlannerWeekDates } from '../lib/plans';
+import { getEffectiveRoutineStartDate, getPlannerWeekDates } from '../lib/plans';
 
 // Simple deterministic Linear Congruential Generator (LCG) pseudo-random function.
 // Using a fixed seed guarantees identical fake data on every reload.
@@ -45,6 +48,8 @@ export class MockDataClient implements DataClient {
   private memberPauses: MemberPause[] = [];
   // Key format: `${memberId}:${date}`
   private plans: Map<string, Plan> = new Map();
+  private planRoutines: PlanRoutine[] = [];
+  private nextRoutineSeq = 1;
 
   constructor(passcode: string) {
     this.passcode = passcode;
@@ -312,6 +317,34 @@ export class MockDataClient implements DataClient {
     putPlan('m-jan', thisWeek[5].date, 'swim');
     putPlan('m-jeannie', thisWeek[0].date, 'walk+stretch');
     putPlan('m-jeannie', thisWeek[3].date, 'walk+stretch');
+
+    // Sample live routines starting from today onward (so past weeks remain historical)
+    const addDemoRoutine = (
+      memberId: string,
+      text: string,
+      frequency: 'weekly' | 'biweekly' | 'monthly',
+      weekdays: number[],
+      monthlyOrdinal: MonthlyOrdinal | null = null
+    ) => {
+      const id = `r-demo-${this.nextRoutineSeq++}`;
+      const stamp = `${today}T12:00:00.000Z`;
+      this.planRoutines.push({
+        id,
+        memberId,
+        text,
+        frequency,
+        weekdays,
+        monthlyOrdinal,
+        startDate: today,
+        createdAt: stamp,
+        updatedAt: stamp,
+      });
+    };
+
+    addDemoRoutine('m-jackie', 'run', 'weekly', [1, 3, 5]);
+    addDemoRoutine('m-jackie', 'long run', 'biweekly', [6]);
+    addDemoRoutine('m-jackie', 'trail hike', 'monthly', [6], 1);
+    addDemoRoutine('m-audrey', 'pilates', 'weekly', [0, 4]);
   }
 
   private assertPasscode(): void {
@@ -608,7 +641,12 @@ export class MockDataClient implements DataClient {
     );
   }
 
-  async setPlan(memberId: string, date: string, text: string): Promise<void> {
+  async setPlan(
+    memberId: string,
+    date: string,
+    text: string,
+    isSkip = false
+  ): Promise<void> {
     this.assertPasscode();
     const member = this.members.find((m) => m.id === memberId);
     if (!member) {
@@ -618,8 +656,19 @@ export class MockDataClient implements DataClient {
     if (date < today) {
       throw new Error('past plans cannot be edited');
     }
-    const cleaned = text.trim().slice(0, 200);
     const key = `${memberId}:${date}`;
+    if (isSkip) {
+      this.plans.set(key, {
+        memberId,
+        date,
+        text: '',
+        isSkip: true,
+        updatedAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    const cleaned = text.trim().slice(0, 200);
     if (cleaned.length === 0) {
       this.plans.delete(key);
     } else {
@@ -627,8 +676,102 @@ export class MockDataClient implements DataClient {
         memberId,
         date,
         text: cleaned,
+        isSkip: false,
         updatedAt: new Date().toISOString(),
       });
+    }
+  }
+
+  async getPlanRoutines(): Promise<PlanRoutine[]> {
+    this.assertPasscode();
+    return this.planRoutines.map((r) => ({ ...r, weekdays: [...r.weekdays] }));
+  }
+
+  async upsertPlanRoutine(memberId: string, routine: PlanRoutineInput): Promise<string> {
+    this.assertPasscode();
+    const member = this.members.find((m) => m.id === memberId);
+    if (!member) {
+      throw new Error('unknown member');
+    }
+    const today = todayLocal();
+    const cleanText = routine.text.trim().slice(0, 200);
+    if (!cleanText) {
+      throw new Error('routine text must be 1 to 200 characters');
+    }
+    const weekdays = Array.from(
+      new Set(routine.weekdays.filter((d) => d >= 0 && d <= 6))
+    ).sort((a, b) => a - b);
+    if (weekdays.length === 0) {
+      throw new Error('select at least one weekday');
+    }
+
+    const startDate = getEffectiveRoutineStartDate(
+      routine.startDate,
+      today,
+      routine.frequency
+    );
+    const nowIso = new Date().toISOString();
+
+    if (routine.id) {
+      const existing = this.planRoutines.find(
+        (r) => r.id === routine.id && r.memberId === memberId
+      );
+      if (!existing) {
+        throw new Error('routine not found');
+      }
+      existing.text = cleanText;
+      existing.frequency = routine.frequency;
+      existing.weekdays = weekdays;
+      existing.monthlyOrdinal =
+        routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null;
+      existing.startDate = startDate;
+      existing.updatedAt = nowIso;
+      return existing.id;
+    }
+
+    const id = `r-mock-${this.nextRoutineSeq++}`;
+    this.planRoutines.push({
+      id,
+      memberId,
+      text: cleanText,
+      frequency: routine.frequency,
+      weekdays,
+      monthlyOrdinal:
+        routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null,
+      startDate,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+    return id;
+  }
+
+  async deletePlanRoutine(memberId: string, routineId: string): Promise<void> {
+    this.assertPasscode();
+    this.planRoutines = this.planRoutines.filter(
+      (r) => !(r.id === routineId && r.memberId === memberId)
+    );
+  }
+
+  async replaceMemberRoutines(
+    memberId: string,
+    routines: PlanRoutineInput[],
+    replaceExisting: boolean,
+    redundantDates: string[] = []
+  ): Promise<void> {
+    this.assertPasscode();
+    const today = todayLocal();
+    if (replaceExisting) {
+      this.planRoutines = this.planRoutines.filter((r) => r.memberId !== memberId);
+    }
+    for (const r of routines) {
+      await this.upsertPlanRoutine(memberId, { ...r, id: null });
+    }
+    for (const date of redundantDates) {
+      if (date < today) continue;
+      const existing = this.plans.get(`${memberId}:${date}`);
+      if (existing && !existing.isSkip) {
+        this.plans.delete(`${memberId}:${date}`);
+      }
     }
   }
 }

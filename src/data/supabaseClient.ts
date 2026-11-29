@@ -12,7 +12,11 @@ import type {
   MemberGoal,
   MemberPause,
   MemberWorkedOutDate,
+  MonthlyOrdinal,
   Plan,
+  PlanRoutine,
+  PlanRoutineInput,
+  RoutineFrequency,
 } from './types';
 
 interface MemberRow {
@@ -387,23 +391,116 @@ export class SupabaseDataClient implements DataClient {
       member_id: string;
       plan_date: string;
       text: string;
+      is_skip: boolean;
       updated_at: string;
     }
     return ((data as PlanDbRow[]) || []).map((row) => ({
       memberId: row.member_id,
       date: row.plan_date,
       text: row.text,
+      isSkip: Boolean(row.is_skip),
       updatedAt: row.updated_at,
     }));
   }
 
-  async setPlan(memberId: string, date: string, text: string): Promise<void> {
-    const cleaned = text.trim().slice(0, 200);
+  async setPlan(
+    memberId: string,
+    date: string,
+    text: string,
+    isSkip = false
+  ): Promise<void> {
+    const cleaned = isSkip ? '' : text.trim().slice(0, 200);
     const { error } = await this.client.rpc('set_plan', {
       p_passcode: this.passcode,
       p_member_id: memberId,
       p_plan_date: date,
       p_text: cleaned,
+      p_is_skip: isSkip,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async getPlanRoutines(): Promise<PlanRoutine[]> {
+    const { data, error } = await this.client.rpc('get_plan_routines', {
+      p_passcode: this.passcode,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    interface RoutineDbRow {
+      id: string;
+      member_id: string;
+      text: string;
+      frequency: RoutineFrequency;
+      weekdays: number[];
+      monthly_ordinal: number | null;
+      start_date: string;
+      created_at: string;
+      updated_at: string;
+    }
+    return ((data as RoutineDbRow[]) || []).map((row) => ({
+      id: row.id,
+      memberId: row.member_id,
+      text: row.text,
+      frequency: row.frequency,
+      weekdays: (row.weekdays || []).map(Number),
+      monthlyOrdinal:
+        row.monthly_ordinal === null ? null : (Number(row.monthly_ordinal) as MonthlyOrdinal),
+      startDate: row.start_date,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    }));
+  }
+
+  async upsertPlanRoutine(memberId: string, routine: PlanRoutineInput): Promise<string> {
+    const { data, error } = await this.client.rpc('upsert_plan_routine', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_routine_id: routine.id ?? null,
+      p_text: routine.text.trim().slice(0, 200),
+      p_frequency: routine.frequency,
+      p_weekdays: routine.weekdays,
+      p_monthly_ordinal: routine.frequency === 'monthly' ? routine.monthlyOrdinal : null,
+      p_start_date: routine.startDate,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    return String(data);
+  }
+
+  async deletePlanRoutine(memberId: string, routineId: string): Promise<void> {
+    const { error } = await this.client.rpc('delete_plan_routine', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_routine_id: routineId,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async replaceMemberRoutines(
+    memberId: string,
+    routines: PlanRoutineInput[],
+    replaceExisting: boolean,
+    redundantDates: string[] = []
+  ): Promise<void> {
+    const payload = routines.map((r) => ({
+      text: r.text.trim().slice(0, 200),
+      frequency: r.frequency,
+      weekdays: r.weekdays,
+      monthlyOrdinal: r.frequency === 'monthly' ? r.monthlyOrdinal : null,
+      startDate: r.startDate,
+    }));
+    const { error } = await this.client.rpc('replace_member_routines', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_routines: payload,
+      p_replace_existing: replaceExisting,
+      p_redundant_dates: redundantDates,
     });
     if (error) {
       throw new Error(error.message);
