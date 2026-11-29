@@ -1,0 +1,339 @@
+import type {
+  DayStatus,
+  Goal,
+  GoalHistoryEntry,
+  GroupStatsRow,
+  MemberPause,
+  MemberWorkedOutDate,
+} from '../data/types';
+import { daysInYear, getYesterday, parseDateParts } from './dates';
+import { computeRequiredWeeklyPace } from './goals';
+import { computeMemberPauseSummary } from './pauses';
+
+export type TrackingState = 'on_track' | 'behind';
+
+export interface DailyGapEntry {
+  date: string;
+  gap: number;
+  counted: number;
+  workouts: number;
+  goal: Goal;
+}
+
+export interface MemberStatusHistory {
+  state: TrackingState;
+  runDays: number;
+  durationText: string;
+  gaps: DailyGapEntry[];
+  lastEvaluatedDate: string;
+  currentGoal: Goal;
+}
+
+export interface GoalDirectionCounts {
+  raised: number;
+  lowered: number;
+}
+
+export interface ComputeMemberStatusHistoryParams {
+  year: number;
+  memberId: string;
+  memberToday: string;
+  todayStatus: DayStatus | null;
+  workedOutDates: Iterable<string>;
+  goalHistory: GoalHistoryEntry[];
+  memberPauses?: MemberPause[];
+}
+
+export interface ComputeStatusHistoryParams {
+  year: number;
+  rows: GroupStatsRow[];
+  workedOutDates: MemberWorkedOutDate[];
+  goalHistory: GoalHistoryEntry[];
+  memberPauses?: MemberPause[];
+}
+
+export function formatDurationText(runDays: number): string {
+  if (runDays <= 13) {
+    return `${runDays} ${runDays === 1 ? 'day' : 'days'}`;
+  }
+  if (runDays <= 59) {
+    return `${Math.floor(runDays / 7)} weeks`;
+  }
+  return `${Math.floor(runDays / 30)} months`;
+}
+
+function buildEffectiveGoalTimeline(entries: GoalHistoryEntry[]): GoalHistoryEntry[] {
+  if (entries.length === 0) return [];
+
+  const sorted = [...entries].sort((a, b) => {
+    if (a.effectiveDate !== b.effectiveDate) {
+      return a.effectiveDate.localeCompare(b.effectiveDate);
+    }
+    return a.changedAt.localeCompare(b.changedAt);
+  });
+
+  // If several rows fall on the same local effectiveDate, the latest changedAt wins for that date
+  const timeline: GoalHistoryEntry[] = [];
+  for (const entry of sorted) {
+    const last = timeline[timeline.length - 1];
+    if (last && last.effectiveDate === entry.effectiveDate) {
+      timeline[timeline.length - 1] = entry;
+    } else {
+      timeline.push(entry);
+    }
+  }
+  return timeline;
+}
+
+function formatUtcDate(utcMs: number): string {
+  const d = new Date(utcMs);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function computeMemberStatusHistory({
+  year,
+  memberId,
+  memberToday,
+  todayStatus,
+  workedOutDates,
+  goalHistory,
+  memberPauses = [],
+}: ComputeMemberStatusHistoryParams): MemberStatusHistory | null {
+  const memberEntries = goalHistory.filter((entry) => entry.memberId === memberId);
+  const timeline = buildEffectiveGoalTimeline(memberEntries);
+  if (timeline.length === 0) {
+    return null;
+  }
+
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+
+  if (memberToday < yearStart) {
+    return null;
+  }
+
+  const lastCompletedDay =
+    memberToday > yearEnd
+      ? yearEnd
+      : todayStatus !== null
+      ? memberToday
+      : getYesterday(memberToday);
+
+  if (lastCompletedDay < yearStart) {
+    return null;
+  }
+
+  const firstGoalDate = timeline[0].effectiveDate;
+  const evalStartDate = firstGoalDate < yearStart ? yearStart : firstGoalDate;
+  if (evalStartDate > lastCompletedDay) {
+    return null;
+  }
+
+  const pauseSummary = computeMemberPauseSummary(
+    memberId,
+    memberPauses,
+    year,
+    memberToday
+  );
+  const pausedDateSet = new Set(pauseSummary.pausedDates);
+  const workedOutSet =
+    workedOutDates instanceof Set ? workedOutDates : new Set(workedOutDates);
+
+  const D = daysInYear(year);
+  const startParts = parseDateParts(yearStart);
+  const endParts = parseDateParts(lastCompletedDay);
+  let curUtc = Date.UTC(startParts.year, startParts.month - 1, startParts.day);
+  const endUtc = Date.UTC(endParts.year, endParts.month - 1, endParts.day);
+
+  let calendarDays = 0;
+  let pausedSoFar = 0;
+  let workoutsSoFar = 0;
+  let goalIdx = 0;
+
+  const gaps: DailyGapEntry[] = [];
+  let state: TrackingState | null = null;
+  let runStartIndex = 0;
+
+  while (curUtc <= endUtc) {
+    const dateStr = formatUtcDate(curUtc);
+    calendarDays += 1;
+
+    if (pausedDateSet.has(dateStr)) {
+      pausedSoFar += 1;
+    }
+    if (workedOutSet.has(dateStr)) {
+      workoutsSoFar += 1;
+    }
+
+    while (
+      goalIdx + 1 < timeline.length &&
+      timeline[goalIdx + 1].effectiveDate <= dateStr
+    ) {
+      goalIdx += 1;
+    }
+
+    if (dateStr >= evalStartDate) {
+      const counted = calendarDays - pausedSoFar;
+      if (counted > 0) {
+        const activeGoal = timeline[goalIdx].newGoal;
+        const den = activeGoal.type === 'days' ? D : 100;
+        // Compute integer surplus first so exact boundary checks (-2 and 0) avoid float drift
+        const surplus = workoutsSoFar * den - activeGoal.value * counted;
+        const gap = surplus / den;
+
+        const entryIndex = gaps.length;
+        gaps.push({
+          date: dateStr,
+          gap,
+          counted,
+          workouts: workoutsSoFar,
+          goal: activeGoal,
+        });
+
+        if (state === null) {
+          state = surplus < -2 * den ? 'behind' : 'on_track';
+          runStartIndex = entryIndex;
+        } else if (state === 'on_track') {
+          if (surplus < -2 * den) {
+            state = 'behind';
+            runStartIndex = entryIndex;
+          }
+        } else {
+          if (surplus >= 0) {
+            state = 'on_track';
+            runStartIndex = entryIndex;
+          }
+        }
+      }
+    }
+
+    curUtc += 86400000;
+  }
+
+  if (state === null || gaps.length === 0) {
+    return null;
+  }
+
+  const runDays = gaps.length - runStartIndex;
+  const lastEntry = gaps[gaps.length - 1];
+
+  return {
+    state,
+    runDays,
+    durationText: formatDurationText(runDays),
+    gaps,
+    lastEvaluatedDate: lastEntry.date,
+    currentGoal: lastEntry.goal,
+  };
+}
+
+export function computeStatusHistory({
+  year,
+  rows,
+  workedOutDates,
+  goalHistory,
+  memberPauses = [],
+}: ComputeStatusHistoryParams): Map<string, MemberStatusHistory> {
+  const workedOutByMember = new Map<string, Set<string>>();
+  for (const item of workedOutDates) {
+    let set = workedOutByMember.get(item.memberId);
+    if (!set) {
+      set = new Set<string>();
+      workedOutByMember.set(item.memberId, set);
+    }
+    set.add(item.logDate);
+  }
+
+  const historyByMember = new Map<string, GoalHistoryEntry[]>();
+  for (const entry of goalHistory) {
+    let list = historyByMember.get(entry.memberId);
+    if (!list) {
+      list = [];
+      historyByMember.set(entry.memberId, list);
+    }
+    list.push(entry);
+  }
+
+  const result = new Map<string, MemberStatusHistory>();
+  for (const row of rows) {
+    const status = computeMemberStatusHistory({
+      year,
+      memberId: row.memberId,
+      memberToday: row.memberToday,
+      todayStatus: row.todayStatus,
+      workedOutDates: workedOutByMember.get(row.memberId) ?? [],
+      goalHistory: historyByMember.get(row.memberId) ?? [],
+      memberPauses,
+    });
+    if (status) {
+      result.set(row.memberId, status);
+    }
+  }
+
+  return result;
+}
+
+export function isGoalMet(
+  goal: Goal,
+  year: number,
+  workoutsCompleted: number,
+  todayDateStr: string,
+  pausedDaysCount = 0,
+  pausedDaysElapsed = 0
+): boolean {
+  const pace = computeRequiredWeeklyPace(
+    goal,
+    year,
+    workoutsCompleted,
+    todayDateStr,
+    pausedDaysCount,
+    pausedDaysElapsed
+  );
+  return pace.workoutsNeeded === 0;
+}
+
+function goalTargetWorkouts(goal: Goal, year: number): number {
+  if (goal.type === 'days') {
+    return goal.value;
+  }
+  return Math.round((daysInYear(year) * goal.value) / 100);
+}
+
+export function countGoalDirections(
+  changes: ReadonlyArray<{ oldGoal: Goal | null; newGoal: Goal }>,
+  year: number
+): GoalDirectionCounts {
+  let raised = 0;
+  let lowered = 0;
+
+  for (const change of changes) {
+    if (change.oldGoal === null) continue;
+    const oldTarget = goalTargetWorkouts(change.oldGoal, year);
+    const newTarget = goalTargetWorkouts(change.newGoal, year);
+    if (newTarget > oldTarget) {
+      raised += 1;
+    } else if (newTarget < oldTarget) {
+      lowered += 1;
+    }
+  }
+
+  return { raised, lowered };
+}
+
+export function formatGoalDirectionText({ raised, lowered }: GoalDirectionCounts): string | null {
+  if (raised === 0 && lowered === 0) {
+    return null;
+  }
+
+  const parts: string[] = [];
+  if (raised > 0) {
+    parts.push(`raised ${raised} ${raised === 1 ? 'time' : 'times'}`);
+  }
+  if (lowered > 0) {
+    parts.push(`lowered ${lowered} ${lowered === 1 ? 'time' : 'times'}`);
+  }
+  return `(${parts.join(', ')})`;
+}

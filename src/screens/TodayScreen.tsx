@@ -3,9 +3,11 @@ import type {
   DayLog,
   DayStatus,
   GoalChange,
+  GoalHistoryEntry,
   GroupStatsRow,
   MemberGoal,
   MemberPause,
+  MemberWorkedOutDate,
 } from '../data/types';
 import { GoalCard } from '../components/GoalCard';
 import { GoalChangesList } from '../components/GoalChangesList';
@@ -17,7 +19,9 @@ import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
   GOALS_START_YEAR,
+  type GoalStatus,
 } from '../lib/goals';
+import { computeMemberStatusHistory } from '../lib/goalStatus';
 import { computeMemberPauseSummary } from '../lib/pauses';
 import { computeStats } from '../lib/stats';
 
@@ -34,6 +38,8 @@ interface TodayScreenProps {
   memberGoals?: MemberGoal[];
   goalChanges?: GoalChange[];
   memberPauses?: MemberPause[];
+  workedOutDates?: MemberWorkedOutDate[];
+  goalHistory?: GoalHistoryEntry[];
   isAlertDismissed?: boolean;
   onDismissAlert?: () => void;
   onChangeGoal?: (skipPassage?: boolean) => void;
@@ -58,6 +64,8 @@ export function TodayScreen({
   memberGoals,
   goalChanges,
   memberPauses,
+  workedOutDates,
+  goalHistory,
   isAlertDismissed,
   onDismissAlert,
   onChangeGoal,
@@ -88,7 +96,7 @@ export function TodayScreen({
   const signedInStats = signedInRow
     ? computeStats(currentYear, signedInRow, pauseSummary.pausedDaysElapsed)
     : null;
-  const goalStatus =
+  const baseGoalStatus =
     signedInGoal && signedInStats
       ? computeGoalStatus(
           signedInGoal.goal,
@@ -97,6 +105,36 @@ export function TodayScreen({
           signedInStats.daysCounted
         )
       : { state: 'not_started' as const };
+
+  const signedInStatusHistory =
+    currentYear >= GOALS_START_YEAR && signedInGoal && signedInRow
+      ? computeMemberStatusHistory({
+          year: currentYear,
+          memberId: signedInMemberId,
+          memberToday: signedInRow.memberToday,
+          todayStatus: signedInRow.todayStatus,
+          workedOutDates: (workedOutDates ?? [])
+            .filter((d) => d.memberId === signedInMemberId)
+            .map((d) => d.logDate),
+          goalHistory: goalHistory ?? [],
+          memberPauses: memberPauses ?? [],
+        })
+      : null;
+
+  // Keep GoalCard's on_track / behind state consistent with computeStatusHistory
+  const goalStatus: GoalStatus =
+    signedInStatusHistory === null
+      ? { state: 'not_started' }
+      : signedInStatusHistory.state === 'on_track'
+      ? {
+          state: 'on_track',
+          daysAhead:
+            baseGoalStatus.state === 'on_track' ? (baseGoalStatus.daysAhead ?? 0) : 0,
+        }
+      : {
+          state: 'behind',
+          daysBehind: baseGoalStatus.daysBehind,
+        };
 
   const dynamicPace =
     signedInGoal && signedInStats
@@ -184,6 +222,8 @@ export function TodayScreen({
         signedInMemberId={signedInMemberId}
         memberGoals={memberGoals}
         memberPauses={memberPauses}
+        workedOutDates={workedOutDates}
+        goalHistory={goalHistory}
         onSelectMember={onSelectMember}
       />
 

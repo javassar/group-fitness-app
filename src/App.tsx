@@ -5,10 +5,12 @@ import type {
   DayStatus,
   Goal,
   GoalChange,
+  GoalHistoryEntry,
   GroupStatsRow,
   Member,
   MemberGoal,
   MemberPause,
+  MemberWorkedOutDate,
 } from './data/types';
 import { createDataClient, isMockMode } from './data';
 import { deviceTimeZone, getUnloggedDates, todayLocal } from './lib/dates';
@@ -50,6 +52,8 @@ export function App() {
   const [memberGoals, setMemberGoals] = useState<MemberGoal[]>([]);
   const [goalChanges, setGoalChanges] = useState<GoalChange[]>([]);
   const [memberPauses, setMemberPauses] = useState<MemberPause[]>([]);
+  const [groupWorkedOutDates, setGroupWorkedOutDates] = useState<MemberWorkedOutDate[]>([]);
+  const [goalHistory, setGoalHistory] = useState<GoalHistoryEntry[]>([]);
   const [isChangingGoal, setIsChangingGoal] = useState(false);
   const [skipFrictionPassage, setSkipFrictionPassage] = useState(false);
   const [isUnfeasibleAlertDismissed, setIsUnfeasibleAlertDismissed] = useState(false);
@@ -146,22 +150,32 @@ export function App() {
       const logs = await client.getMemberLogs(memberId, currentYear);
       setMemberLogs(logs);
 
-      // 3. Fetch goals, goal changes, and pauses
+      // 3. Fetch goals, goal changes, pauses, and worked-out dates
       const pausesPromise = client.getMemberPauses(currentYear);
+      const workedOutDatesPromise = client.getGroupWorkedOutDates(currentYear);
       if (currentYear >= GOALS_START_YEAR) {
-        const [goals, changes, pauses] = await Promise.all([
+        const [goals, changes, pauses, workedOutDates, history] = await Promise.all([
           client.getGoals(currentYear),
           client.getGoalChanges(currentYear),
           pausesPromise,
+          workedOutDatesPromise,
+          client.getGoalHistory(currentYear),
         ]);
         setMemberGoals(goals);
         setGoalChanges(changes);
         setMemberPauses(pauses);
+        setGroupWorkedOutDates(workedOutDates);
+        setGoalHistory(history);
       } else {
         setMemberGoals([]);
         setGoalChanges([]);
-        const pauses = await pausesPromise;
+        setGoalHistory([]);
+        const [pauses, workedOutDates] = await Promise.all([
+          pausesPromise,
+          workedOutDatesPromise,
+        ]);
         setMemberPauses(pauses);
+        setGroupWorkedOutDates(workedOutDates);
       }
 
       // If viewing another member's history, load their logs too
@@ -233,6 +247,8 @@ export function App() {
     setMemberGoals([]);
     setGoalChanges([]);
     setMemberPauses([]);
+    setGroupWorkedOutDates([]);
+    setGoalHistory([]);
     setIsChangingGoal(false);
     setSkipFrictionPassage(false);
     setIsUnfeasibleAlertDismissed(false);
@@ -532,6 +548,8 @@ export function App() {
             memberGoals={memberGoals}
             goalChanges={goalChanges}
             memberPauses={memberPauses}
+            workedOutDates={groupWorkedOutDates}
+            goalHistory={goalHistory}
             onGoToSettings={() => setActiveTab('settings')}
             onDismissInstallHint={handleDismissInstallHint}
             onReviewUnlogged={() => {

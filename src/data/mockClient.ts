@@ -4,12 +4,19 @@ import type {
   DayStatus,
   Goal,
   GoalChange,
+  GoalHistoryEntry,
   GroupStatsRow,
   Member,
   MemberGoal,
   MemberPause,
+  MemberWorkedOutDate,
 } from './types';
-import { deviceTimeZone, getDateRangeDescending, getYesterday, todayLocal } from '../lib/dates';
+import {
+  deviceTimeZone,
+  getDateRangeDescending,
+  getYesterday,
+  todayLocal,
+} from '../lib/dates';
 
 // Simple deterministic Linear Congruential Generator (LCG) pseudo-random function.
 // Using a fixed seed guarantees identical fake data on every reload.
@@ -32,6 +39,7 @@ export class MockDataClient implements DataClient {
   // Key format: `${memberId}:${year}`
   private memberGoals: Map<string, { goal: Goal; changeCount: number }> = new Map();
   private goalChanges: (GoalChange & { year: number })[] = [];
+  private goalHistory: (GoalHistoryEntry & { year: number })[] = [];
   private memberPauses: MemberPause[] = [];
 
   constructor(passcode: string) {
@@ -117,6 +125,148 @@ export class MockDataClient implements DataClient {
         }
         // Remaining ~20% are left unlogged (no entry in the map)
       }
+    }
+
+    if (currentYear === 2026) {
+      // Supplement Audrey and Jackie with earlier-year logs so demo mode shows realistic On track states
+      const daysToSeedSet = new Set(daysToSeed);
+      const earlierDays = allDaysSoFar.filter((d) => !daysToSeedSet.has(d)).reverse();
+      for (let i = 0; i < earlierDays.length; i++) {
+        const date = earlierDays[i];
+        // Jackie: ~48% workout rate across earlier days
+        this.logs.set(`m-jackie:${date}`, {
+          date,
+          status: i % 25 < 12 ? 'worked_out' : 'no_workout',
+          note: null,
+        });
+        // Audrey: ~36% workout rate across earlier days
+        this.logs.set(`m-audrey:${date}`, {
+          date,
+          status: i % 11 < 4 ? 'worked_out' : 'no_workout',
+          note: null,
+        });
+      }
+
+      const seedHistory = (
+        memberId: string,
+        memberName: string,
+        entries: Array<{ date: string; goal: Goal }>
+      ) => {
+        let prev: Goal | null = null;
+        let changeCount = 0;
+        for (const entry of entries) {
+          const changedAt = `${entry.date}T12:00:00.000Z`;
+          this.goalHistory.push({
+            memberId,
+            oldGoal: prev,
+            newGoal: { ...entry.goal },
+            changedAt,
+            effectiveDate: entry.date,
+            year: currentYear,
+          });
+          if (prev !== null) {
+            changeCount += 1;
+            this.goalChanges.unshift({
+              memberId,
+              memberName,
+              oldGoal: prev,
+              newGoal: { ...entry.goal },
+              changedAt,
+              year: currentYear,
+            });
+          }
+          prev = { ...entry.goal };
+        }
+        if (prev !== null) {
+          this.memberGoals.set(`${memberId}:${currentYear}`, {
+            goal: prev,
+            changeCount,
+          });
+        }
+      };
+
+      // Gray: Goal met (20 days)
+      seedHistory('m-gray', 'Gray', [
+        { date: `${currentYear}-01-01`, goal: { type: 'days', value: 20 } },
+      ]);
+      // Jackie: On track with 1 raise and 1 lower
+      seedHistory('m-jackie', 'Jackie', [
+        { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 40 } },
+        { date: `${currentYear}-05-01`, goal: { type: 'percent', value: 55 } },
+        { date: `${currentYear}-09-01`, goal: { type: 'percent', value: 45 } },
+      ]);
+      // Audrey: On track with 1 lower
+      seedHistory('m-audrey', 'Audrey', [
+        { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 40 } },
+        { date: `${currentYear}-06-01`, goal: { type: 'percent', value: 32 } },
+      ]);
+      // Jack: Behind with 1 lower
+      seedHistory('m-jack', 'Jack', [
+        { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 60 } },
+        { date: `${currentYear}-04-01`, goal: { type: 'percent', value: 50 } },
+      ]);
+      // Jan: Behind with 1 raise
+      seedHistory('m-jan', 'Jan', [
+        { date: `${currentYear}-01-01`, goal: { type: 'days', value: 120 } },
+        { date: `${currentYear}-03-15`, goal: { type: 'days', value: 150 } },
+      ]);
+      // Jeannie and Joie intentionally start with no goal in 2026
+    }
+
+    // Seed varied rolling 7-day dot patterns ending on today's date
+    const rollingDatesUpToToday = allDaysSoFar.slice(0, 7).reverse();
+
+    // Gray: full 7-day streak of workouts
+    for (const date of rollingDatesUpToToday) {
+      this.logs.set(`m-gray:${date}`, { date, status: 'worked_out', note: null });
+    }
+
+    // Jan: empty 7 days so far (past days rest, today unlogged)
+    for (const date of rollingDatesUpToToday) {
+      if (date < today) {
+        this.logs.set(`m-jan:${date}`, { date, status: 'no_workout', note: null });
+      } else {
+        this.logs.delete(`m-jan:${date}`);
+      }
+    }
+
+    // Jackie: partial 7-day window (alternating worked_out/no_workout before today, today unlogged)
+    for (let i = 0; i < rollingDatesUpToToday.length; i++) {
+      const date = rollingDatesUpToToday[i];
+      if (date < today) {
+        this.logs.set(`m-jackie:${date}`, {
+          date,
+          status: i % 2 === 0 ? 'worked_out' : 'no_workout',
+          note: null,
+        });
+      } else {
+        this.logs.delete(`m-jackie:${date}`);
+      }
+    }
+
+    // Audrey: paused day within the rolling 7-day window
+    if (rollingDatesUpToToday.length > 0) {
+      const pausedIndex = rollingDatesUpToToday.length >= 2 ? 1 : 0;
+      const pausedDate = rollingDatesUpToToday[pausedIndex];
+      for (let i = 0; i < rollingDatesUpToToday.length; i++) {
+        const date = rollingDatesUpToToday[i];
+        if (i === pausedIndex) {
+          this.logs.delete(`m-audrey:${date}`);
+        } else if (date < today) {
+          this.logs.set(`m-audrey:${date}`, {
+            date,
+            status: i === 0 || i % 2 === 0 ? 'worked_out' : 'no_workout',
+            note: null,
+          });
+        }
+      }
+      this.memberPauses.push({
+        id: 1,
+        memberId: 'm-audrey',
+        year: currentYear,
+        startDate: pausedDate,
+        endDate: pausedDate === today ? null : pausedDate,
+      });
     }
   }
 
@@ -279,6 +429,8 @@ export class MockDataClient implements DataClient {
         return;
       }
       const oldGoal = { ...existing.goal };
+      const nowIso = new Date().toISOString();
+      const effectiveDate = todayLocal();
       existing.goal = { ...goal };
       existing.changeCount += 1;
 
@@ -287,13 +439,31 @@ export class MockDataClient implements DataClient {
         memberName: member.name,
         oldGoal,
         newGoal: { ...goal },
-        changedAt: new Date().toISOString(),
+        changedAt: nowIso,
+        year,
+      });
+      this.goalHistory.push({
+        memberId,
+        oldGoal,
+        newGoal: { ...goal },
+        changedAt: nowIso,
+        effectiveDate,
         year,
       });
     } else {
+      const nowIso = new Date().toISOString();
+      const effectiveDate = todayLocal();
       this.memberGoals.set(key, {
         goal: { ...goal },
         changeCount: 0,
+      });
+      this.goalHistory.push({
+        memberId,
+        oldGoal: null,
+        newGoal: { ...goal },
+        changedAt: nowIso,
+        effectiveDate,
+        year,
       });
     }
   }
@@ -304,6 +474,44 @@ export class MockDataClient implements DataClient {
       .filter((c) => c.year === year)
       .slice(0, 20)
       .map(({ year: _y, ...rest }) => rest);
+  }
+
+  async getGroupWorkedOutDates(year: number): Promise<MemberWorkedOutDate[]> {
+    this.assertPasscode();
+    const yearStart = `${year}-01-01`;
+    const yearEnd = `${year}-12-31`;
+    const rows: MemberWorkedOutDate[] = [];
+    for (const [key, log] of this.logs.entries()) {
+      if (
+        log.status === 'worked_out' &&
+        log.date >= yearStart &&
+        log.date <= yearEnd
+      ) {
+        const memberId = key.split(':')[0];
+        rows.push({ memberId, logDate: log.date });
+      }
+    }
+    return rows.sort((a, b) =>
+      a.memberId !== b.memberId
+        ? a.memberId.localeCompare(b.memberId)
+        : a.logDate.localeCompare(b.logDate)
+    );
+  }
+
+  async getGoalHistory(year: number): Promise<GoalHistoryEntry[]> {
+    this.assertPasscode();
+    return this.goalHistory
+      .filter((entry) => entry.year === year)
+      .map(({ year: _y, ...rest }) => ({
+        ...rest,
+        oldGoal: rest.oldGoal ? { ...rest.oldGoal } : null,
+        newGoal: { ...rest.newGoal },
+      }))
+      .sort((a, b) =>
+        a.memberId !== b.memberId
+          ? a.memberId.localeCompare(b.memberId)
+          : a.changedAt.localeCompare(b.changedAt)
+      );
   }
 
   async getMemberPauses(year: number): Promise<MemberPause[]> {

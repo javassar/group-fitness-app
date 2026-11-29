@@ -5,11 +5,13 @@ import type {
   DayStatus,
   Goal,
   GoalChange,
+  GoalHistoryEntry,
   GoalType,
   GroupStatsRow,
   Member,
   MemberGoal,
   MemberPause,
+  MemberWorkedOutDate,
 } from './types';
 
 interface MemberRow {
@@ -280,6 +282,56 @@ export class SupabaseDataClient implements DataClient {
         value: Number(row.new_goal_value),
       },
       changedAt: row.changed_at,
+    }));
+  }
+
+  async getGroupWorkedOutDates(year: number): Promise<MemberWorkedOutDate[]> {
+    const { data, error } = await this.client.rpc('get_group_worked_out_dates', {
+      p_passcode: this.passcode,
+      p_year: year,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    interface WorkedOutDateDbRow {
+      member_id: string;
+      log_date: string;
+    }
+    return ((data as WorkedOutDateDbRow[]) || []).map((row) => ({
+      memberId: row.member_id,
+      logDate: row.log_date,
+    }));
+  }
+
+  async getGoalHistory(year: number): Promise<GoalHistoryEntry[]> {
+    const { data, error } = await this.client.rpc('get_goal_history', {
+      p_passcode: this.passcode,
+      p_year: year,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    interface GoalHistoryDbRow {
+      member_id: string;
+      old_goal_type: GoalType | null;
+      old_goal_value: number | null;
+      new_goal_type: GoalType;
+      new_goal_value: number;
+      changed_at: string;
+      effective_date: string;
+    }
+    return ((data as GoalHistoryDbRow[]) || []).map((row) => ({
+      memberId: row.member_id,
+      oldGoal:
+        row.old_goal_type !== null && row.old_goal_value !== null
+          ? { type: row.old_goal_type, value: Number(row.old_goal_value) }
+          : null,
+      newGoal: {
+        type: row.new_goal_type,
+        value: Number(row.new_goal_value),
+      },
+      changedAt: row.changed_at,
+      effectiveDate: row.effective_date,
     }));
   }
 
