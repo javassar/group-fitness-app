@@ -3,6 +3,7 @@ import { MockDataClient } from '../data/mockClient';
 import type { Goal, GoalHistoryEntry, GroupStatsRow } from '../data/types';
 import { daysInYear } from './dates';
 import { computeGoalStatus } from './goals';
+import { computeMemberYearAccounting } from './pauses';
 import {
   computeMemberStatusHistory,
   computeStatusHistory,
@@ -225,9 +226,16 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
   it('8. goal met: days goal 3 with 3 worked-out days is met; raising to 5 is not met and returns to on_track/behind', () => {
     const goal3: Goal = { type: 'days', value: 3 };
     const goal5: Goal = { type: 'days', value: 5 };
+    const accounting = computeMemberYearAccounting({
+      year: YEAR,
+      memberId: MEMBER_ID,
+      memberToday: '2027-01-10',
+      todayStatus: 'no_workout',
+      workedOutDates: ['2027-01-01', '2027-01-02', '2027-01-03'],
+    });
 
-    expect(isGoalMet(goal3, YEAR, 3, '2027-01-10')).toBe(true);
-    expect(isGoalMet(goal5, YEAR, 3, '2027-01-10')).toBe(false);
+    expect(isGoalMet(goal3, YEAR, accounting)).toBe(true);
+    expect(isGoalMet(goal5, YEAR, accounting)).toBe(false);
 
     const statusAfterRaise = computeMemberStatusHistory({
       year: YEAR,
@@ -357,8 +365,16 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
 
     const metCount = goals.filter((g) => {
       const row = rows.find((r) => r.memberId === g.memberId)!;
-      const totalWorkouts = row.workedOutBeforeToday + (row.todayStatus === 'worked_out' ? 1 : 0);
-      return isGoalMet(g.goal, year, totalWorkouts, row.memberToday);
+      const accounting = computeMemberYearAccounting({
+        year,
+        memberId: g.memberId,
+        memberToday: row.memberToday,
+        todayStatus: row.todayStatus,
+        workedOutDates: workedOutDates
+          .filter((d) => d.memberId === g.memberId)
+          .map((d) => d.logDate),
+      });
+      return isGoalMet(g.goal, year, accounting);
     }).length;
     expect(metCount).toBeGreaterThanOrEqual(1);
   });

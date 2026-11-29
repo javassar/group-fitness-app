@@ -1,4 +1,5 @@
-import type { MemberPause } from '../data/types';
+import type { DayStatus, MemberPause } from '../data/types';
+import { dayOfYear, daysInYear, getUnloggedDates, getYesterday } from './dates';
 
 export interface MemberPauseSummary {
   isPaused: boolean;
@@ -6,6 +7,51 @@ export interface MemberPauseSummary {
   pausedDates: string[];
   pausedDaysCount: number;
   pausedDaysElapsed: number;
+}
+
+export interface MemberYearAccounting {
+  lastCompletedDay: string | null;
+  isPaused: boolean;
+  pausedAt: string | null;
+  rawPausedDates: string[];
+  excludedPausedDates: string[];
+  excludedPausedDaysCount: number;
+  excludedPausedDaysElapsed: number;
+  daysCounted: number;
+  workoutDays: number;
+  effectiveTotalDays: number;
+}
+
+export interface ComputeMemberYearAccountingParams {
+  year: number;
+  memberId: string;
+  memberToday: string;
+  todayStatus: DayStatus | null;
+  workedOutDates: Iterable<string>;
+  memberPauses?: MemberPause[];
+}
+
+/**
+ * Returns the last completed calendar date in `year` for a member, or null if
+ * no day in `year` has completed yet.
+ */
+export function getLastCompletedDay(
+  year: number,
+  memberToday: string,
+  todayStatus: DayStatus | null
+): string | null {
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+
+  if (memberToday < yearStart) {
+    return null;
+  }
+  if (memberToday > yearEnd) {
+    return yearEnd;
+  }
+
+  const candidate = todayStatus !== null ? memberToday : getYesterday(memberToday);
+  return candidate < yearStart ? null : candidate;
 }
 
 /**
@@ -56,7 +102,12 @@ export function computeMemberPauseSummary(
   for (const p of memberPauses) {
     const effectiveStart = p.startDate < yearStart ? yearStart : p.startDate;
     const effectiveEnd = p.endDate ? p.endDate : todayDateStr;
-    const clampedEnd = effectiveEnd > yearEnd ? yearEnd : effectiveEnd;
+    const clampedEnd =
+      effectiveEnd > yearEnd
+        ? yearEnd
+        : effectiveEnd > todayDateStr
+        ? todayDateStr
+        : effectiveEnd;
 
     if (effectiveStart <= clampedEnd) {
       const dates = enumerateDateRange(effectiveStart, clampedEnd);
@@ -77,4 +128,92 @@ export function computeMemberPauseSummary(
     pausedDaysCount,
     pausedDaysElapsed,
   };
+}
+
+/**
+ * Single shared accounting helper for a member's year:
+ * - lastCompletedDay: memberToday if todayStatus != null, else yesterday (clamped to year)
+ * - excludedPausedDates: paused dates minus any date with a 'worked_out' log
+ * - daysCounted: calendar days Jan 1..lastCompletedDay minus excludedPausedDates <= lastCompletedDay
+ * - workoutDays: worked_out logs in Jan 1..lastCompletedDay
+ * - effectiveTotalDays: daysInYear(year) minus all excludedPausedDates through memberToday
+ */
+export function computeMemberYearAccounting({
+  year,
+  memberId,
+  memberToday,
+  todayStatus,
+  workedOutDates,
+  memberPauses = [],
+}: ComputeMemberYearAccountingParams): MemberYearAccounting {
+  const lastCompletedDay = getLastCompletedDay(year, memberToday, todayStatus);
+  const pauseSummary = computeMemberPauseSummary(
+    memberId,
+    memberPauses,
+    year,
+    memberToday
+  );
+
+  const yearStart = `${year}-01-01`;
+  const completedWorkoutSet = new Set<string>();
+  if (lastCompletedDay !== null) {
+    for (const date of workedOutDates) {
+      if (date >= yearStart && date <= lastCompletedDay) {
+        completedWorkoutSet.add(date);
+      }
+    }
+  }
+
+  const excludedPausedDates = pauseSummary.pausedDates.filter(
+    (d) => !completedWorkoutSet.has(d)
+  );
+  const excludedPausedDaysElapsed =
+    lastCompletedDay === null
+      ? 0
+      : excludedPausedDates.filter((d) => d <= lastCompletedDay).length;
+
+  const calendarDaysElapsed =
+    lastCompletedDay === null ? 0 : dayOfYear(lastCompletedDay);
+  const daysCounted = Math.max(0, calendarDaysElapsed - excludedPausedDaysElapsed);
+  const workoutDays = completedWorkoutSet.size;
+  const effectiveTotalDays = Math.max(
+    0,
+    daysInYear(year) - excludedPausedDates.length
+  );
+
+  return {
+    lastCompletedDay,
+    isPaused: pauseSummary.isPaused,
+    pausedAt: pauseSummary.pausedAt,
+    rawPausedDates: pauseSummary.pausedDates,
+    excludedPausedDates,
+    excludedPausedDaysCount: excludedPausedDates.length,
+    excludedPausedDaysElapsed,
+    daysCounted,
+    workoutDays,
+    effectiveTotalDays,
+  };
+}
+
+/**
+ * Shared helper for both the unlogged-days banner and History "Only unlogged" filter.
+ * Returns unlogged past dates (Jan 1 through yesterday), excluding paused dates.
+ */
+export function getUnloggedPastDates(
+  year: number,
+  memberToday: string,
+  loggedDates: Iterable<string>,
+  memberId: string,
+  memberPauses: MemberPause[] = []
+): string[] {
+  const loggedSet = loggedDates instanceof Set ? loggedDates : new Set(loggedDates);
+  const rawUnlogged = getUnloggedDates(year, memberToday, loggedSet);
+  const pauseSummary = computeMemberPauseSummary(
+    memberId,
+    memberPauses,
+    year,
+    memberToday
+  );
+  const pausedSet = new Set(pauseSummary.pausedDates);
+  return rawUnlogged.filter((d) => !pausedSet.has(d));
 }

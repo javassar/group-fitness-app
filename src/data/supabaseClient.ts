@@ -257,6 +257,7 @@ export class SupabaseDataClient implements DataClient {
     const { data, error } = await this.client.rpc('get_goal_changes', {
       p_passcode: this.passcode,
       p_year: year,
+      p_limit: 100,
     });
     if (error) {
       throw new Error(error.message);

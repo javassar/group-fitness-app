@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import type { Goal, GoalType } from '../data/types';
-import { formatGoalHelperText, validateGoalAttainability, validateGoalInput } from '../lib/goals';
+import {
+  formatGoalHelperText,
+  validateGoalAttainability,
+  validateGoalInput,
+  type GoalPaceAccounting,
+} from '../lib/goals';
 import { checkTyped, PASSAGE } from '../lib/passage';
 
 interface GoalChangeScreenProps {
   currentGoal: Goal;
   year: number;
-  todayDate: string;
-  workoutsCompleted: number;
-  pausedDaysCount?: number;
-  pausedDaysElapsed?: number;
+  accounting: GoalPaceAccounting;
   onSaveGoal: (goal: Goal) => Promise<void>;
   onCancel: () => void;
   isSaving: boolean;
@@ -20,10 +22,7 @@ interface GoalChangeScreenProps {
 export function GoalChangeScreen({
   currentGoal,
   year,
-  todayDate,
-  workoutsCompleted,
-  pausedDaysCount = 0,
-  pausedDaysElapsed = 0,
+  accounting,
   onSaveGoal,
   onCancel,
   isSaving,
@@ -68,14 +67,7 @@ export function GoalChangeScreen({
   const isBasicValid = trimmed !== '' && validateGoalInput(goalType, numValue, year) === null;
   const attainabilityError =
     isBasicValid && hasTypedStep2
-      ? validateGoalAttainability(
-          { type: goalType, value: numValue },
-          year,
-          workoutsCompleted,
-          todayDate,
-          pausedDaysCount,
-          pausedDaysElapsed
-        )
+      ? validateGoalAttainability({ type: goalType, value: numValue }, year, accounting)
       : null;
   const displayError = validationError ?? attainabilityError;
   const isValid = isBasicValid && attainabilityError === null;
@@ -84,14 +76,7 @@ export function GoalChangeScreen({
 
   // Live helper line for step 2
   const liveHelper = isBasicValid
-    ? formatGoalHelperText(
-        { type: goalType, value: numValue },
-        year,
-        workoutsCompleted,
-        todayDate,
-        pausedDaysCount,
-        pausedDaysElapsed
-      )
+    ? formatGoalHelperText({ type: goalType, value: numValue }, year, accounting)
     : '';
 
   const handleSaveClick = async (e: React.FormEvent) => {

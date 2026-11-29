@@ -1,5 +1,6 @@
 import type { GroupStatsRow } from '../data/types';
-import { dayOfYear, daysInYear } from './dates';
+import { dayOfYear } from './dates';
+import { getLastCompletedDay, type MemberYearAccounting } from './pauses';
 
 export interface MemberStats {
   daysCounted: number;
@@ -10,35 +11,44 @@ export interface MemberStats {
 export function computeStats(
   year: number,
   row: GroupStatsRow,
-  pausedDaysElapsed = 0
+  accountingOrPausedDays: Pick<MemberYearAccounting, 'daysCounted' | 'workoutDays'> | number = 0
 ): MemberStats {
-  const yearStart = `${year}-01-01`;
-  const yearEnd = `${year}-12-31`;
+  if (typeof accountingOrPausedDays === 'object' && accountingOrPausedDays !== null) {
+    const daysCounted = Math.max(0, accountingOrPausedDays.daysCounted);
+    const workoutDays = Math.max(0, accountingOrPausedDays.workoutDays);
+    const percent =
+      daysCounted === 0 ? null : Math.min(1, workoutDays / daysCounted);
+    return {
+      daysCounted,
+      workoutDays,
+      percent,
+    };
+  }
+
+  const lastCompletedDay = getLastCompletedDay(
+    year,
+    row.memberToday,
+    row.todayStatus
+  );
 
   let daysCounted: number;
   let workoutDays: number;
 
-  if (row.memberToday < yearStart) {
-    // Member's today is before the target year starts (future year)
+  if (lastCompletedDay === null) {
     daysCounted = 0;
     workoutDays = 0;
-  } else if (row.memberToday > yearEnd) {
-    // Member's today is after the target year ends (past year)
-    daysCounted = daysInYear(year);
-    // todayStatus is ignored for past years because today is not within that year
-    workoutDays = row.workedOutBeforeToday;
   } else {
-    // Member's today is within the target year
-    if (row.todayStatus !== null) {
-      daysCounted = dayOfYear(row.memberToday);
-    } else {
-      daysCounted = dayOfYear(row.memberToday) - 1;
-    }
-    workoutDays = row.workedOutBeforeToday + (row.todayStatus === 'worked_out' ? 1 : 0);
+    daysCounted = dayOfYear(lastCompletedDay);
+    const includeTodayWorkout =
+      row.memberToday <= `${year}-12-31` && row.todayStatus === 'worked_out';
+    workoutDays = row.workedOutBeforeToday + (includeTodayWorkout ? 1 : 0);
   }
 
-  const activeDaysCounted = Math.max(0, daysCounted - pausedDaysElapsed);
-  const percent = activeDaysCounted === 0 ? null : workoutDays / activeDaysCounted;
+  const activeDaysCounted = Math.max(0, daysCounted - accountingOrPausedDays);
+  const percent =
+    activeDaysCounted === 0
+      ? null
+      : Math.min(1, Math.max(0, workoutDays / activeDaysCounted));
 
   return {
     daysCounted: activeDaysCounted,

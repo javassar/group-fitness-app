@@ -1,5 +1,6 @@
 import type { Goal, GoalType } from '../data/types';
-import { dayOfYear, daysInYear } from './dates';
+import { daysInYear } from './dates';
+import type { MemberYearAccounting } from './pauses';
 
 export const GOALS_START_YEAR = Number(import.meta.env.VITE_GOALS_START_YEAR ?? 2026);
 
@@ -10,6 +11,11 @@ export interface GoalStatus {
   daysAhead?: number;
   daysBehind?: number;
 }
+
+export type GoalPaceAccounting = Pick<
+  MemberYearAccounting,
+  'workoutDays' | 'daysCounted' | 'effectiveTotalDays'
+>;
 
 export function validateGoalInput(type: GoalType, value: number, year: number): string | null {
   if (typeof value !== 'number' || Number.isNaN(value) || !Number.isInteger(value)) {
@@ -30,23 +36,41 @@ export function validateGoalInput(type: GoalType, value: number, year: number): 
   return null;
 }
 
+/**
+ * Full-year workout target using exact integer ceiling math:
+ * ceil(effectiveTotalDays * goal.value / den), where den = daysInYear(year) or 100.
+ */
+export function computeWorkoutsTarget(
+  goal: Goal,
+  year: number,
+  effectiveTotalDays = daysInYear(year)
+): number {
+  if (
+    !Number.isFinite(effectiveTotalDays) ||
+    !Number.isFinite(goal.value) ||
+    effectiveTotalDays <= 0 ||
+    goal.value <= 0
+  ) {
+    return 0;
+  }
+
+  const D = daysInYear(year);
+  const den = goal.type === 'days' ? D : 100;
+  const safeDays = Math.floor(effectiveTotalDays);
+  const safeValue = Math.floor(goal.value);
+  return Math.floor((safeDays * safeValue + den - 1) / den);
+}
+
 export function validateGoalAttainability(
   goal: Goal,
   year: number,
-  workoutsCompleted: number,
-  todayDateStr: string,
-  pausedDaysCount = 0,
-  pausedDaysElapsed = 0
+  accounting: GoalPaceAccounting
 ): string | null {
-  const pace = computeRequiredWeeklyPace(
-    goal,
-    year,
-    workoutsCompleted,
-    todayDateStr,
-    pausedDaysCount,
-    pausedDaysElapsed
-  );
+  const pace = computeRequiredWeeklyPace(goal, year, accounting);
   if (pace.isUnfeasible) {
+    if (pace.paceRequired === null) {
+      return 'This goal is no longer attainable this year (no days left).';
+    }
     return `This goal is no longer attainable this year (requires ~${pace.paceRequired.toFixed(1)} days/week).`;
   }
   return null;
@@ -79,14 +103,18 @@ export function computeGoalStatus(
   };
 }
 
-export function describeGoal(goal: Goal, year: number): string {
+export function describeGoal(
+  goal: Goal,
+  year: number,
+  effectiveTotalDays = daysInYear(year)
+): string {
   const D = daysInYear(year);
   if (goal.type === 'days') {
     const pct = Math.round((goal.value / D) * 100);
     return `${goal.value} days (about ${pct}% of the year)`;
   }
-  const days = Math.ceil((goal.value * D) / 100);
-  return `${goal.value}% of days (about ${days} days)`;
+  const days = computeWorkoutsTarget(goal, year, effectiveTotalDays);
+  return `${goal.value}% of days (about ${days} ${days === 1 ? 'day' : 'days'})`;
 }
 
 export function describeGoalShort(goal: Goal): string {
@@ -123,30 +151,38 @@ export interface DynamicPaceResult {
   workoutsGoal: number;
   workoutsNeeded: number;
   daysRemaining: number;
-  paceRequired: number;
+  paceRequired: number | null;
   isUnfeasible: boolean;
 }
 
 export function computeRequiredWeeklyPace(
   goal: Goal,
   year: number,
-  workoutsCompleted: number,
-  todayDateStr: string,
-  pausedDaysCount = 0,
-  pausedDaysElapsed = 0
+  accounting: GoalPaceAccounting
 ): DynamicPaceResult {
-  const totalDaysInYear = daysInYear(year);
-  const effectiveTotalDays = Math.max(1, totalDaysInYear - pausedDaysCount);
-  const workoutsGoal =
-    goal.type === 'days'
-      ? goal.value
-      : Math.round(effectiveTotalDays * (goal.value / 100));
-  const workoutsNeeded = Math.max(0, workoutsGoal - workoutsCompleted);
-  const currentDayOfYear = dayOfYear(todayDateStr);
-  const activeDaysElapsed = Math.max(0, currentDayOfYear - pausedDaysElapsed);
-  const daysRemaining = Math.max(1, effectiveTotalDays - activeDaysElapsed);
-  const paceRequired = (workoutsNeeded / daysRemaining) * 7;
-  const isUnfeasible = paceRequired > 7.0 || workoutsNeeded > daysRemaining;
+  const safeEffective = Number.isFinite(accounting.effectiveTotalDays)
+    ? Math.max(0, accounting.effectiveTotalDays)
+    : 0;
+  const safeCounted = Number.isFinite(accounting.daysCounted)
+    ? Math.max(0, accounting.daysCounted)
+    : 0;
+  const safeWorkouts = Number.isFinite(accounting.workoutDays)
+    ? Math.max(0, accounting.workoutDays)
+    : 0;
+
+  const workoutsGoal = computeWorkoutsTarget(goal, year, safeEffective);
+  const workoutsNeeded = Math.max(0, workoutsGoal - safeWorkouts);
+  const daysRemaining = Math.max(0, safeEffective - safeCounted);
+  const isUnfeasible = workoutsNeeded > daysRemaining;
+
+  let paceRequired: number | null;
+  if (workoutsNeeded === 0) {
+    paceRequired = 0;
+  } else if (daysRemaining === 0) {
+    paceRequired = null;
+  } else {
+    paceRequired = (workoutsNeeded / daysRemaining) * 7;
+  }
 
   return {
     workoutsGoal,
@@ -157,39 +193,39 @@ export function computeRequiredWeeklyPace(
   };
 }
 
-export function formatRequiredWeeklyPace(paceRequired: number): string {
-  return `~${paceRequired.toFixed(1)} days / wk`;
+export function isGoalMet(
+  goal: Goal,
+  year: number,
+  accounting: GoalPaceAccounting
+): boolean {
+  return computeRequiredWeeklyPace(goal, year, accounting).workoutsNeeded === 0;
+}
+
+export function formatRequiredWeeklyPace(paceRequired: number | null): string {
+  if (paceRequired === null || !Number.isFinite(paceRequired)) {
+    return 'No days left';
+  }
+  return `~${Math.max(0, paceRequired).toFixed(1)} days / wk`;
 }
 
 export function formatGoalHelperText(
   goal: Goal,
   year: number,
-  workoutsCompleted?: number,
-  todayDateStr?: string,
-  pausedDaysCount = 0,
-  pausedDaysElapsed = 0
+  accounting?: GoalPaceAccounting
 ): string {
   const D = daysInYear(year);
 
-  if (!todayDateStr) {
+  if (!accounting) {
     const weeklyText = formatWeeklyDays(goal, year);
     if (goal.type === 'days') {
       const pct = Math.round((goal.value / D) * 100);
       return `That is about ${pct}% of the year (${weeklyText}).`;
     }
-    const days = Math.ceil((goal.value * D) / 100);
-    return `That is about ${days} days (${weeklyText}).`;
+    const days = computeWorkoutsTarget(goal, year, D);
+    return `That is ${days} ${days === 1 ? 'day' : 'days'} this year (${weeklyText}).`;
   }
 
-  const pace = computeRequiredWeeklyPace(
-    goal,
-    year,
-    workoutsCompleted ?? 0,
-    todayDateStr,
-    pausedDaysCount,
-    pausedDaysElapsed
-  );
-
+  const pace = computeRequiredWeeklyPace(goal, year, accounting);
   const base =
     goal.type === 'days'
       ? `That is about ${Math.round((goal.value / D) * 100)}% of the year`
@@ -222,4 +258,17 @@ export function goalStatusText(status: GoalStatus): string {
     return 'Behind pace.';
   }
   return '';
+}
+
+export function getGoalCardHeadline({
+  goalMet,
+  status,
+}: {
+  goalMet: boolean;
+  status: GoalStatus;
+}): string {
+  if (goalMet) {
+    return 'Goal met.';
+  }
+  return goalStatusText(status);
 }

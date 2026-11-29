@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { Goal } from '../data/types';
+import { daysInYear } from '../lib/dates';
 import {
+  computeWorkoutsTarget,
   describeGoal,
   formatRequiredWeeklyPace,
   formatWeeklyPace,
-  goalStatusText,
+  getGoalCardHeadline,
   type DynamicPaceResult,
   type GoalStatus,
 } from '../lib/goals';
@@ -13,16 +15,22 @@ interface GoalCardProps {
   goal: Goal;
   year: number;
   status: GoalStatus;
-  requiredPace?: number;
+  goalMet?: boolean;
+  requiredPace?: number | null;
   dynamicPace?: DynamicPaceResult | null;
+  excludedPausedDaysCount?: number;
+  effectiveTotalDays?: number;
 }
 
 export function GoalCard({
   goal,
   year,
   status,
+  goalMet = false,
   requiredPace,
   dynamicPace,
+  excludedPausedDaysCount = 0,
+  effectiveTotalDays,
 }: GoalCardProps) {
   const [isPaceInfoOpen, setIsPaceInfoOpen] = useState(false);
 
@@ -37,11 +45,20 @@ export function GoalCard({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isPaceInfoOpen]);
 
-  const effectivePace = dynamicPace?.paceRequired ?? requiredPace;
+  const effectivePace =
+    dynamicPace !== undefined && dynamicPace !== null
+      ? dynamicPace.paceRequired
+      : requiredPace;
   const paceText =
     effectivePace !== undefined
       ? formatRequiredWeeklyPace(effectivePace)
       : formatWeeklyPace(goal, year);
+
+  const fullYearTarget = computeWorkoutsTarget(goal, year, daysInYear(year));
+  const showPauseAdjustment =
+    Boolean(dynamicPace) &&
+    excludedPausedDaysCount > 0 &&
+    dynamicPace!.workoutsGoal < fullYearTarget;
 
   return (
     <>
@@ -60,8 +77,12 @@ export function GoalCard({
         </div>
 
         <div className="goal-card-body">
-          <p className="goal-card-desc">{describeGoal(goal, year)}</p>
-          <p className="goal-card-status">{goalStatusText(status)}</p>
+          <p className="goal-card-desc">
+            {describeGoal(goal, year, effectiveTotalDays)}
+          </p>
+          <p className="goal-card-status">
+            {getGoalCardHeadline({ goalMet, status })}
+          </p>
         </div>
       </section>
 
@@ -88,30 +109,46 @@ export function GoalCard({
               active days left in the year, and any paused days.
             </p>
             {dynamicPace ? (
-              <p className="modal-breakdown">
+              <div className="modal-breakdown">
                 {dynamicPace.workoutsNeeded === 0 ? (
-                  <>
+                  <p>
                     You have already reached your {dynamicPace.workoutsGoal}
                     -workout target for {year}, so your remaining pace is{' '}
                     <strong>{paceText}</strong>.
-                  </>
+                  </p>
+                ) : dynamicPace.daysRemaining === 0 ? (
+                  <p>
+                    Right now, you still need{' '}
+                    <strong>
+                      {dynamicPace.workoutsNeeded}{' '}
+                      {dynamicPace.workoutsNeeded === 1 ? 'workout' : 'workouts'}
+                    </strong>{' '}
+                    toward your {dynamicPace.workoutsGoal}-workout target, with{' '}
+                    <strong>0 active days left</strong> in {year}.
+                  </p>
                 ) : (
-                  <>
+                  <p>
                     Right now, you need{' '}
                     <strong>
                       {dynamicPace.workoutsNeeded}{' '}
                       {dynamicPace.workoutsNeeded === 1 ? 'workout' : 'workouts'}
                     </strong>{' '}
-                    across{' '}
+                    toward your {dynamicPace.workoutsGoal}-workout target across{' '}
                     <strong>
                       {dynamicPace.daysRemaining} remaining active{' '}
                       {dynamicPace.daysRemaining === 1 ? 'day' : 'days'}
                     </strong>{' '}
                     ({dynamicPace.workoutsNeeded} ÷ {dynamicPace.daysRemaining} × 7 ={' '}
                     <strong>{paceText}</strong>).
-                  </>
+                  </p>
                 )}
-              </p>
+                {showPauseAdjustment && (
+                  <p className="modal-breakdown-note">
+                    Adjusted for {excludedPausedDaysCount} paused{' '}
+                    {excludedPausedDaysCount === 1 ? 'day' : 'days'}.
+                  </p>
+                )}
+              </div>
             ) : (
               <p className="modal-breakdown">
                 Your {year} target pace is <strong>{paceText}</strong>.

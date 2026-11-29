@@ -14,7 +14,7 @@ import {
   formatGoalDirectionText,
   isGoalMet,
 } from '../lib/goalStatus';
-import { computeMemberPauseSummary } from '../lib/pauses';
+import { computeMemberYearAccounting } from '../lib/pauses';
 import { computeStats } from '../lib/stats';
 import { computeWeekDots, describeWeekDots } from '../lib/weekDots';
 import { CheckIcon } from './Icons';
@@ -78,34 +78,28 @@ export function StatsList({
 
   // Compute stats for each row and sort: percent descending (null last, ties by name)
   const items = rows.map((row) => {
-    const pauseSummary = computeMemberPauseSummary(
-      row.memberId,
-      memberPauses ?? [],
-      currentYear,
-      row.memberToday
-    );
-    const stats = computeStats(currentYear, row, pauseSummary.pausedDaysElapsed);
+    const memberWorkedOut = workedOutByMember.get(row.memberId) ?? [];
+    const accounting = computeMemberYearAccounting({
+      year: currentYear,
+      memberId: row.memberId,
+      memberToday: row.memberToday,
+      todayStatus: row.todayStatus,
+      workedOutDates: memberWorkedOut,
+      memberPauses: memberPauses ?? [],
+    });
+    const stats = computeStats(currentYear, row, accounting);
     const weekDots = computeWeekDots({
       memberToday: row.memberToday,
       todayStatus: row.todayStatus,
-      workedOutDates: workedOutByMember.get(row.memberId) ?? [],
-      pausedDates: pauseSummary.pausedDates,
+      workedOutDates: memberWorkedOut,
+      pausedDates: accounting.rawPausedDates,
       year: currentYear,
     });
     const weekDotsLabel = describeWeekDots(weekDots);
     const goal = memberGoals?.find((g) => g.memberId === row.memberId);
     const statusHistory = showGoals ? statusHistoryMap.get(row.memberId) ?? null : null;
     const goalMet =
-      showGoals && goal
-        ? isGoalMet(
-            goal.goal,
-            currentYear,
-            stats.workoutDays,
-            row.memberToday,
-            pauseSummary.pausedDaysCount,
-            pauseSummary.pausedDaysElapsed
-          )
-        : false;
+      showGoals && goal ? isGoalMet(goal.goal, currentYear, accounting) : false;
     const memberHistory = (goalHistory ?? []).filter(
       (h) => h.memberId === row.memberId
     );
@@ -116,7 +110,7 @@ export function StatsList({
 
     return {
       row,
-      pauseSummary,
+      isPaused: accounting.isPaused,
       stats,
       weekDots,
       weekDotsLabel,
@@ -152,7 +146,7 @@ export function StatsList({
           weekDots,
           weekDotsLabel,
           goal,
-          pauseSummary,
+          isPaused,
           statusHistory,
           goalMet,
           directionText,
@@ -213,7 +207,7 @@ export function StatsList({
                   <div className="stats-row-name-group">
                     <span className="stats-name">{row.name}</span>
                     {isCurrentMember && <span className="stats-you-badge">YOU</span>}
-                    {pauseSummary.isPaused && (
+                    {isPaused && (
                       <span className="stats-paused-badge">ON LEAVE</span>
                     )}
                     {row.todayStatus === 'worked_out' && (

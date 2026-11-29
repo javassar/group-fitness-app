@@ -13,12 +13,15 @@ import type {
   MemberWorkedOutDate,
 } from './data/types';
 import { createDataClient, isMockMode } from './data';
-import { deviceTimeZone, getUnloggedDates, todayLocal } from './lib/dates';
+import { deviceTimeZone, todayLocal } from './lib/dates';
 import { GOALS_START_YEAR } from './lib/goals';
-import { computeMemberPauseSummary } from './lib/pauses';
+import {
+  computeMemberPauseSummary,
+  computeMemberYearAccounting,
+  getUnloggedPastDates,
+} from './lib/pauses';
 import { isIOS, isStandalone } from './lib/platform';
 import { unsubscribeFromPush } from './lib/push';
-import { computeStats } from './lib/stats';
 import {
   clearAllAuth,
   clearStoredMemberId,
@@ -427,26 +430,30 @@ export function App() {
   const signedInGoal = memberGoals.find((g) => g.memberId === memberId);
   const isGoalRequired = currentYear >= GOALS_START_YEAR && !signedInGoal;
 
+  const signedInTodayLog = memberLogs.find((l) => l.date === currentDate) ?? null;
   const signedInRow = statsRows.find((r) => r.memberId === memberId);
-  const pauseSummary = computeMemberPauseSummary(
-    memberId ?? '',
+  const signedInWorkedOutDates =
+    groupWorkedOutDates.length > 0
+      ? groupWorkedOutDates
+          .filter((d) => d.memberId === signedInMember.id)
+          .map((d) => d.logDate)
+      : memberLogs.filter((l) => l.status === 'worked_out').map((l) => l.date);
+
+  const signedInAccounting = computeMemberYearAccounting({
+    year: currentYear,
+    memberId: signedInMember.id,
+    memberToday: signedInRow?.memberToday ?? currentDate,
+    todayStatus: signedInRow ? signedInRow.todayStatus : (signedInTodayLog?.status ?? null),
+    workedOutDates: signedInWorkedOutDates,
     memberPauses,
-    currentYear,
-    currentDate
-  );
-  const signedInStats = signedInRow
-    ? computeStats(currentYear, signedInRow, pauseSummary.pausedDaysElapsed)
-    : null;
+  });
 
   if (isGoalRequired) {
     return (
       <GoalSetupScreen
         year={currentYear}
         memberName={signedInMember.name}
-        todayDate={currentDate}
-        workoutsCompleted={signedInStats?.workoutDays ?? 0}
-        pausedDaysCount={pauseSummary.pausedDaysCount}
-        pausedDaysElapsed={pauseSummary.pausedDaysElapsed}
+        accounting={signedInAccounting}
         onSaveGoal={handleSaveGoal}
         onNotYou={handleNotYou}
         isSaving={isSaving}
@@ -461,10 +468,7 @@ export function App() {
       <GoalChangeScreen
         currentGoal={signedInGoal.goal}
         year={currentYear}
-        todayDate={currentDate}
-        workoutsCompleted={signedInStats?.workoutDays ?? 0}
-        pausedDaysCount={pauseSummary.pausedDaysCount}
-        pausedDaysElapsed={pauseSummary.pausedDaysElapsed}
+        accounting={signedInAccounting}
         skipPassage={skipFrictionPassage}
         onSaveGoal={async (newGoal) => {
           await handleSaveGoal(newGoal);
@@ -486,19 +490,16 @@ export function App() {
   const viewingMember = members.find((m) => m.id === viewingId) ?? signedInMember;
 
   // Find signed-in member's today log
-  const todayLog = memberLogs.find((l) => l.date === currentDate) ?? null;
+  const todayLog = signedInTodayLog;
 
-  // Unlogged days calculation (excluding days when signed-in member was paused)
-  const loggedDateSet = new Set(memberLogs.map((l) => l.date));
-  const rawUnloggedDates = getUnloggedDates(currentYear, currentDate, loggedDateSet);
-  const signedInPauseSummary = computeMemberPauseSummary(
-    signedInMember.id,
-    memberPauses,
+  // Unlogged days calculation (same shared helper as HistoryScreen "Only unlogged")
+  const unloggedDates = getUnloggedPastDates(
     currentYear,
-    currentDate
+    currentDate,
+    memberLogs.map((l) => l.date),
+    signedInMember.id,
+    memberPauses
   );
-  const pausedDatesSet = new Set(signedInPauseSummary.pausedDates);
-  const unloggedDates = rawUnloggedDates.filter((d) => !pausedDatesSet.has(d));
 
   return (
     <div className="app-layout">

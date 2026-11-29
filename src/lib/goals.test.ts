@@ -1,18 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import { MockDataClient } from '../data/mockClient';
+import { dayOfYear, daysInYear } from './dates';
 import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
+  computeWorkoutsTarget,
   describeGoal,
   describeGoalShort,
   formatGoalHelperText,
   formatRequiredWeeklyPace,
   formatWeeklyDays,
   formatWeeklyPace,
+  getGoalCardHeadline,
   goalStatusText,
   validateGoalAttainability,
   validateGoalInput,
+  type GoalPaceAccounting,
 } from './goals';
+
+function makeAccounting(
+  year: number,
+  workoutDays: number,
+  todayDateStr: string,
+  pausedDays = 0,
+  todayLogged = true
+): GoalPaceAccounting {
+  const effectiveTotalDays = Math.max(0, daysInYear(year) - pausedDays);
+  const calendarElapsed = todayLogged
+    ? dayOfYear(todayDateStr)
+    : Math.max(0, dayOfYear(todayDateStr) - 1);
+  const daysCounted = Math.max(0, calendarElapsed - pausedDays);
+  return {
+    workoutDays,
+    daysCounted,
+    effectiveTotalDays,
+  };
+}
 
 describe('validateGoalInput', () => {
   const year = 2027;
@@ -42,34 +65,31 @@ describe('validateGoalAttainability', () => {
   const year = 2026;
 
   it('passes when goal is attainable', () => {
-    // 75% on 2026-11-02 (day 306) with 220 completed workouts: requires ~6.4 days/wk
+    // 75% on 2026-11-02 (day 306, logged) with 220 completed workouts: requires ~6.4 days/wk
     const res = validateGoalAttainability(
       { type: 'percent', value: 75 },
       year,
-      220,
-      '2026-11-02'
+      makeAccounting(year, 220, '2026-11-02')
     );
     expect(res).toBeNull();
   });
 
   it('rejects unattainable percent goal (exceeds 7 days/wk)', () => {
-    // 90% in mid-June (day 166) with only 10 workouts: requires ~11.2 days/wk
+    // 90% in mid-June (day 166, logged) with only 10 workouts: requires ~11.2 days/wk
     const res = validateGoalAttainability(
       { type: 'percent', value: 90 },
       year,
-      10,
-      '2026-06-15'
+      makeAccounting(year, 10, '2026-06-15')
     );
     expect(res).toBe('This goal is no longer attainable this year (requires ~11.2 days/week).');
   });
 
   it('rejects unattainable days goal (workouts needed > days remaining)', () => {
-    // 300 days goal on day 200 with 10 completed: requires 290 more with only 165 days left
+    // 300 days goal on day 200 (logged) with 10 completed: requires 290 more with only 165 days left
     const res = validateGoalAttainability(
       { type: 'days', value: 300 },
       year,
-      10,
-      '2026-07-19'
+      makeAccounting(year, 10, '2026-07-19')
     );
     expect(res).toBe('This goal is no longer attainable this year (requires ~12.3 days/week).');
   });
@@ -78,25 +98,21 @@ describe('validateGoalAttainability', () => {
     const res = validateGoalAttainability(
       { type: 'days', value: 100 },
       year,
-      105,
-      '2026-07-19'
+      makeAccounting(year, 105, '2026-07-19')
     );
     expect(res).toBeNull();
   });
 
   it('takes paused days into account', () => {
     // 60% goal with 30 paused days
-    // Effective total days = 335 -> W_goal = round(335 * 0.6) = 201
-    // Day 250 with 30 paused days elapsed -> active elapsed = 220 -> remaining = 335 - 220 = 115
+    // Effective total days = 335 -> W_goal = ceil(335 * 60 / 100) = 201
+    // Day 250 (logged) with 30 paused days elapsed -> active elapsed = 220 -> remaining = 335 - 220 = 115
     // Completed 50 workouts -> needed = 151
     // 151 > 115 -> pace = (151 / 115) * 7 = 9.19...
     const res = validateGoalAttainability(
       { type: 'percent', value: 60 },
       year,
-      50,
-      '2026-09-07',
-      30,
-      30
+      makeAccounting(year, 50, '2026-09-07', 30)
     );
     expect(res).toBe('This goal is no longer attainable this year (requires ~9.2 days/week).');
   });
@@ -236,11 +252,15 @@ describe('computeRequiredWeeklyPace and formatRequiredWeeklyPace', () => {
   const year = 2026; // 365 days
 
   it('computes dynamic required pace accurately when feasible', () => {
-    // 75% of 365 = round(273.75) = 274
-    // 2026-11-02 is day 306. D_remaining = 365 - 306 = 59
+    // 75% of 365 = ceil(273.75) = 274
+    // 2026-11-02 (day 306, logged): D_remaining = 365 - 306 = 59
     // workoutsCompleted = 220 -> W_needed = 274 - 220 = 54
     // Pace_required = (54 / 59) * 7 = 6.406779...
-    const res = computeRequiredWeeklyPace({ type: 'percent', value: 75 }, year, 220, '2026-11-02');
+    const res = computeRequiredWeeklyPace(
+      { type: 'percent', value: 75 },
+      year,
+      makeAccounting(year, 220, '2026-11-02')
+    );
     expect(res.workoutsGoal).toBe(274);
     expect(res.workoutsNeeded).toBe(54);
     expect(res.daysRemaining).toBe(59);
@@ -250,10 +270,14 @@ describe('computeRequiredWeeklyPace and formatRequiredWeeklyPace', () => {
 
   it('detects unfeasible goals when required pace exceeds 7 days/wk', () => {
     // 75% of 365 = 274
-    // On 2026-11-02 (day 306), D_remaining = 59
+    // On 2026-11-02 (day 306, logged), D_remaining = 59
     // workoutsCompleted = 100 -> W_needed = 174
     // Pace_required = (174 / 59) * 7 = 20.64... > 7.0
-    const res = computeRequiredWeeklyPace({ type: 'percent', value: 75 }, year, 100, '2026-11-02');
+    const res = computeRequiredWeeklyPace(
+      { type: 'percent', value: 75 },
+      year,
+      makeAccounting(year, 100, '2026-11-02')
+    );
     expect(res.isUnfeasible).toBe(true);
     expect(res.workoutsNeeded).toBe(174);
     expect(formatRequiredWeeklyPace(res.paceRequired)).toBe('~20.6 days / wk');
@@ -261,38 +285,54 @@ describe('computeRequiredWeeklyPace and formatRequiredWeeklyPace', () => {
 
   it('handles days goals and returns 0.0 when goal is already reached', () => {
     // Goal 200 days. Completed 210.
-    const res = computeRequiredWeeklyPace({ type: 'days', value: 200 }, year, 210, '2026-11-02');
+    const res = computeRequiredWeeklyPace(
+      { type: 'days', value: 200 },
+      year,
+      makeAccounting(year, 210, '2026-11-02')
+    );
     expect(res.workoutsNeeded).toBe(0);
     expect(res.isUnfeasible).toBe(false);
     expect(res.paceRequired).toBe(0);
     expect(formatRequiredWeeklyPace(res.paceRequired)).toBe('~0.0 days / wk');
   });
 
-  it('handles the last day of the year without division by zero', () => {
-    // 2026-12-31 is day 365. D_remaining = max(1, 365 - 365) = 1
-    const res = computeRequiredWeeklyPace({ type: 'days', value: 200 }, year, 199, '2026-12-31');
-    expect(res.daysRemaining).toBe(1);
-    expect(res.workoutsNeeded).toBe(1);
-    expect(res.paceRequired).toBe(7);
-    expect(res.isUnfeasible).toBe(false);
-    expect(formatRequiredWeeklyPace(res.paceRequired)).toBe('~7.0 days / wk');
+  it('handles the last day of the year (unlogged vs logged no_workout) without division by zero', () => {
+    // Dec 31 unlogged: 1 day left (today), 1 workout needed -> pace 7.0, feasible
+    const unlogged = computeRequiredWeeklyPace(
+      { type: 'days', value: 200 },
+      year,
+      makeAccounting(year, 199, '2026-12-31', 0, false)
+    );
+    expect(unlogged.daysRemaining).toBe(1);
+    expect(unlogged.workoutsNeeded).toBe(1);
+    expect(unlogged.paceRequired).toBe(7);
+    expect(unlogged.isUnfeasible).toBe(false);
+    expect(formatRequiredWeeklyPace(unlogged.paceRequired)).toBe('~7.0 days / wk');
+
+    // Dec 31 logged no_workout: 0 days left, 1 workout needed -> unfeasible, "No days left"
+    const loggedRest = computeRequiredWeeklyPace(
+      { type: 'days', value: 200 },
+      year,
+      makeAccounting(year, 199, '2026-12-31', 0, true)
+    );
+    expect(loggedRest.daysRemaining).toBe(0);
+    expect(loggedRest.workoutsNeeded).toBe(1);
+    expect(loggedRest.paceRequired).toBeNull();
+    expect(loggedRest.isUnfeasible).toBe(true);
+    expect(formatRequiredWeeklyPace(loggedRest.paceRequired)).toBe('No days left');
   });
 
   it('adjusts required pace when user has been on pause', () => {
     // 50% goal in 365-day year
-    // Without pause: W_goal = round(365 * 0.5) = 183
-    // With 14 days pause: Effective Total Days = 351 -> W_goal = round(351 * 0.5) = 176
-    // On 2026-07-02 (day 183), activeDaysElapsed = 183 - 14 = 169
+    // With 14 days pause: Effective Total Days = 351 -> W_goal = ceil(351 * 50 / 100) = 176
+    // On 2026-07-02 (day 183, logged) with 14 paused days -> active elapsed = 169
     // daysRemaining = 351 - 169 = 182
     // If completed 90 workouts: W_needed = 176 - 90 = 86
     // Pace_required = (86 / 182) * 7 = 3.307...
     const res = computeRequiredWeeklyPace(
       { type: 'percent', value: 50 },
       year,
-      90,
-      '2026-07-02',
-      14,
-      14
+      makeAccounting(year, 90, '2026-07-02', 14)
     );
     expect(res.workoutsGoal).toBe(176);
     expect(res.workoutsNeeded).toBe(86);
@@ -301,20 +341,28 @@ describe('computeRequiredWeeklyPace and formatRequiredWeeklyPace', () => {
   });
 });
 
-describe('formatGoalHelperText', () => {
+describe('formatGoalHelperText, computeWorkoutsTarget, and getGoalCardHeadline', () => {
   const year = 2026;
 
   it('shows dynamic remaining workouts and weekly pace for percent and days goals', () => {
-    // 30% of 365 = 110; 93 completed -> 17 more workouts; Nov 28 (day 332) -> 33 days left -> (17 / 33) * 7 = 3.606...
+    // 30% of 365 = 110; 93 completed -> 17 more workouts; Nov 28 (day 332, logged) -> 33 days left -> (17 / 33) * 7 = 3.606...
     expect(
-      formatGoalHelperText({ type: 'percent', value: 30 }, year, 93, '2026-11-28')
+      formatGoalHelperText(
+        { type: 'percent', value: 30 },
+        year,
+        makeAccounting(year, 93, '2026-11-28')
+      )
     ).toBe(
       'That is 110 days this year (17 more workouts, ~3.6 days / wk for the rest of 2026).'
     );
 
     // 100 days goal with 93 completed -> 7 more workouts -> (7 / 33) * 7 = 1.4848...
     expect(
-      formatGoalHelperText({ type: 'days', value: 100 }, year, 93, '2026-11-28')
+      formatGoalHelperText(
+        { type: 'days', value: 100 },
+        year,
+        makeAccounting(year, 93, '2026-11-28')
+      )
     ).toBe(
       'That is about 27% of the year (7 more workouts, ~1.5 days / wk for the rest of 2026).'
     );
@@ -322,12 +370,30 @@ describe('formatGoalHelperText', () => {
 
   it('shows already reached when workoutsNeeded is 0 and omits pace when unfeasible', () => {
     expect(
-      formatGoalHelperText({ type: 'days', value: 80 }, year, 93, '2026-11-28')
+      formatGoalHelperText(
+        { type: 'days', value: 80 },
+        year,
+        makeAccounting(year, 93, '2026-11-28')
+      )
     ).toBe('That is about 22% of the year (already reached — ~0.0 days / wk remaining).');
 
     expect(
-      formatGoalHelperText({ type: 'percent', value: 90 }, year, 10, '2026-11-28')
+      formatGoalHelperText(
+        { type: 'percent', value: 90 },
+        year,
+        makeAccounting(year, 10, '2026-11-28')
+      )
     ).toBe('That is 329 days this year.');
+  });
+
+  it('uses integer ceiling consistently for computeWorkoutsTarget and getGoalCardHeadline', () => {
+    expect(computeWorkoutsTarget({ type: 'percent', value: 33 }, 2026, 365)).toBe(121);
+    expect(
+      getGoalCardHeadline({ goalMet: true, status: { state: 'not_started' } })
+    ).toBe('Goal met.');
+    expect(
+      getGoalCardHeadline({ goalMet: false, status: { state: 'behind', daysBehind: 2 } })
+    ).toBe('Behind pace.');
   });
 });
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DayLog, DayStatus, Member, MemberPause } from '../data/types';
 import { formatDateShort, getDateRangeDescending } from '../lib/dates';
-import { computeMemberPauseSummary } from '../lib/pauses';
+import { computeMemberPauseSummary, getUnloggedPastDates } from '../lib/pauses';
 import { ArrowLeftIcon, CheckIcon } from '../components/Icons';
 import { DayEditor } from '../components/DayEditor';
 
@@ -55,9 +55,15 @@ export function HistoryScreen({
   const yearStart = `${currentYear}-01-01`;
   const allDates = getDateRangeDescending(yearStart, todayDate);
 
-  // Filter dates if "Only unlogged days" is active (excluding paused days)
+  // Filter dates if "Only unlogged days" is active (same rule as Today's unlogged banner: through yesterday, excluding paused days)
   const displayedDates = onlyUnlogged
-    ? allDates.filter((date) => !logsMap.has(date) && !pausedDateSet.has(date))
+    ? getUnloggedPastDates(
+        currentYear,
+        todayDate,
+        logs.map((l) => l.date),
+        viewingMember.id,
+        memberPauses ?? []
+      )
     : allDates;
 
   const handleRowClick = (date: string) => {

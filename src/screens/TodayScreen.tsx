@@ -19,10 +19,11 @@ import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
   GOALS_START_YEAR,
+  isGoalMet,
   type GoalStatus,
 } from '../lib/goals';
 import { computeMemberStatusHistory } from '../lib/goalStatus';
-import { computeMemberPauseSummary } from '../lib/pauses';
+import { computeMemberYearAccounting } from '../lib/pauses';
 import { computeStats } from '../lib/stats';
 
 interface TodayScreenProps {
@@ -84,17 +85,34 @@ export function TodayScreen({
     onDismissAlert?.();
   };
 
-  const pauseSummary = computeMemberPauseSummary(
-    signedInMemberId,
-    memberPauses ?? [],
-    currentYear,
-    todayDate
-  );
+  const signedInWorkedOutDates = (workedOutDates ?? [])
+    .filter((d) => d.memberId === signedInMemberId)
+    .map((d) => d.logDate);
 
   const signedInGoal = memberGoals?.find((g) => g.memberId === signedInMemberId);
   const signedInRow = statsRows.find((r) => r.memberId === signedInMemberId);
+  const signedInAccounting = signedInRow
+    ? computeMemberYearAccounting({
+        year: currentYear,
+        memberId: signedInMemberId,
+        memberToday: signedInRow.memberToday,
+        todayStatus: signedInRow.todayStatus,
+        workedOutDates: signedInWorkedOutDates,
+        memberPauses: memberPauses ?? [],
+      })
+    : computeMemberYearAccounting({
+        year: currentYear,
+        memberId: signedInMemberId,
+        memberToday: todayDate,
+        todayStatus: todayLog?.status ?? null,
+        workedOutDates: memberLogs
+          .filter((l) => l.status === 'worked_out')
+          .map((l) => l.date),
+        memberPauses: memberPauses ?? [],
+      });
+
   const signedInStats = signedInRow
-    ? computeStats(currentYear, signedInRow, pauseSummary.pausedDaysElapsed)
+    ? computeStats(currentYear, signedInRow, signedInAccounting)
     : null;
   const baseGoalStatus =
     signedInGoal && signedInStats
@@ -113,9 +131,7 @@ export function TodayScreen({
           memberId: signedInMemberId,
           memberToday: signedInRow.memberToday,
           todayStatus: signedInRow.todayStatus,
-          workedOutDates: (workedOutDates ?? [])
-            .filter((d) => d.memberId === signedInMemberId)
-            .map((d) => d.logDate),
+          workedOutDates: signedInWorkedOutDates,
           goalHistory: goalHistory ?? [],
           memberPauses: memberPauses ?? [],
         })
@@ -136,17 +152,12 @@ export function TodayScreen({
           daysBehind: baseGoalStatus.daysBehind,
         };
 
-  const dynamicPace =
-    signedInGoal && signedInStats
-      ? computeRequiredWeeklyPace(
-          signedInGoal.goal,
-          currentYear,
-          signedInStats.workoutDays,
-          todayDate,
-          pauseSummary.pausedDaysCount,
-          pauseSummary.pausedDaysElapsed
-        )
-      : null;
+  const dynamicPace = signedInGoal
+    ? computeRequiredWeeklyPace(signedInGoal.goal, currentYear, signedInAccounting)
+    : null;
+  const signedInGoalMet = signedInGoal
+    ? isGoalMet(signedInGoal.goal, currentYear, signedInAccounting)
+    : false;
 
   return (
     <div className="screen-content">
@@ -167,7 +178,7 @@ export function TodayScreen({
         </aside>
       )}
 
-      {pauseSummary.isPaused && (
+      {signedInAccounting.isPaused && (
         <aside className="pause-today-banner" aria-label="Tracking paused notice">
           <div className="pause-banner-content">
             <span className="pause-banner-text">
@@ -201,8 +212,11 @@ export function TodayScreen({
           goal={signedInGoal.goal}
           year={currentYear}
           status={goalStatus}
+          goalMet={signedInGoalMet}
           requiredPace={dynamicPace?.paceRequired}
           dynamicPace={dynamicPace}
+          excludedPausedDaysCount={signedInAccounting.excludedPausedDaysCount}
+          effectiveTotalDays={signedInAccounting.effectiveTotalDays}
         />
       )}
 

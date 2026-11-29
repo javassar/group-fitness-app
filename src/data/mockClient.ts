@@ -472,7 +472,7 @@ export class MockDataClient implements DataClient {
     this.assertPasscode();
     return this.goalChanges
       .filter((c) => c.year === year)
-      .slice(0, 20)
+      .slice(0, 100)
       .map(({ year: _y, ...rest }) => rest);
   }
 
@@ -540,7 +540,10 @@ export class MockDataClient implements DataClient {
         if (today > activePause.startDate) {
           activePause.endDate = getYesterday(today);
         } else {
-          activePause.endDate = today;
+          const idx = this.memberPauses.indexOf(activePause);
+          if (idx !== -1) {
+            this.memberPauses.splice(idx, 1);
+          }
         }
       }
     }

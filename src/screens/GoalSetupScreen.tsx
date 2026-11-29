@@ -8,15 +8,13 @@ import {
   formatWeeklyDays,
   validateGoalAttainability,
   validateGoalInput,
+  type GoalPaceAccounting,
 } from '../lib/goals';
 
 interface GoalSetupScreenProps {
   year: number;
   memberName?: string;
-  todayDate?: string;
-  workoutsCompleted?: number;
-  pausedDaysCount?: number;
-  pausedDaysElapsed?: number;
+  accounting?: GoalPaceAccounting;
   onSaveGoal: (goal: Goal) => Promise<void>;
   onNotYou: () => void;
   isSaving: boolean;
@@ -26,10 +24,7 @@ interface GoalSetupScreenProps {
 export function GoalSetupScreen({
   year,
   memberName,
-  todayDate,
-  workoutsCompleted = 0,
-  pausedDaysCount = 0,
-  pausedDaysElapsed = 0,
+  accounting,
   onSaveGoal,
   onNotYou,
   isSaving,
@@ -45,29 +40,15 @@ export function GoalSetupScreen({
   const validationError = hasTyped ? validateGoalInput(goalType, numValue, year) : null;
   const isBasicValid = trimmed !== '' && validateGoalInput(goalType, numValue, year) === null;
   const attainabilityError =
-    isBasicValid && hasTyped && todayDate
-      ? validateGoalAttainability(
-          { type: goalType, value: numValue },
-          year,
-          workoutsCompleted,
-          todayDate,
-          pausedDaysCount,
-          pausedDaysElapsed
-        )
+    isBasicValid && hasTyped && accounting
+      ? validateGoalAttainability({ type: goalType, value: numValue }, year, accounting)
       : null;
   const displayError = validationError ?? attainabilityError;
   const isValid = isBasicValid && attainabilityError === null;
 
   // Live helper line when input is valid
   const liveHelper = isBasicValid
-    ? formatGoalHelperText(
-        { type: goalType, value: numValue },
-        year,
-        workoutsCompleted,
-        todayDate,
-        pausedDaysCount,
-        pausedDaysElapsed
-      )
+    ? formatGoalHelperText({ type: goalType, value: numValue }, year, accounting)
     : '';
 
   const handleSetGoalClick = (e: React.FormEvent) => {
@@ -90,16 +71,9 @@ export function GoalSetupScreen({
     value: isValid ? numValue : 0,
   };
   const confirmPaceText =
-    isConfirming && todayDate
+    isConfirming && accounting
       ? `${formatRequiredWeeklyPace(
-          computeRequiredWeeklyPace(
-            pendingGoal,
-            year,
-            workoutsCompleted,
-            todayDate,
-            pausedDaysCount,
-            pausedDaysElapsed
-          ).paceRequired
+          computeRequiredWeeklyPace(pendingGoal, year, accounting).paceRequired
         )} for the rest of ${year}`
       : formatWeeklyDays(pendingGoal, year);
 
@@ -192,7 +166,7 @@ export function GoalSetupScreen({
             <h1 className="screen-title">Confirm your goal</h1>
             <p className="screen-subtitle">
               Your {year} goal will be{' '}
-              <strong>{describeGoal(pendingGoal, year)}</strong> ({confirmPaceText}). Changing it later
+              <strong>{describeGoal(pendingGoal, year, accounting?.effectiveTotalDays)}</strong> ({confirmPaceText}). Changing it later
               means typing a passage with no mistakes.
             </p>
 

@@ -6,9 +6,11 @@ import type {
   MemberPause,
   MemberWorkedOutDate,
 } from '../data/types';
-import { daysInYear, getYesterday, parseDateParts } from './dates';
-import { computeRequiredWeeklyPace } from './goals';
-import { computeMemberPauseSummary } from './pauses';
+import { daysInYear, parseDateParts } from './dates';
+import { computeWorkoutsTarget, isGoalMet } from './goals';
+import { computeMemberYearAccounting } from './pauses';
+
+export { isGoalMet };
 
 export type TrackingState = 'on_track' | 'behind';
 
@@ -62,10 +64,28 @@ export function formatDurationText(runDays: number): string {
   return `${Math.floor(runDays / 30)} months`;
 }
 
-function buildEffectiveGoalTimeline(entries: GoalHistoryEntry[]): GoalHistoryEntry[] {
+function clampDateToYear(dateStr: string, yearStart: string, yearEnd: string): string {
+  if (dateStr < yearStart) return yearStart;
+  if (dateStr > yearEnd) return yearEnd;
+  return dateStr;
+}
+
+function buildEffectiveGoalTimeline(
+  entries: GoalHistoryEntry[],
+  year: number
+): GoalHistoryEntry[] {
   if (entries.length === 0) return [];
 
-  const sorted = [...entries].sort((a, b) => {
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+
+  // Clamp each entry's effectiveDate to its own year so a timezone shift near Jan 1 cannot push it out of the year
+  const clamped = entries.map((entry) => ({
+    ...entry,
+    effectiveDate: clampDateToYear(entry.effectiveDate, yearStart, yearEnd),
+  }));
+
+  const sorted = clamped.sort((a, b) => {
     if (a.effectiveDate !== b.effectiveDate) {
       return a.effectiveDate.localeCompare(b.effectiveDate);
     }
@@ -103,42 +123,32 @@ export function computeMemberStatusHistory({
   memberPauses = [],
 }: ComputeMemberStatusHistoryParams): MemberStatusHistory | null {
   const memberEntries = goalHistory.filter((entry) => entry.memberId === memberId);
-  const timeline = buildEffectiveGoalTimeline(memberEntries);
+  const timeline = buildEffectiveGoalTimeline(memberEntries, year);
   if (timeline.length === 0) {
     return null;
   }
 
+  const accounting = computeMemberYearAccounting({
+    year,
+    memberId,
+    memberToday,
+    todayStatus,
+    workedOutDates,
+    memberPauses,
+  });
+
+  const lastCompletedDay = accounting.lastCompletedDay;
+  if (lastCompletedDay === null) {
+    return null;
+  }
+
   const yearStart = `${year}-01-01`;
-  const yearEnd = `${year}-12-31`;
-
-  if (memberToday < yearStart) {
-    return null;
-  }
-
-  const lastCompletedDay =
-    memberToday > yearEnd
-      ? yearEnd
-      : todayStatus !== null
-      ? memberToday
-      : getYesterday(memberToday);
-
-  if (lastCompletedDay < yearStart) {
-    return null;
-  }
-
-  const firstGoalDate = timeline[0].effectiveDate;
-  const evalStartDate = firstGoalDate < yearStart ? yearStart : firstGoalDate;
+  const evalStartDate = timeline[0].effectiveDate;
   if (evalStartDate > lastCompletedDay) {
     return null;
   }
 
-  const pauseSummary = computeMemberPauseSummary(
-    memberId,
-    memberPauses,
-    year,
-    memberToday
-  );
-  const pausedDateSet = new Set(pauseSummary.pausedDates);
+  const excludedPausedSet = new Set(accounting.excludedPausedDates);
   const workedOutSet =
     workedOutDates instanceof Set ? workedOutDates : new Set(workedOutDates);
 
@@ -161,7 +171,7 @@ export function computeMemberStatusHistory({
     const dateStr = formatUtcDate(curUtc);
     calendarDays += 1;
 
-    if (pausedDateSet.has(dateStr)) {
+    if (excludedPausedSet.has(dateStr)) {
       pausedSoFar += 1;
     }
     if (workedOutSet.has(dateStr)) {
@@ -276,43 +286,18 @@ export function computeStatusHistory({
   return result;
 }
 
-export function isGoalMet(
-  goal: Goal,
-  year: number,
-  workoutsCompleted: number,
-  todayDateStr: string,
-  pausedDaysCount = 0,
-  pausedDaysElapsed = 0
-): boolean {
-  const pace = computeRequiredWeeklyPace(
-    goal,
-    year,
-    workoutsCompleted,
-    todayDateStr,
-    pausedDaysCount,
-    pausedDaysElapsed
-  );
-  return pace.workoutsNeeded === 0;
-}
-
-function goalTargetWorkouts(goal: Goal, year: number): number {
-  if (goal.type === 'days') {
-    return goal.value;
-  }
-  return Math.round((daysInYear(year) * goal.value) / 100);
-}
-
 export function countGoalDirections(
   changes: ReadonlyArray<{ oldGoal: Goal | null; newGoal: Goal }>,
   year: number
 ): GoalDirectionCounts {
   let raised = 0;
   let lowered = 0;
+  const fullYearDays = daysInYear(year);
 
   for (const change of changes) {
     if (change.oldGoal === null) continue;
-    const oldTarget = goalTargetWorkouts(change.oldGoal, year);
-    const newTarget = goalTargetWorkouts(change.newGoal, year);
+    const oldTarget = computeWorkoutsTarget(change.oldGoal, year, fullYearDays);
+    const newTarget = computeWorkoutsTarget(change.newGoal, year, fullYearDays);
     if (newTarget > oldTarget) {
       raised += 1;
     } else if (newTarget < oldTarget) {
