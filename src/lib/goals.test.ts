@@ -5,6 +5,7 @@ import {
   computeRequiredWeeklyPace,
   describeGoal,
   describeGoalShort,
+  formatGoalHelperText,
   formatRequiredWeeklyPace,
   formatWeeklyDays,
   formatWeeklyPace,
@@ -297,6 +298,36 @@ describe('computeRequiredWeeklyPace and formatRequiredWeeklyPace', () => {
     expect(res.workoutsNeeded).toBe(86);
     expect(res.daysRemaining).toBe(182);
     expect(formatRequiredWeeklyPace(res.paceRequired)).toBe('~3.3 days / wk');
+  });
+});
+
+describe('formatGoalHelperText', () => {
+  const year = 2026;
+
+  it('shows dynamic remaining workouts and weekly pace for percent and days goals', () => {
+    // 30% of 365 = 110; 93 completed -> 17 more workouts; Nov 28 (day 332) -> 33 days left -> (17 / 33) * 7 = 3.606...
+    expect(
+      formatGoalHelperText({ type: 'percent', value: 30 }, year, 93, '2026-11-28')
+    ).toBe(
+      'That is 110 days this year (17 more workouts, ~3.6 days / wk for the rest of 2026).'
+    );
+
+    // 100 days goal with 93 completed -> 7 more workouts -> (7 / 33) * 7 = 1.4848...
+    expect(
+      formatGoalHelperText({ type: 'days', value: 100 }, year, 93, '2026-11-28')
+    ).toBe(
+      'That is about 27% of the year (7 more workouts, ~1.5 days / wk for the rest of 2026).'
+    );
+  });
+
+  it('shows already reached when workoutsNeeded is 0 and omits pace when unfeasible', () => {
+    expect(
+      formatGoalHelperText({ type: 'days', value: 80 }, year, 93, '2026-11-28')
+    ).toBe('That is about 22% of the year (already reached — ~0.0 days / wk remaining).');
+
+    expect(
+      formatGoalHelperText({ type: 'percent', value: 90 }, year, 10, '2026-11-28')
+    ).toBe('That is 329 days this year.');
   });
 });
 

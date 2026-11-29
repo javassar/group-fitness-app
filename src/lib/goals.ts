@@ -161,6 +161,52 @@ export function formatRequiredWeeklyPace(paceRequired: number): string {
   return `~${paceRequired.toFixed(1)} days / wk`;
 }
 
+export function formatGoalHelperText(
+  goal: Goal,
+  year: number,
+  workoutsCompleted?: number,
+  todayDateStr?: string,
+  pausedDaysCount = 0,
+  pausedDaysElapsed = 0
+): string {
+  const D = daysInYear(year);
+
+  if (!todayDateStr) {
+    const weeklyText = formatWeeklyDays(goal, year);
+    if (goal.type === 'days') {
+      const pct = Math.round((goal.value / D) * 100);
+      return `That is about ${pct}% of the year (${weeklyText}).`;
+    }
+    const days = Math.ceil((goal.value * D) / 100);
+    return `That is about ${days} days (${weeklyText}).`;
+  }
+
+  const pace = computeRequiredWeeklyPace(
+    goal,
+    year,
+    workoutsCompleted ?? 0,
+    todayDateStr,
+    pausedDaysCount,
+    pausedDaysElapsed
+  );
+
+  const base =
+    goal.type === 'days'
+      ? `That is about ${Math.round((goal.value / D) * 100)}% of the year`
+      : `That is ${pace.workoutsGoal} ${pace.workoutsGoal === 1 ? 'day' : 'days'} this year`;
+
+  if (pace.isUnfeasible) {
+    return `${base}.`;
+  }
+
+  if (pace.workoutsNeeded === 0) {
+    return `${base} (already reached — ${formatRequiredWeeklyPace(0)} remaining).`;
+  }
+
+  const workoutWord = pace.workoutsNeeded === 1 ? 'workout' : 'workouts';
+  return `${base} (${pace.workoutsNeeded} more ${workoutWord}, ${formatRequiredWeeklyPace(pace.paceRequired)} for the rest of ${year}).`;
+}
+
 export function goalStatusText(status: GoalStatus): string {
   if (status.state === 'not_started') {
     return 'Log today to start tracking your goal.';

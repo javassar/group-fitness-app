@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import type { Goal, GoalType } from '../data/types';
-import { daysInYear } from '../lib/dates';
-import { describeGoal, formatWeeklyDays, validateGoalAttainability, validateGoalInput } from '../lib/goals';
+import {
+  computeRequiredWeeklyPace,
+  describeGoal,
+  formatGoalHelperText,
+  formatRequiredWeeklyPace,
+  formatWeeklyDays,
+  validateGoalAttainability,
+  validateGoalInput,
+} from '../lib/goals';
 
 interface GoalSetupScreenProps {
   year: number;
@@ -33,7 +40,6 @@ export function GoalSetupScreen({
   const [hasTyped, setHasTyped] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
 
-  const D = daysInYear(year);
   const trimmed = valueStr.trim();
   const numValue = trimmed === '' ? NaN : Number(trimmed);
   const validationError = hasTyped ? validateGoalInput(goalType, numValue, year) : null;
@@ -53,17 +59,16 @@ export function GoalSetupScreen({
   const isValid = isBasicValid && attainabilityError === null;
 
   // Live helper line when input is valid
-  let liveHelper = '';
-  if (isBasicValid) {
-    const weeklyText = formatWeeklyDays({ type: goalType, value: numValue }, year);
-    if (goalType === 'days') {
-      const pct = Math.round((numValue / D) * 100);
-      liveHelper = `That is about ${pct}% of the year (${weeklyText}).`;
-    } else {
-      const days = Math.ceil((numValue * D) / 100);
-      liveHelper = `That is about ${days} days (${weeklyText}).`;
-    }
-  }
+  const liveHelper = isBasicValid
+    ? formatGoalHelperText(
+        { type: goalType, value: numValue },
+        year,
+        workoutsCompleted,
+        todayDate,
+        pausedDaysCount,
+        pausedDaysElapsed
+      )
+    : '';
 
   const handleSetGoalClick = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,6 +89,19 @@ export function GoalSetupScreen({
     type: goalType,
     value: isValid ? numValue : 0,
   };
+  const confirmPaceText =
+    isConfirming && todayDate
+      ? `${formatRequiredWeeklyPace(
+          computeRequiredWeeklyPace(
+            pendingGoal,
+            year,
+            workoutsCompleted,
+            todayDate,
+            pausedDaysCount,
+            pausedDaysElapsed
+          ).paceRequired
+        )} for the rest of ${year}`
+      : formatWeeklyDays(pendingGoal, year);
 
   return (
     <div className="screen-center">
@@ -174,7 +192,7 @@ export function GoalSetupScreen({
             <h1 className="screen-title">Confirm your goal</h1>
             <p className="screen-subtitle">
               Your {year} goal will be{' '}
-              <strong>{describeGoal(pendingGoal, year)}</strong> ({formatWeeklyDays(pendingGoal, year)}). Changing it later
+              <strong>{describeGoal(pendingGoal, year)}</strong> ({confirmPaceText}). Changing it later
               means typing a passage with no mistakes.
             </p>
 

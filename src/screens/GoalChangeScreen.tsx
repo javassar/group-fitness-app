@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { Goal, GoalType } from '../data/types';
-import { daysInYear } from '../lib/dates';
-import { formatWeeklyDays, validateGoalAttainability, validateGoalInput } from '../lib/goals';
+import { formatGoalHelperText, validateGoalAttainability, validateGoalInput } from '../lib/goals';
 import { checkTyped, PASSAGE } from '../lib/passage';
 
 interface GoalChangeScreenProps {
@@ -41,8 +40,6 @@ export function GoalChangeScreen({
   const [goalType, setGoalType] = useState<GoalType>(currentGoal.type);
   const [valueStr, setValueStr] = useState(String(currentGoal.value));
   const [hasTypedStep2, setHasTypedStep2] = useState(false);
-
-  const D = daysInYear(year);
 
   // Step 1 text change handler
   const handleTypingChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -86,17 +83,16 @@ export function GoalChangeScreen({
   const canSave = isValid && !isUnchanged && !isSaving;
 
   // Live helper line for step 2
-  let liveHelper = '';
-  if (isBasicValid) {
-    const weeklyText = formatWeeklyDays({ type: goalType, value: numValue }, year);
-    if (goalType === 'days') {
-      const pct = Math.round((numValue / D) * 100);
-      liveHelper = `That is about ${pct}% of the year (${weeklyText}).`;
-    } else {
-      const days = Math.ceil((numValue * D) / 100);
-      liveHelper = `That is about ${days} days (${weeklyText}).`;
-    }
-  }
+  const liveHelper = isBasicValid
+    ? formatGoalHelperText(
+        { type: goalType, value: numValue },
+        year,
+        workoutsCompleted,
+        todayDate,
+        pausedDaysCount,
+        pausedDaysElapsed
+      )
+    : '';
 
   const handleSaveClick = async (e: React.FormEvent) => {
     e.preventDefault();
