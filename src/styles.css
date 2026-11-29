@@ -126,8 +126,8 @@ select {
   width: 100%;
   background-color: #120809;
   border-bottom: 1px solid rgba(100, 13, 20, 0.45);
-  padding-top: max(1.25rem, env(safe-area-inset-top));
-  padding-bottom: 14px;
+  padding-top: max(1.0rem, env(safe-area-inset-top));
+  padding-bottom: 8px;
   padding-left: 16px;
   padding-right: 16px;
   display: flex;
@@ -142,9 +142,9 @@ select {
   max-width: var(--max-content-width);
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 2px 8px;
 }
 
 .app-header-title {
@@ -152,6 +152,7 @@ select {
   font-size: 1.1875rem;
   font-weight: 700;
   letter-spacing: 0.14em;
+  line-height: 1.15;
   text-transform: uppercase;
   color: var(--text-main);
 }
@@ -159,9 +160,15 @@ select {
 .app-header-user {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-size: 0.875rem;
+  line-height: 1.2;
   color: var(--text-muted);
+}
+
+.app-header-user .btn-text-link {
+  min-height: 28px;
+  padding: 2px 4px;
 }
 
 .btn-text-link {
