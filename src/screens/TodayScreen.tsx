@@ -202,6 +202,7 @@ export function TodayScreen({
           year={currentYear}
           status={goalStatus}
           requiredPace={dynamicPace?.paceRequired}
+          dynamicPace={dynamicPace}
         />
       )}
 

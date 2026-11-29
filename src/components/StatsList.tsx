@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type {
   GoalHistoryEntry,
   GroupStatsRow,
@@ -39,6 +40,19 @@ export function StatsList({
   goalHistory,
   onSelectMember,
 }: StatsListProps) {
+  const [isDotsInfoOpen, setIsDotsInfoOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isDotsInfoOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsDotsInfoOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isDotsInfoOpen]);
+
   const showGoals = currentYear >= GOALS_START_YEAR;
   const statusHistoryMap = showGoals
     ? computeStatusHistory({
@@ -177,11 +191,21 @@ export function StatsList({
           }
 
           return (
-            <button
+            <div
               key={row.memberId}
-              type="button"
+              role="button"
+              tabIndex={0}
               className={`stats-row ${isCurrentMember ? 'is-self' : ''}`}
               onClick={() => onSelectMember(row.memberId)}
+              onKeyDown={(e) => {
+                if (
+                  (e.key === 'Enter' || e.key === ' ') &&
+                  !(e.target as HTMLElement).closest('.stats-week-dots')
+                ) {
+                  e.preventDefault();
+                  onSelectMember(row.memberId);
+                }
+              }}
               aria-label={`${row.name}${statusAriaLabel}, ${stats.workoutDays} of ${stats.daysCounted} days, ${weekDotsLabel}${isCurrentMember ? ' (you)' : ''}`}
             >
               <div className="stats-row-header">
@@ -279,15 +303,21 @@ export function StatsList({
                   <span className="stats-sub-count">{stats.workoutDays}</span>
                   <span className="stats-sub-total"> / {stats.daysCounted} days</span>
                 </span>
-                <span
+                <button
+                  type="button"
                   className="stats-week-dots"
-                  role="img"
-                  aria-label={weekDotsLabel}
+                  aria-haspopup="dialog"
+                  aria-label={`${weekDotsLabel}. Tap to see what the dots mean.`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsDotsInfoOpen(true);
+                  }}
                 >
                   {weekDots.map((dot) => (
                     <span
                       key={dot.date}
                       className={`stats-week-slot${dot.isToday ? ' is-today' : ''}`}
+                      aria-hidden="true"
                     >
                       <span
                         className={`stats-week-dot is-${dot.state}`}
@@ -295,11 +325,86 @@ export function StatsList({
                       />
                     </span>
                   ))}
-                </span>
+                </button>
               </div>
-            </button>
+            </div>
           );
         }
+      )}
+
+      {isDotsInfoOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dots-info-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setIsDotsInfoOpen(false);
+            }
+          }}
+        >
+          <div className="modal-card">
+            <h2 id="dots-info-title" className="modal-title">
+              Last 7 Days
+            </h2>
+            <p className="modal-message">
+              These 7 dots show each person&apos;s rolling 7-day activity ending
+              today (left to right), regardless of their yearly goal.
+            </p>
+            <ul className="week-legend-list">
+              <li className="week-legend-item">
+                <span className="stats-week-slot" aria-hidden="true">
+                  <span className="stats-week-dot is-worked_out" />
+                </span>
+                <span>
+                  <strong>Worked out</strong> — Logged a workout that day.
+                </span>
+              </li>
+              <li className="week-legend-item">
+                <span className="stats-week-slot" aria-hidden="true">
+                  <span className="stats-week-dot is-missed" />
+                </span>
+                <span>
+                  <strong>Missed / rest</strong> — Rest day or unlogged past day.
+                </span>
+              </li>
+              <li className="week-legend-item">
+                <span className="stats-week-slot" aria-hidden="true">
+                  <span className="stats-week-dot is-open" />
+                </span>
+                <span>
+                  <strong>Open</strong> — Today before logging (or prior year).
+                </span>
+              </li>
+              <li className="week-legend-item">
+                <span className="stats-week-slot" aria-hidden="true">
+                  <span className="stats-week-dot is-paused" />
+                </span>
+                <span>
+                  <strong>Paused</strong> — Vacation or injury pause day.
+                </span>
+              </li>
+              <li className="week-legend-item">
+                <span className="stats-week-slot is-today" aria-hidden="true">
+                  <span className="stats-week-dot is-open" />
+                </span>
+                <span>
+                  <strong>Today</strong> — Thin ring marks today on the right.
+                </span>
+              </li>
+            </ul>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setIsDotsInfoOpen(false)}
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

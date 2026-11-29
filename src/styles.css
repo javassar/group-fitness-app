@@ -586,8 +586,18 @@ select {
   align-items: center;
   gap: 5px;
   margin-left: auto;
-  padding: 2px;
+  padding: 4px 6px;
+  margin-top: -2px;
+  margin-bottom: -2px;
+  margin-right: -4px;
+  border-radius: 9999px;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.stats-week-dots:hover {
+  background-color: rgba(245, 235, 230, 0.06);
 }
 
 .stats-week-slot {
@@ -1575,6 +1585,14 @@ select {
   letter-spacing: -0.01em;
   line-height: 1.2;
   white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.goal-pace-badge:hover {
+  border-color: rgba(173, 40, 49, 0.75);
+  color: #F5EBE6;
+  background-color: #2E131A;
 }
 
 .goal-card-title {
@@ -1957,6 +1975,44 @@ select {
   font-size: 0.9375rem;
   color: #A38F90;
   line-height: 1.5;
+}
+
+.modal-breakdown {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: #F5EBE6;
+  line-height: 1.45;
+  background-color: #120809;
+  border: 1px solid rgba(100, 13, 20, 0.45);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.week-legend-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: left;
+  background-color: #120809;
+  border: 1px solid rgba(100, 13, 20, 0.45);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  color: #A38F90;
+  line-height: 1.35;
+}
+
+.week-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.week-legend-item strong {
+  color: #F5EBE6;
+  font-weight: 600;
 }
 
 .modal-actions {
