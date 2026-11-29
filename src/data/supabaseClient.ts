@@ -12,6 +12,7 @@ import type {
   MemberGoal,
   MemberPause,
   MemberWorkedOutDate,
+  Plan,
 } from './types';
 
 interface MemberRow {
@@ -367,6 +368,42 @@ export class SupabaseDataClient implements DataClient {
       p_member_id: memberId,
       p_year: year,
       p_is_paused: isPaused,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async getPlans(startDate: string, endDate: string): Promise<Plan[]> {
+    const { data, error } = await this.client.rpc('get_plans', {
+      p_passcode: this.passcode,
+      p_start_date: startDate,
+      p_end_date: endDate,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    interface PlanDbRow {
+      member_id: string;
+      plan_date: string;
+      text: string;
+      updated_at: string;
+    }
+    return ((data as PlanDbRow[]) || []).map((row) => ({
+      memberId: row.member_id,
+      date: row.plan_date,
+      text: row.text,
+      updatedAt: row.updated_at,
+    }));
+  }
+
+  async setPlan(memberId: string, date: string, text: string): Promise<void> {
+    const cleaned = text.trim().slice(0, 200);
+    const { error } = await this.client.rpc('set_plan', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_plan_date: date,
+      p_text: cleaned,
     });
     if (error) {
       throw new Error(error.message);

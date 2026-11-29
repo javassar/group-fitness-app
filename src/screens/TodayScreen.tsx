@@ -32,6 +32,7 @@ interface TodayScreenProps {
   signedInMemberId: string;
   statsRows: GroupStatsRow[];
   todayLog: DayLog | null;
+  todayPlan?: string | null;
   memberLogs: DayLog[];
   unloggedCount: number;
   isSaving: boolean;
@@ -58,6 +59,7 @@ export function TodayScreen({
   signedInMemberId,
   statsRows,
   todayLog,
+  todayPlan,
   memberLogs,
   unloggedCount,
   isSaving,
@@ -201,6 +203,7 @@ export function TodayScreen({
         todayDate={todayDate}
         currentStatus={todayLog?.status ?? null}
         savedNote={todayLog?.note ?? null}
+        todayPlan={todayPlan}
         memberLogs={memberLogs}
         isSaving={isSaving}
         onSave={onSaveToday}

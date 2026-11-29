@@ -11,6 +11,7 @@ import type {
   MemberGoal,
   MemberPause,
   MemberWorkedOutDate,
+  Plan,
 } from './data/types';
 import { createDataClient, isMockMode } from './data';
 import { deviceTimeZone, todayLocal } from './lib/dates';
@@ -20,6 +21,7 @@ import {
   computeMemberYearAccounting,
   getUnloggedPastDates,
 } from './lib/pauses';
+import { getPlannerFetchRange } from './lib/plans';
 import { isIOS, isStandalone } from './lib/platform';
 import { unsubscribeFromPush } from './lib/push';
 import {
@@ -36,6 +38,7 @@ import { GoalSetupScreen } from './screens/GoalSetupScreen';
 import { GoalChangeScreen } from './screens/GoalChangeScreen';
 import { TodayScreen } from './screens/TodayScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
+import { PlannerScreen } from './screens/PlannerScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TabBar, type TabType } from './components/TabBar';
 
@@ -57,6 +60,7 @@ export function App() {
   const [memberPauses, setMemberPauses] = useState<MemberPause[]>([]);
   const [groupWorkedOutDates, setGroupWorkedOutDates] = useState<MemberWorkedOutDate[]>([]);
   const [goalHistory, setGoalHistory] = useState<GoalHistoryEntry[]>([]);
+  const [plans, setPlans] = useState<Plan[]>([]);
   const [isChangingGoal, setIsChangingGoal] = useState(false);
   const [skipFrictionPassage, setSkipFrictionPassage] = useState(false);
   const [isUnfeasibleAlertDismissed, setIsUnfeasibleAlertDismissed] = useState(false);
@@ -153,32 +157,39 @@ export function App() {
       const logs = await client.getMemberLogs(memberId, currentYear);
       setMemberLogs(logs);
 
-      // 3. Fetch goals, goal changes, pauses, and worked-out dates
+      // 3. Fetch goals, goal changes, pauses, worked-out dates, and planner range
       const pausesPromise = client.getMemberPauses(currentYear);
       const workedOutDatesPromise = client.getGroupWorkedOutDates(currentYear);
+      const { startDate: planStart, endDate: planEnd } = getPlannerFetchRange(currentDate);
+      const plansPromise = client.getPlans(planStart, planEnd);
       if (currentYear >= GOALS_START_YEAR) {
-        const [goals, changes, pauses, workedOutDates, history] = await Promise.all([
-          client.getGoals(currentYear),
-          client.getGoalChanges(currentYear),
-          pausesPromise,
-          workedOutDatesPromise,
-          client.getGoalHistory(currentYear),
-        ]);
+        const [goals, changes, pauses, workedOutDates, history, loadedPlans] =
+          await Promise.all([
+            client.getGoals(currentYear),
+            client.getGoalChanges(currentYear),
+            pausesPromise,
+            workedOutDatesPromise,
+            client.getGoalHistory(currentYear),
+            plansPromise,
+          ]);
         setMemberGoals(goals);
         setGoalChanges(changes);
         setMemberPauses(pauses);
         setGroupWorkedOutDates(workedOutDates);
         setGoalHistory(history);
+        setPlans(loadedPlans);
       } else {
         setMemberGoals([]);
         setGoalChanges([]);
         setGoalHistory([]);
-        const [pauses, workedOutDates] = await Promise.all([
+        const [pauses, workedOutDates, loadedPlans] = await Promise.all([
           pausesPromise,
           workedOutDatesPromise,
+          plansPromise,
         ]);
         setMemberPauses(pauses);
         setGroupWorkedOutDates(workedOutDates);
+        setPlans(loadedPlans);
       }
 
       // If viewing another member's history, load their logs too
@@ -197,7 +208,7 @@ export function App() {
       setIsLoading(false);
       setHasLoadedInitial(true);
     }
-  }, [passcode, memberId, client, currentYear, historyViewingMemberId, handleAuthError]);
+  }, [passcode, memberId, client, currentYear, currentDate, historyViewingMemberId, handleAuthError]);
 
   useEffect(() => {
     loadData();
@@ -252,6 +263,7 @@ export function App() {
     setMemberPauses([]);
     setGroupWorkedOutDates([]);
     setGoalHistory([]);
+    setPlans([]);
     setIsChangingGoal(false);
     setSkipFrictionPassage(false);
     setIsUnfeasibleAlertDismissed(false);
@@ -380,6 +392,37 @@ export function App() {
     }
   };
 
+  // Save or delete a single day's plan without triggering a full reload
+  const handleSavePlan = async (date: string, text: string) => {
+    if (!memberId) return;
+    try {
+      await client.setPlan(memberId, date, text);
+      const cleaned = text.trim().slice(0, 200);
+      setPlans((prev) => {
+        const filtered = prev.filter(
+          (p) => !(p.memberId === memberId && p.date === date)
+        );
+        if (cleaned.length === 0) {
+          return filtered;
+        }
+        return [
+          ...filtered,
+          {
+            memberId,
+            date,
+            text: cleaned,
+            updatedAt: new Date().toISOString(),
+          },
+        ];
+      });
+    } catch (err) {
+      if (!handleAuthError(err)) {
+        setErrorMessage('Failed to save plan. Try again.');
+      }
+      throw err;
+    }
+  };
+
   // If no passcode stored, show Passcode screen
   if (!passcode) {
     return <PasscodeScreen client={client} onPasscodeSuccess={handlePasscodeChange} />;
@@ -489,8 +532,11 @@ export function App() {
   const viewingId = historyViewingMemberId ?? memberId;
   const viewingMember = members.find((m) => m.id === viewingId) ?? signedInMember;
 
-  // Find signed-in member's today log
+  // Find signed-in member's today log and today's plan
   const todayLog = signedInTodayLog;
+  const todayPlan =
+    plans.find((p) => p.memberId === signedInMember.id && p.date === currentDate)
+      ?.text ?? null;
 
   // Unlogged days calculation (same shared helper as HistoryScreen "Only unlogged")
   const unloggedDates = getUnloggedPastDates(
@@ -542,6 +588,7 @@ export function App() {
             signedInMemberId={signedInMember.id}
             statsRows={statsRows}
             todayLog={todayLog}
+            todayPlan={todayPlan}
             memberLogs={memberLogs}
             unloggedCount={unloggedDates.length}
             isSaving={isSaving}
@@ -586,6 +633,18 @@ export function App() {
             }}
             onSaveDayLog={handleSaveDayLog}
             onClearDayLog={handleClearDayLog}
+          />
+        )}
+        {activeTab === 'planner' && (
+          <PlannerScreen
+            todayDate={currentDate}
+            currentYear={currentYear}
+            signedInMemberId={signedInMember.id}
+            statsRows={statsRows}
+            workedOutDates={groupWorkedOutDates}
+            memberPauses={memberPauses}
+            plans={plans}
+            onSavePlan={handleSavePlan}
           />
         )}
         {activeTab === 'settings' && (

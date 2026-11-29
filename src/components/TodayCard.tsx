@@ -8,6 +8,7 @@ interface TodayCardProps {
   todayDate: string;
   currentStatus: DayStatus | null;
   savedNote: string | null;
+  todayPlan?: string | null;
   memberLogs?: DayLog[];
   isSaving: boolean;
   onSave: (status: DayStatus, note: string | null) => Promise<void>;
@@ -18,18 +19,50 @@ export function TodayCard({
   todayDate,
   currentStatus,
   savedNote,
+  todayPlan = null,
   memberLogs = [],
   isSaving,
   onSave,
   onClear,
 }: TodayCardProps) {
-  const [note, setNote] = useState(savedNote ?? '');
-  const [prevSavedNote, setPrevSavedNote] = useState(savedNote);
+  const initialPrefill =
+    currentStatus === null && savedNote === null && Boolean(todayPlan);
+  const [note, setNote] = useState(
+    savedNote ?? (initialPrefill ? todayPlan ?? '' : '')
+  );
+  const [isPrefilledFromPlan, setIsPrefilledFromPlan] = useState(initialPrefill);
+  const [hasEditedNote, setHasEditedNote] = useState(false);
 
-  // Sync state during render when savedNote prop changes from an external reload
-  if (savedNote !== prevSavedNote) {
+  const [prevSavedNote, setPrevSavedNote] = useState(savedNote);
+  const [prevStatus, setPrevStatus] = useState(currentStatus);
+  const [prevTodayPlan, setPrevTodayPlan] = useState(todayPlan);
+
+  // Sync note when savedNote, status, or todayPlan changes externally
+  if (
+    savedNote !== prevSavedNote ||
+    currentStatus !== prevStatus ||
+    todayPlan !== prevTodayPlan
+  ) {
     setPrevSavedNote(savedNote);
-    setNote(savedNote ?? '');
+    setPrevStatus(currentStatus);
+    setPrevTodayPlan(todayPlan);
+
+    if (savedNote !== null) {
+      setNote(savedNote);
+      setIsPrefilledFromPlan(false);
+      setHasEditedNote(false);
+    } else if (currentStatus === null) {
+      if (!hasEditedNote && todayPlan) {
+        setNote(todayPlan);
+        setIsPrefilledFromPlan(true);
+      } else if (!hasEditedNote && !todayPlan) {
+        setNote('');
+        setIsPrefilledFromPlan(false);
+      }
+    } else if (currentStatus === 'no_workout' && isPrefilledFromPlan) {
+      setNote('');
+      setIsPrefilledFromPlan(false);
+    }
   }
 
   const triggerCelebration = () => {
@@ -59,9 +92,29 @@ export function TodayCard({
     if (isSaving) return;
     if (status === 'worked_out') {
       triggerCelebration();
+      // If user previously logged rest without editing note, prefill from plan on workout switch
+      let noteToSave = note.trim().slice(0, 200);
+      if (
+        noteToSave.length === 0 &&
+        savedNote === null &&
+        !hasEditedNote &&
+        todayPlan
+      ) {
+        noteToSave = todayPlan.trim().slice(0, 200);
+      }
+      setIsPrefilledFromPlan(false);
+      await onSave(status, noteToSave.length > 0 ? noteToSave : null);
+      return;
     }
-    const sanitizedNote = note.trim().slice(0, 200);
-    await onSave(status, sanitizedNote.length > 0 ? sanitizedNote : null);
+
+    // Do not prefill plan text when logging "No workout today"
+    let noteToSave = note.trim().slice(0, 200);
+    if (isPrefilledFromPlan) {
+      noteToSave = '';
+      setNote('');
+      setIsPrefilledFromPlan(false);
+    }
+    await onSave(status, noteToSave.length > 0 ? noteToSave : null);
   };
 
   const trimmedNote = note.trim().slice(0, 200);
@@ -70,7 +123,7 @@ export function TodayCard({
 
   // Can save note if:
   // 1. Status is already set and note has changed from what was saved (including clearing), OR
-  // 2. Status is not set yet, but user has typed a note (will save as 'worked_out')
+  // 2. Status is not set yet, but user has typed/prefilled a note (will save as 'worked_out')
   const canSaveNote =
     !isSaving &&
     ((currentStatus !== null && isDirty) ||
@@ -82,6 +135,7 @@ export function TodayCard({
     if (currentStatus === null) {
       triggerCelebration();
     }
+    setIsPrefilledFromPlan(false);
     await onSave(targetStatus, trimmedNote.length > 0 ? trimmedNote : null);
   };
 
@@ -103,8 +157,8 @@ export function TodayCard({
 
   const handleClear = async () => {
     if (isSaving) return;
+    setHasEditedNote(false);
     await onClear();
-    setNote('');
   };
 
   const weekDays = getCurrentWeekDates(todayDate);
@@ -158,6 +212,12 @@ export function TodayCard({
         })}
       </div>
 
+      {todayPlan && (
+        <p className="today-plan-line">
+          <span className="today-plan-label">Today&apos;s plan:</span> {todayPlan}
+        </p>
+      )}
+
       <div className="today-actions">
         <button
           type="button"
@@ -186,30 +246,44 @@ export function TodayCard({
         </button>
       </div>
 
-      <div className="note-input-container">
-        <label htmlFor="today-note-input" className="sr-only">
-          What did you do? (optional)
-        </label>
-        <input
-          id="today-note-input"
-          type="text"
-          className="note-input"
-          placeholder="What did you do today? (optional)"
-          maxLength={200}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          onKeyDown={handleKeyDown}
-          disabled={isSaving}
-        />
-        <button
-          type="button"
-          className={`btn-note-save ${isSavedState ? 'is-saved' : ''}`}
-          onClick={handleSaveNote}
-          disabled={!canSaveNote}
-          aria-label={saveButtonLabel}
-        >
-          {saveButtonLabel}
-        </button>
+      <div className="today-note-block">
+        <div className="note-input-container">
+          <label htmlFor="today-note-input" className="sr-only">
+            What did you do? (optional)
+          </label>
+          <input
+            id="today-note-input"
+            type="text"
+            className="note-input"
+            placeholder="What did you do today? (optional)"
+            maxLength={200}
+            value={note}
+            onFocus={(e) => {
+              if (isPrefilledFromPlan) {
+                e.currentTarget.select();
+              }
+            }}
+            onChange={(e) => {
+              setNote(e.target.value);
+              setHasEditedNote(true);
+              setIsPrefilledFromPlan(false);
+            }}
+            onKeyDown={handleKeyDown}
+            disabled={isSaving}
+          />
+          <button
+            type="button"
+            className={`btn-note-save ${isSavedState ? 'is-saved' : ''}`}
+            onClick={handleSaveNote}
+            disabled={!canSaveNote}
+            aria-label={saveButtonLabel}
+          >
+            {saveButtonLabel}
+          </button>
+        </div>
+        {isPrefilledFromPlan && (
+          <p className="today-plan-caption">From your plan</p>
+        )}
       </div>
 
       {currentStatus !== null && (

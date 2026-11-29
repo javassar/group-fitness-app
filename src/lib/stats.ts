@@ -56,3 +56,27 @@ export function computeStats(
     percent,
   };
 }
+
+export interface GroupSortableItem {
+  row: GroupStatsRow;
+  stats: MemberStats;
+}
+
+export function compareGroupMembers(
+  a: GroupSortableItem,
+  b: GroupSortableItem,
+  signedInMemberId: string
+): number {
+  if (a.row.memberId === signedInMemberId) return -1;
+  if (b.row.memberId === signedInMemberId) return 1;
+
+  if (a.stats.percent === null && b.stats.percent === null) {
+    return a.row.name.localeCompare(b.row.name);
+  }
+  if (a.stats.percent === null) return 1;
+  if (b.stats.percent === null) return -1;
+  if (b.stats.percent !== a.stats.percent) {
+    return b.stats.percent - a.stats.percent;
+  }
+  return a.row.name.localeCompare(b.row.name);
+}

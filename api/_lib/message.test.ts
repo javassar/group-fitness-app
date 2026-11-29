@@ -29,4 +29,15 @@ describe('buildReminderMessage', () => {
       body: 'Nobody has logged today yet. Log yours.',
     });
   });
+
+  it('appends Planned today text when a plan is provided', () => {
+    expect(buildReminderMessage(2, 5, '  run+lift  ')).toEqual({
+      title: 'Group Fitness',
+      body: '2 of 5 have logged today. Log yours. Planned today: run+lift',
+    });
+    expect(buildReminderMessage(0, 5, '   ')).toEqual({
+      title: 'Group Fitness',
+      body: 'Nobody has logged today yet. Log yours.',
+    });
+  });
 });

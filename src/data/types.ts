@@ -55,6 +55,13 @@ export interface MemberPause {
   endDate: string | null; // null if currently active
 }
 
+export interface Plan {
+  memberId: string;
+  date: string; // YYYY-MM-DD
+  text: string;
+  updatedAt: string; // ISO timestamp
+}
+
 export interface DataClient {
   checkPasscode(passcode: string): Promise<boolean>;
   listMembers(): Promise<Member[]>;
@@ -74,4 +81,6 @@ export interface DataClient {
   getGoalHistory(year: number): Promise<GoalHistoryEntry[]>;
   getMemberPauses(year: number): Promise<MemberPause[]>;
   setMemberPause(memberId: string, year: number, isPaused: boolean): Promise<void>;
+  getPlans(startDate: string, endDate: string): Promise<Plan[]>;
+  setPlan(memberId: string, date: string, text: string): Promise<void>;
 }

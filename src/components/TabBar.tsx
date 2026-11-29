@@ -1,6 +1,6 @@
-import { CalendarIcon, ClockIcon, SlidersIcon } from './Icons';
+import { CalendarIcon, ClipboardIcon, ClockIcon, SlidersIcon } from './Icons';
 
-export type TabType = 'today' | 'history' | 'settings';
+export type TabType = 'today' | 'history' | 'planner' | 'settings';
 
 interface TabBarProps {
   activeTab: TabType;
@@ -30,6 +30,17 @@ export function TabBar({ activeTab, onTabChange }: TabBarProps) {
       >
         <ClockIcon size={18} className="tab-icon" />
         <span className="tab-label">History</span>
+      </button>
+
+      <button
+        type="button"
+        className={`tab-item ${activeTab === 'planner' ? 'is-active' : ''}`}
+        onClick={() => onTabChange('planner')}
+        aria-selected={activeTab === 'planner'}
+        role="tab"
+      >
+        <ClipboardIcon size={18} className="tab-icon" />
+        <span className="tab-label">Planner</span>
       </button>
 
       <button

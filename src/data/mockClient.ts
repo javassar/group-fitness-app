@@ -10,6 +10,7 @@ import type {
   MemberGoal,
   MemberPause,
   MemberWorkedOutDate,
+  Plan,
 } from './types';
 import {
   deviceTimeZone,
@@ -17,6 +18,7 @@ import {
   getYesterday,
   todayLocal,
 } from '../lib/dates';
+import { getPlannerWeekDates } from '../lib/plans';
 
 // Simple deterministic Linear Congruential Generator (LCG) pseudo-random function.
 // Using a fixed seed guarantees identical fake data on every reload.
@@ -41,6 +43,8 @@ export class MockDataClient implements DataClient {
   private goalChanges: (GoalChange & { year: number })[] = [];
   private goalHistory: (GoalHistoryEntry & { year: number })[] = [];
   private memberPauses: MemberPause[] = [];
+  // Key format: `${memberId}:${date}`
+  private plans: Map<string, Plan> = new Map();
 
   constructor(passcode: string) {
     this.passcode = passcode;
@@ -268,6 +272,46 @@ export class MockDataClient implements DataClient {
         endDate: pausedDate === today ? null : pausedDate,
       });
     }
+
+    // Seed sample plans across last week, this week, and next week
+    const prevWeek = getPlannerWeekDates(today, 'prev');
+    const thisWeek = getPlannerWeekDates(today, 'this');
+    const nextWeek = getPlannerWeekDates(today, 'next');
+    const putPlan = (memberId: string, date: string, text: string) => {
+      this.plans.set(`${memberId}:${date}`, {
+        memberId,
+        date,
+        text,
+        updatedAt: `${date}T12:00:00.000Z`,
+      });
+    };
+
+    // Jackie: plans in last week (for Copy last week), this week including today, and partial next week
+    putPlan('m-jackie', prevWeek[0].date, 'yoga');
+    putPlan('m-jackie', prevWeek[1].date, 'run+lift');
+    putPlan('m-jackie', prevWeek[3].date, 'pilates');
+    putPlan('m-jackie', prevWeek[5].date, '5k run');
+    putPlan('m-jackie', thisWeek[0].date, 'yoga');
+    putPlan('m-jackie', thisWeek[2].date, 'strength');
+    putPlan('m-jackie', today, 'run+lift');
+    putPlan('m-jackie', nextWeek[1].date, 'cycling');
+
+    // Gray: full week planned
+    const grayPlans = ['5k run', 'upper body lift', 'cycling', 'core+mobility', 'tempo run', 'leg day', 'long run'];
+    thisWeek.forEach((d, idx) => putPlan('m-gray', d.date, grayPlans[idx]));
+    nextWeek.forEach((d, idx) => putPlan('m-gray', d.date, grayPlans[idx]));
+
+    // Audrey, Jack, Jan, Jeannie: varied plans (Joie left empty to show "No plans yet")
+    putPlan('m-audrey', thisWeek[0].date, 'pilates');
+    putPlan('m-audrey', thisWeek[2].date, 'walk');
+    putPlan('m-audrey', thisWeek[4].date, 'yoga');
+    putPlan('m-audrey', nextWeek[0].date, 'pilates');
+    putPlan('m-jack', thisWeek[1].date, 'lift');
+    putPlan('m-jack', thisWeek[4].date, 'run');
+    putPlan('m-jan', thisWeek[2].date, 'spin');
+    putPlan('m-jan', thisWeek[5].date, 'swim');
+    putPlan('m-jeannie', thisWeek[0].date, 'walk+stretch');
+    putPlan('m-jeannie', thisWeek[3].date, 'walk+stretch');
   }
 
   private assertPasscode(): void {
@@ -546,6 +590,45 @@ export class MockDataClient implements DataClient {
           }
         }
       }
+    }
+  }
+
+  async getPlans(startDate: string, endDate: string): Promise<Plan[]> {
+    this.assertPasscode();
+    const results: Plan[] = [];
+    for (const plan of this.plans.values()) {
+      if (plan.date >= startDate && plan.date <= endDate) {
+        results.push({ ...plan });
+      }
+    }
+    return results.sort((a, b) =>
+      a.memberId !== b.memberId
+        ? a.memberId.localeCompare(b.memberId)
+        : a.date.localeCompare(b.date)
+    );
+  }
+
+  async setPlan(memberId: string, date: string, text: string): Promise<void> {
+    this.assertPasscode();
+    const member = this.members.find((m) => m.id === memberId);
+    if (!member) {
+      throw new Error('unknown member');
+    }
+    const today = todayLocal();
+    if (date < today) {
+      throw new Error('past plans cannot be edited');
+    }
+    const cleaned = text.trim().slice(0, 200);
+    const key = `${memberId}:${date}`;
+    if (cleaned.length === 0) {
+      this.plans.delete(key);
+    } else {
+      this.plans.set(key, {
+        memberId,
+        date,
+        text: cleaned,
+        updatedAt: new Date().toISOString(),
+      });
     }
   }
 }

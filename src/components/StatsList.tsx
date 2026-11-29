@@ -15,7 +15,7 @@ import {
   isGoalMet,
 } from '../lib/goalStatus';
 import { computeMemberYearAccounting } from '../lib/pauses';
-import { computeStats } from '../lib/stats';
+import { compareGroupMembers, computeStats } from '../lib/stats';
 import { computeWeekDots, describeWeekDots } from '../lib/weekDots';
 import { CheckIcon } from './Icons';
 
@@ -121,21 +121,7 @@ export function StatsList({
     };
   });
 
-  items.sort((a, b) => {
-    // The signed-in user is always displayed first at the top
-    if (a.row.memberId === signedInMemberId) return -1;
-    if (b.row.memberId === signedInMemberId) return 1;
-
-    if (a.stats.percent === null && b.stats.percent === null) {
-      return a.row.name.localeCompare(b.row.name);
-    }
-    if (a.stats.percent === null) return 1;
-    if (b.stats.percent === null) return -1;
-    if (b.stats.percent !== a.stats.percent) {
-      return b.stats.percent - a.stats.percent;
-    }
-    return a.row.name.localeCompare(b.row.name);
-  });
+  items.sort((a, b) => compareGroupMembers(a, b, signedInMemberId));
 
   return (
     <div className="stats-list" role="region" aria-label="Group workout statistics">

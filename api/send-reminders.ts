@@ -12,6 +12,11 @@ interface ReminderTargetRow {
   member_count: number;
 }
 
+interface ReminderPlanRow {
+  member_id: string;
+  planned_text: string;
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -48,9 +53,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const targetList = (targets || []) as ReminderTargetRow[];
 
+  // 3b. Fetch today's plans per member (gracefully skipped if plans SQL not yet run)
+  const plannedByMember = new Map<string, string>();
+  if (targetList.length > 0) {
+    const { data: plannedRows, error: plannedError } = await supabase.rpc(
+      'get_reminder_planned_texts',
+      { p_secret: cronSecret }
+    );
+    if (!plannedError && Array.isArray(plannedRows)) {
+      for (const p of plannedRows as ReminderPlanRow[]) {
+        plannedByMember.set(p.member_id, p.planned_text);
+      }
+    }
+  }
+
   // 4 & 5. Build messages and send in parallel
   const tasks = targetList.map(async (row) => {
-    const message = buildReminderMessage(row.logged_count, row.member_count);
+    const message = buildReminderMessage(
+      row.logged_count,
+      row.member_count,
+      plannedByMember.get(row.member_id)
+    );
     const payload = {
       title: message.title,
       body: message.body,
