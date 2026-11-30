@@ -4,6 +4,8 @@
 
 const KEY_PASSCODE = 'gfa.passcode';
 const KEY_MEMBER_ID = 'gfa.memberId';
+const KEY_DEMO_MODE = 'gfa.demoMode';
+const KEY_DEMO_MEMBER_ID = 'gfa.demoMemberId';
 const KEY_INSTALL_HINT_DISMISSED = 'gfa.installHintDismissed';
 
 export function getStoredPasscode(): string | null {
@@ -70,6 +72,54 @@ export function getStoredInstallHintDismissed(): boolean {
 export function setStoredInstallHintDismissed(): void {
   try {
     localStorage.setItem(KEY_INSTALL_HINT_DISMISSED, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getStoredDemoMode(): boolean {
+  try {
+    return localStorage.getItem(KEY_DEMO_MODE) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setStoredDemoMode(): void {
+  try {
+    localStorage.setItem(KEY_DEMO_MODE, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearStoredDemoMode(): void {
+  try {
+    localStorage.removeItem(KEY_DEMO_MODE);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getStoredDemoMemberId(): string | null {
+  try {
+    return localStorage.getItem(KEY_DEMO_MEMBER_ID);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredDemoMemberId(memberId: string): void {
+  try {
+    localStorage.setItem(KEY_DEMO_MEMBER_ID, memberId);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearStoredDemoMemberId(): void {
+  try {
+    localStorage.removeItem(KEY_DEMO_MEMBER_ID);
   } catch {
     // Ignore storage errors
   }

@@ -6,6 +6,15 @@ Built for a small group of athletes to track daily workouts, normalize fair acco
 
 ---
 
+## Live Demo
+
+Explore the interactive demo with pre-seeded sample data (no passcode or account required, nothing is saved to the live database):
+
+* **Website URL:** `https://group-fitness-app.vercel.app/` 
+* **From the Sign-In Screen:** Click **Explore Demo Mode** below the passcode field to jump straight into a sample member's Today screen. Use **Not you?** in the header to switch between sample personas, or **Exit demo** in the top banner to return to the passcode screen.
+
+---
+
 ## Interface Showcase
 
 <p align="center">
@@ -145,11 +154,11 @@ npm install
 ```
 
 ### 2. Start in Mock Mode (Zero Configuration)
-Mock mode runs immediately in memory with pre-seeded data for all members. No database or API keys required:
+Mock mode runs immediately in memory with pre-seeded sample data and fictional placeholder names. No database or API keys required:
 ```bash
 npm run dev
 ```
-* **Demo Passcode:** `test`
+* Click **Explore Demo Mode** on the passcode screen (or enter the local mock passcode `test`).
 
 ### 3. Start in Supabase Mode (Live Backend)
 Create a `.env.local` file in the root directory:

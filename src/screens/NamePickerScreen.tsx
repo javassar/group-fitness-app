@@ -1,5 +1,4 @@
 import type { Member } from '../data/types';
-import { setStoredMemberId } from '../lib/storage';
 
 interface NamePickerScreenProps {
   members: Member[];
@@ -7,11 +6,6 @@ interface NamePickerScreenProps {
 }
 
 export function NamePickerScreen({ members, onSelectMember }: NamePickerScreenProps) {
-  const handlePick = (memberId: string) => {
-    setStoredMemberId(memberId);
-    onSelectMember(memberId);
-  };
-
   return (
     <div className="screen-center">
       <div className="screen-card">
@@ -22,7 +16,7 @@ export function NamePickerScreen({ members, onSelectMember }: NamePickerScreenPr
               key={member.id}
               type="button"
               className="btn-name-choice"
-              onClick={() => handlePick(member.id)}
+              onClick={() => onSelectMember(member.id)}
             >
               {member.name}
             </button>

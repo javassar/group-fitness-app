@@ -36,6 +36,22 @@ function createDeterministicRandom(seed: number) {
 const SAMPLE_NOTES_WORKOUT = ['run', 'lift', '5k run', 'yoga', 'walk', 'cycling', 'pilates', 'swim'];
 const SAMPLE_NOTES_REST = ['rest day', 'sore', 'traveling', 'recovery'];
 
+export const DEMO_DEFAULT_MEMBER_ID = 'm-jackie';
+
+const FICTIONAL_MEMBER_NAMES: Record<string, string> = {
+  'm-audrey': 'Alex',
+  'm-gray': 'Sam',
+  'm-jack': 'Jordan',
+  'm-jackie': 'Taylor',
+  'm-jan': 'Casey',
+  'm-jeannie': 'Morgan',
+  'm-joie': 'Riley',
+};
+
+export interface MockDataClientOptions {
+  useFictionalNames?: boolean;
+}
+
 export class MockDataClient implements DataClient {
   private passcode: string;
   private members: Member[];
@@ -51,12 +67,12 @@ export class MockDataClient implements DataClient {
   private planRoutines: PlanRoutine[] = [];
   private nextRoutineSeq = 1;
 
-  constructor(passcode: string) {
+  constructor(passcode: string, options?: MockDataClientOptions) {
     this.passcode = passcode;
     const tz = deviceTimeZone();
 
-    // Seven members named as in supabase/seed.sql
-    this.members = [
+    // Seven members named as in supabase/seed.sql (optionally mapped to fictional names for public demos)
+    const baseMembers: Member[] = [
       { id: 'm-audrey', name: 'Audrey', timeZone: tz },
       { id: 'm-gray', name: 'Gray', timeZone: tz },
       { id: 'm-jack', name: 'Jack', timeZone: tz },
@@ -65,6 +81,12 @@ export class MockDataClient implements DataClient {
       { id: 'm-jeannie', name: 'Jeannie', timeZone: tz },
       { id: 'm-joie', name: 'Joie', timeZone: tz },
     ];
+    this.members = options?.useFictionalNames
+      ? baseMembers.map((m) => ({
+          ...m,
+          name: FICTIONAL_MEMBER_NAMES[m.id] ?? m.name,
+        }))
+      : baseMembers;
 
     this.seedMockData();
   }
@@ -82,17 +104,25 @@ export class MockDataClient implements DataClient {
     const rand = createDeterministicRandom(42);
 
     for (const member of this.members) {
-      if (member.name === 'Joie') {
-        // No initial data entered yet for Joie
+      if (member.id === 'm-joie') {
+        // No initial data entered yet for new-member demo persona
         continue;
       }
-      if (member.name === 'Jeannie') {
-        // Seed exactly 222 workout days before November 2, 2026
-        const jeannieDays = getDateRangeDescending(yearStart, '2026-11-01').reverse();
+      if (member.id === 'm-jeannie') {
+        // Seed 222 workout days before November 2, 2026 (or proportional workouts in later years)
+        const jeannieEndDate = currentYear === 2026 ? '2026-11-01' : today;
+        const jeannieDays = getDateRangeDescending(yearStart, jeannieEndDate).reverse();
+        const restCount =
+          currentYear === 2026 ? 83 : Math.floor(jeannieDays.length * 0.27);
         const restIndices = new Set<number>();
-        for (let k = 0; k < 83; k++) {
-          const idx = Math.min(Math.round((k + 0.5) * (jeannieDays.length / 83)), jeannieDays.length - 1);
-          restIndices.add(idx);
+        if (restCount > 0 && jeannieDays.length > 0) {
+          for (let k = 0; k < restCount; k++) {
+            const idx = Math.min(
+              Math.round((k + 0.5) * (jeannieDays.length / restCount)),
+              jeannieDays.length - 1
+            );
+            restIndices.add(idx);
+          }
         }
         for (let i = 0; i < jeannieDays.length; i++) {
           const date = jeannieDays[i];
@@ -136,19 +166,19 @@ export class MockDataClient implements DataClient {
       }
     }
 
-    if (currentYear === 2026) {
+    if (currentYear >= 2026) {
       // Supplement Audrey and Jackie with earlier-year logs so demo mode shows realistic On track states
       const daysToSeedSet = new Set(daysToSeed);
       const earlierDays = allDaysSoFar.filter((d) => !daysToSeedSet.has(d)).reverse();
       for (let i = 0; i < earlierDays.length; i++) {
         const date = earlierDays[i];
-        // Jackie: ~48% workout rate across earlier days
+        // Jackie / Taylor: ~48% workout rate across earlier days
         this.logs.set(`m-jackie:${date}`, {
           date,
           status: i % 25 < 12 ? 'worked_out' : 'no_workout',
           note: null,
         });
-        // Audrey: ~36% workout rate across earlier days
+        // Audrey / Alex: ~36% workout rate across earlier days
         this.logs.set(`m-audrey:${date}`, {
           date,
           status: i % 11 < 4 ? 'worked_out' : 'no_workout',
@@ -156,14 +186,18 @@ export class MockDataClient implements DataClient {
         });
       }
 
+      const memberNameById = new Map(this.members.map((m) => [m.id, m.name]));
+
       const seedHistory = (
         memberId: string,
-        memberName: string,
         entries: Array<{ date: string; goal: Goal }>
       ) => {
+        const memberName = memberNameById.get(memberId) ?? memberId;
+        const effectiveEntries =
+          currentYear === 2026 ? entries : entries.filter((e) => e.date <= today);
         let prev: Goal | null = null;
         let changeCount = 0;
-        for (const entry of entries) {
+        for (const entry of effectiveEntries) {
           const changedAt = `${entry.date}T12:00:00.000Z`;
           this.goalHistory.push({
             memberId,
@@ -194,32 +228,32 @@ export class MockDataClient implements DataClient {
         }
       };
 
-      // Gray: Goal met (20 days)
-      seedHistory('m-gray', 'Gray', [
+      // Gray / Sam: Goal met (20 days)
+      seedHistory('m-gray', [
         { date: `${currentYear}-01-01`, goal: { type: 'days', value: 20 } },
       ]);
-      // Jackie: On track with 1 raise and 1 lower
-      seedHistory('m-jackie', 'Jackie', [
+      // Jackie / Taylor: On track with 1 raise and 1 lower
+      seedHistory('m-jackie', [
         { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 40 } },
         { date: `${currentYear}-05-01`, goal: { type: 'percent', value: 55 } },
         { date: `${currentYear}-09-01`, goal: { type: 'percent', value: 45 } },
       ]);
-      // Audrey: On track with 1 lower
-      seedHistory('m-audrey', 'Audrey', [
+      // Audrey / Alex: On track with 1 lower
+      seedHistory('m-audrey', [
         { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 40 } },
         { date: `${currentYear}-06-01`, goal: { type: 'percent', value: 32 } },
       ]);
-      // Jack: Behind with 1 lower
-      seedHistory('m-jack', 'Jack', [
+      // Jack / Jordan: Behind with 1 lower
+      seedHistory('m-jack', [
         { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 60 } },
         { date: `${currentYear}-04-01`, goal: { type: 'percent', value: 50 } },
       ]);
-      // Jan: Behind with 1 raise
-      seedHistory('m-jan', 'Jan', [
+      // Jan / Casey: Behind with 1 raise
+      seedHistory('m-jan', [
         { date: `${currentYear}-01-01`, goal: { type: 'days', value: 120 } },
         { date: `${currentYear}-03-15`, goal: { type: 'days', value: 150 } },
       ]);
-      // Jeannie and Joie intentionally start with no goal in 2026
+      // Jeannie (Morgan) and Joie (Riley) intentionally start with no goal
     }
 
     // Seed varied rolling 7-day dot patterns ending on today's date

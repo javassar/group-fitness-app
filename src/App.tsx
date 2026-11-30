@@ -15,7 +15,8 @@ import type {
   PlanRoutine,
   PlanRoutineInput,
 } from './data/types';
-import { createDataClient, isMockMode } from './data';
+import { createDataClient, isDemoQueryParam, isMockMode } from './data';
+import { DEMO_DEFAULT_MEMBER_ID } from './data/mockClient';
 import { deviceTimeZone, todayLocal } from './lib/dates';
 import { GOALS_START_YEAR } from './lib/goals';
 import {
@@ -28,11 +29,18 @@ import { isIOS, isStandalone } from './lib/platform';
 import { unsubscribeFromPush } from './lib/push';
 import {
   clearAllAuth,
+  clearStoredDemoMemberId,
+  clearStoredDemoMode,
   clearStoredMemberId,
+  getStoredDemoMemberId,
+  getStoredDemoMode,
   getStoredInstallHintDismissed,
   getStoredMemberId,
   getStoredPasscode,
+  setStoredDemoMemberId,
+  setStoredDemoMode,
   setStoredInstallHintDismissed,
+  setStoredMemberId,
 } from './lib/storage';
 import { PasscodeScreen } from './screens/PasscodeScreen';
 import { NamePickerScreen } from './screens/NamePickerScreen';
@@ -45,12 +53,35 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { TabBar, type TabType } from './components/TabBar';
 
 export function App() {
+  const isEnvMock = isMockMode();
   const [passcode, setPasscode] = useState<string | null>(() => getStoredPasscode());
   const [memberId, setMemberId] = useState<string | null>(() => getStoredMemberId());
+  const [demoMode, setDemoMode] = useState<boolean>(() => {
+    if (isDemoQueryParam()) {
+      setStoredDemoMode();
+      if (!getStoredDemoMemberId()) {
+        setStoredDemoMemberId(DEMO_DEFAULT_MEMBER_ID);
+      }
+      return true;
+    }
+    return getStoredDemoMode();
+  });
+  const [demoMemberId, setDemoMemberId] = useState<string | null>(() => {
+    if (isDemoQueryParam() || getStoredDemoMode()) {
+      return getStoredDemoMemberId() ?? DEMO_DEFAULT_MEMBER_ID;
+    }
+    return null;
+  });
 
-  // Active DataClient instance based on the passcode
+  const isDemo = isEnvMock || demoMode;
+  const effectivePasscode = demoMode ? 'test' : passcode;
+  const effectiveMemberId = demoMode ? demoMemberId : memberId;
+
+  // Active DataClient instance based on demo mode or the stored passcode
   const [client, setClient] = useState<DataClient>(() =>
-    createDataClient(passcode ?? '')
+    demoMode
+      ? createDataClient('test', { forceDemo: true })
+      : createDataClient(passcode ?? '')
   );
 
   const [members, setMembers] = useState<Member[]>([]);
@@ -107,21 +138,93 @@ export function App() {
     setClient(createDataClient(newPasscode));
   };
 
-  const handleAuthError = useCallback((err: unknown) => {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.toLowerCase().includes('invalid passcode')) {
-      clearAllAuth();
-      setPasscode(null);
-      setMemberId(null);
-      setErrorMessage(null);
-      return true;
+  // Enter public demo mode without touching real group auth or Supabase
+  const handleEnterDemoMode = () => {
+    setStoredDemoMode();
+    setStoredDemoMemberId(DEMO_DEFAULT_MEMBER_ID);
+    loadedPlanRangesRef.current = [];
+    pendingPlanRangesRef.current.clear();
+    setMembers([]);
+    setStatsRows([]);
+    setMemberLogs([]);
+    setViewingMemberLogs([]);
+    setMemberGoals([]);
+    setGoalChanges([]);
+    setMemberPauses([]);
+    setGroupWorkedOutDates([]);
+    setGoalHistory([]);
+    setPlans([]);
+    setPlanRoutines([]);
+    setHistoryViewingMemberId(null);
+    setIsChangingGoal(false);
+    setSkipFrictionPassage(false);
+    setIsUnfeasibleAlertDismissed(false);
+    setErrorMessage(null);
+    setGoalErrorMessage(null);
+    setHasLoadedInitial(false);
+    setIsLoading(true);
+    setActiveTab('today');
+    setDemoMode(true);
+    setDemoMemberId(DEMO_DEFAULT_MEMBER_ID);
+    setClient(createDataClient('test', { forceDemo: true }));
+  };
+
+  // Exit public demo mode and return to the passcode screen (or existing real session)
+  const handleExitDemoMode = () => {
+    clearStoredDemoMode();
+    clearStoredDemoMemberId();
+    if (typeof window !== 'undefined' && isDemoQueryParam(window.location.search)) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('demo');
+      window.history.replaceState({}, '', url.toString());
     }
-    return false;
-  }, []);
+    loadedPlanRangesRef.current = [];
+    pendingPlanRangesRef.current.clear();
+    setMembers([]);
+    setStatsRows([]);
+    setMemberLogs([]);
+    setViewingMemberLogs([]);
+    setMemberGoals([]);
+    setGoalChanges([]);
+    setMemberPauses([]);
+    setGroupWorkedOutDates([]);
+    setGoalHistory([]);
+    setPlans([]);
+    setPlanRoutines([]);
+    setHistoryViewingMemberId(null);
+    setIsChangingGoal(false);
+    setSkipFrictionPassage(false);
+    setIsUnfeasibleAlertDismissed(false);
+    setErrorMessage(null);
+    setGoalErrorMessage(null);
+    setHasLoadedInitial(false);
+    setActiveTab('today');
+    setDemoMode(false);
+    setDemoMemberId(null);
+    setClient(createDataClient(passcode ?? ''));
+  };
+
+  const handleAuthError = useCallback(
+    (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.toLowerCase().includes('invalid passcode')) {
+        if (demoMode) {
+          return false;
+        }
+        clearAllAuth();
+        setPasscode(null);
+        setMemberId(null);
+        setErrorMessage(null);
+        return true;
+      }
+      return false;
+    },
+    [demoMode]
+  );
 
   // Main data loader
   const loadData = useCallback(async () => {
-    if (!passcode) {
+    if (!effectivePasscode) {
       setIsLoading(false);
       return;
     }
@@ -133,21 +236,25 @@ export function App() {
       setMembers(memberList);
 
       // If stored memberId is invalid or not in memberList, clear it
-      const currentStoredId = getStoredMemberId();
-      if (currentStoredId && !memberList.some((m) => m.id === currentStoredId)) {
-        clearStoredMemberId();
-        setMemberId(null);
+      if (effectiveMemberId && !memberList.some((m) => m.id === effectiveMemberId)) {
+        if (demoMode) {
+          clearStoredDemoMemberId();
+          setDemoMemberId(null);
+        } else {
+          clearStoredMemberId();
+          setMemberId(null);
+        }
         setIsLoading(false);
         return;
       }
 
-      if (!memberId) {
+      if (!effectiveMemberId) {
         setIsLoading(false);
         return;
       }
 
       // Check time zone sync for signed-in member
-      const signedInMember = memberList.find((m) => m.id === memberId);
+      const signedInMember = memberList.find((m) => m.id === effectiveMemberId);
       const localTz = deviceTimeZone();
       if (signedInMember && signedInMember.timeZone !== localTz) {
         await client.setMemberTimeZone(signedInMember.id, localTz);
@@ -159,7 +266,7 @@ export function App() {
       const stats = await client.getGroupStats(currentYear);
       setStatsRows(stats);
 
-      const logs = await client.getMemberLogs(memberId, currentYear);
+      const logs = await client.getMemberLogs(effectiveMemberId, currentYear);
       setMemberLogs(logs);
 
       // 3. Fetch goals, goal changes, pauses, worked-out dates, plans, and routines
@@ -211,8 +318,8 @@ export function App() {
       }
 
       // If viewing another member's history, load their logs too
-      const viewingId = historyViewingMemberId ?? memberId;
-      if (viewingId === memberId) {
+      const viewingId = historyViewingMemberId ?? effectiveMemberId;
+      if (viewingId === effectiveMemberId) {
         setViewingMemberLogs(logs);
       } else {
         const otherLogs = await client.getMemberLogs(viewingId, currentYear);
@@ -226,7 +333,7 @@ export function App() {
       setIsLoading(false);
       setHasLoadedInitial(true);
     }
-  }, [passcode, memberId, client, currentYear, currentDate, historyViewingMemberId, handleAuthError]);
+  }, [effectivePasscode, effectiveMemberId, demoMode, client, currentYear, currentDate, historyViewingMemberId, handleAuthError]);
 
   useEffect(() => {
     loadData();
@@ -273,8 +380,13 @@ export function App() {
   // Sign out / switch member
   const handleNotYou = async () => {
     // Immediately clear stored member state so the UI switches to the Name Picker with zero lag
-    clearStoredMemberId();
-    setMemberId(null);
+    if (demoMode) {
+      clearStoredDemoMemberId();
+      setDemoMemberId(null);
+    } else {
+      clearStoredMemberId();
+      setMemberId(null);
+    }
     setHistoryViewingMemberId(null);
     setMemberGoals([]);
     setGoalChanges([]);
@@ -287,6 +399,10 @@ export function App() {
     setIsUnfeasibleAlertDismissed(false);
     setHasLoadedInitial(false);
     setActiveTab('today');
+
+    if (isDemo) {
+      return;
+    }
 
     // Clean up push notification subscription in the background (non-blocking)
     try {
@@ -303,7 +419,7 @@ export function App() {
   const handleSelectMemberFromStats = async (selectedId: string) => {
     setHistoryViewingMemberId(selectedId);
     setHistoryInitialOnlyUnlogged(false);
-    if (selectedId !== memberId) {
+    if (selectedId !== effectiveMemberId) {
       try {
         const otherLogs = await client.getMemberLogs(selectedId, currentYear);
         setViewingMemberLogs(otherLogs);
@@ -318,10 +434,10 @@ export function App() {
 
   // Save or clear today log
   const handleSaveToday = async (status: DayStatus, note: string | null) => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     setIsSaving(true);
     try {
-      await client.setDayLog(memberId, currentDate, status, note);
+      await client.setDayLog(effectiveMemberId, currentDate, status, note);
       await loadData();
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -333,10 +449,10 @@ export function App() {
   };
 
   const handleClearToday = async () => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     setIsSaving(true);
     try {
-      await client.clearDayLog(memberId, currentDate);
+      await client.clearDayLog(effectiveMemberId, currentDate);
       await loadData();
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -349,11 +465,11 @@ export function App() {
 
   // Save goal from GoalSetupScreen
   const handleSaveGoal = async (goal: Goal) => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     setIsSaving(true);
     setGoalErrorMessage(null);
     try {
-      await client.setGoal(memberId, currentYear, goal);
+      await client.setGoal(effectiveMemberId, currentYear, goal);
       setIsUnfeasibleAlertDismissed(false);
       await loadData();
     } catch (err) {
@@ -367,24 +483,24 @@ export function App() {
 
   // Toggle vacation / injury pause for signed-in member
   const handleToggleMemberPause = async () => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     const summary = computeMemberPauseSummary(
-      memberId,
+      effectiveMemberId,
       memberPauses,
       currentYear,
       currentDate
     );
     const newPausedState = !summary.isPaused;
-    await client.setMemberPause(memberId, currentYear, newPausedState);
+    await client.setMemberPause(effectiveMemberId, currentYear, newPausedState);
     await loadData();
   };
 
   // Save or clear past day log from History
   const handleSaveDayLog = async (date: string, status: DayStatus, note: string | null) => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     setIsSaving(true);
     try {
-      await client.setDayLog(memberId, date, status, note);
+      await client.setDayLog(effectiveMemberId, date, status, note);
       await loadData();
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -396,10 +512,10 @@ export function App() {
   };
 
   const handleClearDayLog = async (date: string) => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     setIsSaving(true);
     try {
-      await client.clearDayLog(memberId, date);
+      await client.clearDayLog(effectiveMemberId, date);
       await loadData();
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -412,7 +528,7 @@ export function App() {
 
   const ensurePlannerRange = useCallback(
     async (startDate: string, endDate: string) => {
-      if (!passcode || !memberId) return;
+      if (!effectivePasscode || !effectiveMemberId) return;
 
       const isCovered = loadedPlanRangesRef.current.some(
         (r) => r.startDate <= startDate && r.endDate >= endDate
@@ -451,18 +567,18 @@ export function App() {
         pendingPlanRangesRef.current.delete(key);
       }
     },
-    [passcode, memberId, client, handleAuthError]
+    [effectivePasscode, effectiveMemberId, client, handleAuthError]
   );
 
   // Save, skip, or delete a single day's plan without triggering a full reload
   const handleSavePlan = async (date: string, text: string, isSkip = false) => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     try {
-      await client.setPlan(memberId, date, text, isSkip);
+      await client.setPlan(effectiveMemberId, date, text, isSkip);
       const cleaned = isSkip ? '' : text.trim().slice(0, 200);
       setPlans((prev) => {
         const filtered = prev.filter(
-          (p) => !(p.memberId === memberId && p.date === date)
+          (p) => !(p.memberId === effectiveMemberId && p.date === date)
         );
         if (!isSkip && cleaned.length === 0) {
           return filtered;
@@ -470,7 +586,7 @@ export function App() {
         return [
           ...filtered,
           {
-            memberId,
+            memberId: effectiveMemberId,
             date,
             text: cleaned,
             isSkip,
@@ -487,9 +603,9 @@ export function App() {
   };
 
   const handleSaveRoutine = async (routine: PlanRoutineInput) => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     try {
-      await client.upsertPlanRoutine(memberId, routine);
+      await client.upsertPlanRoutine(effectiveMemberId, routine);
       const refreshed = await client.getPlanRoutines();
       setPlanRoutines(refreshed);
     } catch (err) {
@@ -501,9 +617,9 @@ export function App() {
   };
 
   const handleDeleteRoutine = async (routineId: string) => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     try {
-      await client.deletePlanRoutine(memberId, routineId);
+      await client.deletePlanRoutine(effectiveMemberId, routineId);
       setPlanRoutines((prev) => prev.filter((r) => r.id !== routineId));
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -518,10 +634,10 @@ export function App() {
     replaceExisting: boolean,
     redundantDates: string[]
   ) => {
-    if (!memberId) return;
+    if (!effectiveMemberId) return;
     try {
       await client.replaceMemberRoutines(
-        memberId,
+        effectiveMemberId,
         routines,
         replaceExisting,
         redundantDates
@@ -532,7 +648,7 @@ export function App() {
         const redundantSet = new Set(redundantDates);
         setPlans((prev) =>
           prev.filter(
-            (p) => !(p.memberId === memberId && redundantSet.has(p.date) && !p.isSkip)
+            (p) => !(p.memberId === effectiveMemberId && redundantSet.has(p.date) && !p.isSkip)
           )
         );
       }
@@ -544,20 +660,50 @@ export function App() {
     }
   };
 
-  // If no passcode stored, show Passcode screen
-  if (!passcode) {
-    return <PasscodeScreen client={client} onPasscodeSuccess={handlePasscodeChange} />;
+  const demoBanner = isDemo ? (
+    <div className="demo-banner" role="status">
+      <span>Demo mode: fake data, nothing is saved.</span>
+      {demoMode && (
+        <button
+          type="button"
+          className="demo-banner-exit"
+          onClick={handleExitDemoMode}
+        >
+          Exit demo
+        </button>
+      )}
+    </div>
+  ) : null;
+
+  // If no passcode stored and not in demo mode, show Passcode screen
+  if (!effectivePasscode) {
+    return (
+      <PasscodeScreen
+        client={client}
+        onPasscodeSuccess={handlePasscodeChange}
+        onEnterDemoMode={handleEnterDemoMode}
+      />
+    );
   }
 
   // If no member selected, show Name Picker screen
-  if (!memberId) {
+  if (!effectiveMemberId) {
     return (
-      <NamePickerScreen
-        members={members}
-        onSelectMember={(selectedId) => {
-          setMemberId(selectedId);
-        }}
-      />
+      <div className="app-layout">
+        {demoBanner}
+        <NamePickerScreen
+          members={members}
+          onSelectMember={(selectedId) => {
+            if (demoMode) {
+              setStoredDemoMemberId(selectedId);
+              setDemoMemberId(selectedId);
+            } else {
+              setStoredMemberId(selectedId);
+              setMemberId(selectedId);
+            }
+          }}
+        />
+      </div>
     );
   }
 
@@ -584,18 +730,18 @@ export function App() {
     );
   }
 
-  const signedInMember = members.find((m) => m.id === memberId) ?? {
-    id: memberId,
+  const signedInMember = members.find((m) => m.id === effectiveMemberId) ?? {
+    id: effectiveMemberId,
     name: 'You',
     timeZone: deviceTimeZone(),
   };
 
   // Goal requirement gate (SPEC-3.md section 5.4)
-  const signedInGoal = memberGoals.find((g) => g.memberId === memberId);
+  const signedInGoal = memberGoals.find((g) => g.memberId === effectiveMemberId);
   const isGoalRequired = currentYear >= GOALS_START_YEAR && !signedInGoal;
 
   const signedInTodayLog = memberLogs.find((l) => l.date === currentDate) ?? null;
-  const signedInRow = statsRows.find((r) => r.memberId === memberId);
+  const signedInRow = statsRows.find((r) => r.memberId === effectiveMemberId);
   const signedInWorkedOutDates =
     groupWorkedOutDates.length > 0
       ? groupWorkedOutDates
@@ -614,43 +760,49 @@ export function App() {
 
   if (isGoalRequired) {
     return (
-      <GoalSetupScreen
-        year={currentYear}
-        memberName={signedInMember.name}
-        accounting={signedInAccounting}
-        onSaveGoal={handleSaveGoal}
-        onNotYou={handleNotYou}
-        isSaving={isSaving}
-        errorMessage={goalErrorMessage}
-      />
+      <div className="app-layout">
+        {demoBanner}
+        <GoalSetupScreen
+          year={currentYear}
+          memberName={signedInMember.name}
+          accounting={signedInAccounting}
+          onSaveGoal={handleSaveGoal}
+          onNotYou={handleNotYou}
+          isSaving={isSaving}
+          errorMessage={goalErrorMessage}
+        />
+      </div>
     );
   }
 
   // Full-screen goal change flow (SPEC-3.md section 6.5)
   if (isChangingGoal && signedInGoal) {
     return (
-      <GoalChangeScreen
-        currentGoal={signedInGoal.goal}
-        year={currentYear}
-        accounting={signedInAccounting}
-        skipPassage={skipFrictionPassage}
-        onSaveGoal={async (newGoal) => {
-          await handleSaveGoal(newGoal);
-          setIsChangingGoal(false);
-          setSkipFrictionPassage(false);
-        }}
-        onCancel={() => {
-          setGoalErrorMessage(null);
-          setIsChangingGoal(false);
-          setSkipFrictionPassage(false);
-        }}
-        isSaving={isSaving}
-        errorMessage={goalErrorMessage}
-      />
+      <div className="app-layout">
+        {demoBanner}
+        <GoalChangeScreen
+          currentGoal={signedInGoal.goal}
+          year={currentYear}
+          accounting={signedInAccounting}
+          skipPassage={skipFrictionPassage}
+          onSaveGoal={async (newGoal) => {
+            await handleSaveGoal(newGoal);
+            setIsChangingGoal(false);
+            setSkipFrictionPassage(false);
+          }}
+          onCancel={() => {
+            setGoalErrorMessage(null);
+            setIsChangingGoal(false);
+            setSkipFrictionPassage(false);
+          }}
+          isSaving={isSaving}
+          errorMessage={goalErrorMessage}
+        />
+      </div>
     );
   }
 
-  const viewingId = historyViewingMemberId ?? memberId;
+  const viewingId = historyViewingMemberId ?? effectiveMemberId;
   const viewingMember = members.find((m) => m.id === viewingId) ?? signedInMember;
 
   // Find signed-in member's today log and resolved today plan (override, skip, or routine)
@@ -681,11 +833,7 @@ export function App() {
 
   return (
     <div className="app-layout">
-      {isMockMode() && (
-        <div className="demo-banner" role="status">
-          Demo mode: fake data, nothing is saved.
-        </div>
-      )}
+      {demoBanner}
 
       <header className="app-header">
         <div className="app-header-main">
@@ -755,7 +903,7 @@ export function App() {
             todayDate={currentDate}
             viewingMember={viewingMember}
             signedInMemberId={signedInMember.id}
-            logs={viewingId === memberId ? memberLogs : viewingMemberLogs}
+            logs={viewingId === effectiveMemberId ? memberLogs : viewingMemberLogs}
             isSaving={isSaving}
             memberPauses={memberPauses}
             initialOnlyUnlogged={historyInitialOnlyUnlogged}
@@ -788,8 +936,9 @@ export function App() {
           <SettingsScreen
             client={client}
             signedInMemberId={signedInMember.id}
-            passcode={passcode}
+            passcode={effectivePasscode}
             todayDate={currentDate}
+            isDemo={isDemo}
             currentGoal={signedInGoal?.goal ?? null}
             currentYear={currentYear}
             memberPauses={memberPauses}

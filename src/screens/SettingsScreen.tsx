@@ -21,6 +21,7 @@ interface SettingsScreenProps {
   signedInMemberId: string;
   passcode: string;
   todayDate: string;
+  isDemo?: boolean;
   currentGoal?: Goal | null;
   currentYear?: number;
   memberPauses?: MemberPause[];
@@ -33,13 +34,14 @@ export function SettingsScreen({
   signedInMemberId,
   passcode,
   todayDate,
+  isDemo: isDemoProp,
   currentGoal,
   currentYear,
   memberPauses,
   onToggleMemberPause,
   onChangeGoal,
 }: SettingsScreenProps) {
-  const isDemo = isMockMode();
+  const isDemo = isDemoProp ?? isMockMode();
   const [reminderState, setReminderState] = useState<ReminderUiState>('off');
   const [pausedUntil, setPausedUntil] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
