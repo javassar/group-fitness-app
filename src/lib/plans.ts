@@ -1,4 +1,5 @@
-import { getCurrentWeekDates, parseDateParts, type WeekDayInfo } from './dates';
+import { addDays, getCurrentWeekDates, parseDateParts, type WeekDayInfo } from './dates';
+export { addDays };
 import type {
   MonthlyOrdinal,
   Plan,
@@ -20,16 +21,6 @@ const LONG_WEEKDAYS = [
   'Friday',
   'Saturday',
 ] as const;
-
-export function addDays(dateStr: string, days: number): string {
-  const { year, month, day } = parseDateParts(dateStr);
-  const utc = Date.UTC(year, month - 1, day) + days * DAY_MS;
-  const d = new Date(utc);
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  const dayStr = String(d.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${dayStr}`;
-}
 
 export function getWeekday(dateStr: string): number {
   const { year, month, day } = parseDateParts(dateStr);

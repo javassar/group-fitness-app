@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { dayOfYear, getCurrentWeekDates, getDateRangeDescending, getUnloggedDates } from './dates';
+import { addDays, dayOfYear, getCurrentWeekDates, getDateRangeDescending, getUnloggedDates } from './dates';
 
 describe('dates helper functions', () => {
+  describe('addDays', () => {
+    it('steps forward and backward across month, year, and leap-day boundaries', () => {
+      expect(addDays('2026-12-07', -1)).toBe('2026-12-06');
+      expect(addDays('2026-12-06', 1)).toBe('2026-12-07');
+      expect(addDays('2027-01-01', -1)).toBe('2026-12-31');
+      expect(addDays('2028-03-01', -1)).toBe('2028-02-29');
+    });
+  });
+
   describe('dayOfYear', () => {
     it('calculates correct day of year for key boundary dates', () => {
       // 2027 is a non-leap year (365 days)

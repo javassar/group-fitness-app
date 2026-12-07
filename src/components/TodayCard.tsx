@@ -2,13 +2,18 @@ import { useState } from 'react';
 import confetti from 'canvas-confetti';
 import type { DayLog, DayStatus } from '../data/types';
 import { formatDateLong, getCurrentWeekDates } from '../lib/dates';
-import { CheckIcon, XIcon } from './Icons';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from './Icons';
 
 interface TodayCardProps {
   todayDate: string;
+  selectedDate: string;
+  canGoPrev: boolean;
+  canGoNext: boolean;
+  onPrevDay: () => void;
+  onNextDay: () => void;
   currentStatus: DayStatus | null;
   savedNote: string | null;
-  todayPlan?: string | null;
+  dayPlan?: string | null;
   memberLogs?: DayLog[];
   isSaving: boolean;
   onSave: (status: DayStatus, note: string | null) => Promise<void>;
@@ -17,45 +22,63 @@ interface TodayCardProps {
 
 export function TodayCard({
   todayDate,
+  selectedDate,
+  canGoPrev,
+  canGoNext,
+  onPrevDay,
+  onNextDay,
   currentStatus,
   savedNote,
-  todayPlan = null,
+  dayPlan = null,
   memberLogs = [],
   isSaving,
   onSave,
   onClear,
 }: TodayCardProps) {
+  const isToday = selectedDate === todayDate;
   const initialPrefill =
-    currentStatus === null && savedNote === null && Boolean(todayPlan);
+    currentStatus === null && savedNote === null && Boolean(dayPlan);
   const [note, setNote] = useState(
-    savedNote ?? (initialPrefill ? todayPlan ?? '' : '')
+    savedNote ?? (initialPrefill ? dayPlan ?? '' : '')
   );
   const [isPrefilledFromPlan, setIsPrefilledFromPlan] = useState(initialPrefill);
   const [hasEditedNote, setHasEditedNote] = useState(false);
 
+  const [prevSelectedDate, setPrevSelectedDate] = useState(selectedDate);
   const [prevSavedNote, setPrevSavedNote] = useState(savedNote);
   const [prevStatus, setPrevStatus] = useState(currentStatus);
-  const [prevTodayPlan, setPrevTodayPlan] = useState(todayPlan);
+  const [prevDayPlan, setPrevDayPlan] = useState(dayPlan);
 
-  // Sync note when savedNote, status, or todayPlan changes externally
-  if (
+  // Reset draft note state when switching days, or sync when saved data changes externally
+  if (selectedDate !== prevSelectedDate) {
+    setPrevSelectedDate(selectedDate);
+    setPrevSavedNote(savedNote);
+    setPrevStatus(currentStatus);
+    setPrevDayPlan(dayPlan);
+
+    const nextPrefill =
+      currentStatus === null && savedNote === null && Boolean(dayPlan);
+    setNote(savedNote ?? (nextPrefill ? dayPlan ?? '' : ''));
+    setIsPrefilledFromPlan(nextPrefill);
+    setHasEditedNote(false);
+  } else if (
     savedNote !== prevSavedNote ||
     currentStatus !== prevStatus ||
-    todayPlan !== prevTodayPlan
+    dayPlan !== prevDayPlan
   ) {
     setPrevSavedNote(savedNote);
     setPrevStatus(currentStatus);
-    setPrevTodayPlan(todayPlan);
+    setPrevDayPlan(dayPlan);
 
     if (savedNote !== null) {
       setNote(savedNote);
       setIsPrefilledFromPlan(false);
       setHasEditedNote(false);
     } else if (currentStatus === null) {
-      if (!hasEditedNote && todayPlan) {
-        setNote(todayPlan);
+      if (!hasEditedNote && dayPlan) {
+        setNote(dayPlan);
         setIsPrefilledFromPlan(true);
-      } else if (!hasEditedNote && !todayPlan) {
+      } else if (!hasEditedNote && !dayPlan) {
         setNote('');
         setIsPrefilledFromPlan(false);
       }
@@ -98,16 +121,16 @@ export function TodayCard({
         noteToSave.length === 0 &&
         savedNote === null &&
         !hasEditedNote &&
-        todayPlan
+        dayPlan
       ) {
-        noteToSave = todayPlan.trim().slice(0, 200);
+        noteToSave = dayPlan.trim().slice(0, 200);
       }
       setIsPrefilledFromPlan(false);
       await onSave(status, noteToSave.length > 0 ? noteToSave : null);
       return;
     }
 
-    // Do not prefill plan text when logging "No workout today"
+    // Do not prefill plan text when logging "No workout"
     let noteToSave = note.trim().slice(0, 200);
     if (isPrefilledFromPlan) {
       noteToSave = '';
@@ -161,20 +184,46 @@ export function TodayCard({
     await onClear();
   };
 
-  const weekDays = getCurrentWeekDates(todayDate);
+  const weekDays = getCurrentWeekDates(selectedDate);
   const logsMap = new Map(memberLogs.map((l) => [l.date, l.status]));
 
   return (
-    <section className="today-card" aria-label="Today log card">
+    <section
+      className="today-card"
+      aria-label={isToday ? 'Today log card' : `Log card for ${formatDateLong(selectedDate)}`}
+    >
       <div className="today-card-header">
-        <h2 className="today-date-label">{formatDateLong(todayDate)}</h2>
+        <button
+          type="button"
+          className="today-date-arrow"
+          onClick={onPrevDay}
+          disabled={!canGoPrev || isSaving}
+          aria-label="Previous day"
+        >
+          <ChevronLeftIcon size={18} />
+        </button>
+        <h2 className="today-date-label">{formatDateLong(selectedDate)}</h2>
+        <button
+          type="button"
+          className="today-date-arrow"
+          onClick={onNextDay}
+          disabled={!canGoNext || isSaving}
+          aria-label="Next day"
+        >
+          <ChevronRightIcon size={18} />
+        </button>
       </div>
 
-      <div className="week-tracker" role="region" aria-label="Current week workout activity">
+      <div
+        className="week-tracker"
+        role="region"
+        aria-label={isToday ? 'Current week workout activity' : 'Selected week workout activity'}
+      >
         {weekDays.map((day) => {
-          const isToday = day.date === todayDate;
+          const isSelected = day.date === selectedDate;
+          const isRealToday = day.date === todayDate;
           const isFuture = day.date > todayDate;
-          const dayStatus = isToday ? currentStatus : (logsMap.get(day.date) ?? null);
+          const dayStatus = isSelected ? currentStatus : (logsMap.get(day.date) ?? null);
           const isCompleted = dayStatus === 'worked_out';
 
           let dotClass = 'is-missed';
@@ -191,19 +240,21 @@ export function TodayCard({
             statusText = 'Rest day';
           }
 
-          if (isToday) {
+          if (isRealToday) {
             statusText += ' (Today)';
+          } else if (isSelected) {
+            statusText += ' (Selected)';
           }
 
           return (
             <div
               key={day.date}
-              className={`week-day-col ${isToday ? 'is-today' : ''}`}
+              className={`week-day-col ${isSelected ? 'is-selected' : ''} ${isRealToday ? 'is-today' : ''}`}
               title={`${day.dayName}: ${statusText}`}
               aria-label={`${day.dayName}: ${statusText}`}
             >
               <span
-                className={`week-dot ${dotClass} ${isToday && isCompleted ? 'today-pulse' : ''}`}
+                className={`week-dot ${dotClass} ${isSelected && isCompleted ? 'today-pulse' : ''}`}
                 aria-hidden="true"
               />
               <span className="week-day-label">{day.label}</span>
@@ -212,9 +263,12 @@ export function TodayCard({
         })}
       </div>
 
-      {todayPlan && (
+      {dayPlan && (
         <p className="today-plan-line">
-          <span className="today-plan-label">Today&apos;s plan:</span> {todayPlan}
+          <span className="today-plan-label">
+            {isToday ? "Today's plan:" : 'Plan:'}
+          </span>{' '}
+          {dayPlan}
         </p>
       )}
 
@@ -242,7 +296,9 @@ export function TodayCard({
           <span className="btn-circle btn-no-workout-circle">
             <XIcon size={30} />
           </span>
-          <span className="btn-choice-label">No workout today</span>
+          <span className="btn-choice-label">
+            {isToday ? 'No workout today' : 'No workout'}
+          </span>
         </button>
       </div>
 
@@ -255,7 +311,9 @@ export function TodayCard({
             id="today-note-input"
             type="text"
             className="note-input"
-            placeholder="What did you do today? (optional)"
+            placeholder={
+              isToday ? 'What did you do today? (optional)' : 'What did you do? (optional)'
+            }
             maxLength={200}
             value={note}
             onFocus={(e) => {
@@ -294,7 +352,7 @@ export function TodayCard({
             onClick={handleClear}
             disabled={isSaving}
           >
-            Clear today's log
+            {isToday ? "Clear today's log" : 'Clear log'}
           </button>
         </div>
       )}

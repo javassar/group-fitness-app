@@ -31,14 +31,18 @@ export function dayOfYear(dateStr: string): number {
   return Math.round((currentUtc - startUtc) / 86400000) + 1;
 }
 
-export function getYesterday(dateStr: string): string {
+export function addDays(dateStr: string, days: number): string {
   const { year, month, day } = parseDateParts(dateStr);
-  const yesterdayUtc = Date.UTC(year, month - 1, day) - 86400000;
-  const d = new Date(yesterdayUtc);
+  const targetUtc = Date.UTC(year, month - 1, day) + days * 86400000;
+  const d = new Date(targetUtc);
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, '0');
   const dayStr = String(d.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${dayStr}`;
+}
+
+export function getYesterday(dateStr: string): string {
+  return addDays(dateStr, -1);
 }
 
 export function getDateRangeDescending(startDate: string, endDate: string): string[] {

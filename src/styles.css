@@ -748,9 +748,31 @@ select {
 
 .today-card-header {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.today-date-arrow {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.today-date-arrow:hover:not(:disabled) {
+  background-color: rgba(173, 40, 49, 0.22);
+  color: var(--text-main);
+}
+
+.today-date-arrow:disabled {
+  opacity: 0.25;
+  cursor: default;
 }
 
 .today-eyebrow {
@@ -763,10 +785,12 @@ select {
 }
 
 .today-date-label {
+  flex: 1;
+  min-width: 0;
   font-family: var(--font-display);
-  font-size: 1.1875rem;
+  font-size: clamp(0.95rem, 4.3vw, 1.1875rem);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   text-align: center;
   color: #F5EBE6;
@@ -854,8 +878,8 @@ select {
   line-height: 1;
 }
 
-/* Highlighting today's column */
-.week-day-col.is-today .week-day-label {
+/* Highlighting the selected day's column */
+.week-day-col.is-selected .week-day-label {
   color: #F5EBE6;
   font-weight: 800;
 }

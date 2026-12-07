@@ -432,37 +432,6 @@ export function App() {
     setActiveTab('history');
   };
 
-  // Save or clear today log
-  const handleSaveToday = async (status: DayStatus, note: string | null) => {
-    if (!effectiveMemberId) return;
-    setIsSaving(true);
-    try {
-      await client.setDayLog(effectiveMemberId, currentDate, status, note);
-      await loadData();
-    } catch (err) {
-      if (!handleAuthError(err)) {
-        setErrorMessage('Failed to save log. Try again.');
-      }
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleClearToday = async () => {
-    if (!effectiveMemberId) return;
-    setIsSaving(true);
-    try {
-      await client.clearDayLog(effectiveMemberId, currentDate);
-      await loadData();
-    } catch (err) {
-      if (!handleAuthError(err)) {
-        setErrorMessage('Failed to clear log. Try again.');
-      }
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   // Save goal from GoalSetupScreen
   const handleSaveGoal = async (goal: Goal) => {
     if (!effectiveMemberId) return;
@@ -869,6 +838,8 @@ export function App() {
             statsRows={statsRows}
             todayLog={todayLog}
             todayPlan={todayPlan}
+            plans={plans}
+            planRoutines={planRoutines}
             memberLogs={memberLogs}
             unloggedCount={unloggedDates.length}
             isSaving={isSaving}
@@ -887,8 +858,9 @@ export function App() {
               setActiveTab('history');
             }}
             onSelectMember={handleSelectMemberFromStats}
-            onSaveToday={handleSaveToday}
-            onClearToday={handleClearToday}
+            onEnsurePlanRange={ensurePlannerRange}
+            onSaveDayLog={handleSaveDayLog}
+            onClearDayLog={handleClearDayLog}
             isAlertDismissed={isUnfeasibleAlertDismissed}
             onDismissAlert={() => setIsUnfeasibleAlertDismissed(true)}
             onChangeGoal={(skipPassage) => {

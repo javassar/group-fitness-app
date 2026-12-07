@@ -8,6 +8,8 @@ import type {
   MemberGoal,
   MemberPause,
   MemberWorkedOutDate,
+  Plan,
+  PlanRoutine,
 } from '../data/types';
 import { GoalCard } from '../components/GoalCard';
 import { GoalChangesList } from '../components/GoalChangesList';
@@ -15,6 +17,7 @@ import { InstallHint } from '../components/InstallHint';
 import { StatsList } from '../components/StatsList';
 import { TodayCard } from '../components/TodayCard';
 import { UnfeasibleGoalModal } from '../components/UnfeasibleGoalModal';
+import { addDays } from '../lib/dates';
 import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
@@ -24,6 +27,7 @@ import {
 } from '../lib/goals';
 import { computeMemberStatusHistory } from '../lib/goalStatus';
 import { computeMemberYearAccounting } from '../lib/pauses';
+import { getPlannerFetchRange, resolvePlanForDate } from '../lib/plans';
 import { computeStats } from '../lib/stats';
 
 interface TodayScreenProps {
@@ -33,6 +37,8 @@ interface TodayScreenProps {
   statsRows: GroupStatsRow[];
   todayLog: DayLog | null;
   todayPlan?: string | null;
+  plans?: Plan[];
+  planRoutines?: PlanRoutine[];
   memberLogs: DayLog[];
   unloggedCount: number;
   isSaving: boolean;
@@ -49,8 +55,9 @@ interface TodayScreenProps {
   onDismissInstallHint: () => void;
   onReviewUnlogged: () => void;
   onSelectMember: (memberId: string) => void;
-  onSaveToday: (status: DayStatus, note: string | null) => Promise<void>;
-  onClearToday: () => Promise<void>;
+  onEnsurePlanRange?: (startDate: string, endDate: string) => Promise<void>;
+  onSaveDayLog: (date: string, status: DayStatus, note: string | null) => Promise<void>;
+  onClearDayLog: (date: string) => Promise<void>;
 }
 
 export function TodayScreen({
@@ -60,6 +67,8 @@ export function TodayScreen({
   statsRows,
   todayLog,
   todayPlan,
+  plans,
+  planRoutines,
   memberLogs,
   unloggedCount,
   isSaving,
@@ -76,11 +85,63 @@ export function TodayScreen({
   onDismissInstallHint,
   onReviewUnlogged,
   onSelectMember,
-  onSaveToday,
-  onClearToday,
+  onEnsurePlanRange,
+  onSaveDayLog,
+  onClearDayLog,
 }: TodayScreenProps) {
   const [localDismissed, setLocalDismissed] = useState(false);
   const alertDismissed = isAlertDismissed ?? localDismissed;
+  const [selectedDate, setSelectedDate] = useState(todayDate);
+  const [prevTodayDate, setPrevTodayDate] = useState(todayDate);
+
+  // Advance selectedDate on midnight rollover if the user was viewing today
+  if (todayDate !== prevTodayDate) {
+    setPrevTodayDate(todayDate);
+    if (selectedDate === prevTodayDate || selectedDate > todayDate) {
+      setSelectedDate(todayDate);
+    }
+  }
+
+  const minDate = `${currentYear}-01-01`;
+  const canGoPrev = selectedDate > minDate;
+  const canGoNext = selectedDate < todayDate;
+
+  const handlePrevDay = () => {
+    if (!canGoPrev) return;
+    const prevDate = addDays(selectedDate, -1);
+    setSelectedDate(prevDate);
+    if (onEnsurePlanRange) {
+      const range = getPlannerFetchRange(prevDate);
+      void onEnsurePlanRange(range.startDate, range.endDate);
+    }
+  };
+
+  const handleNextDay = () => {
+    if (!canGoNext) return;
+    setSelectedDate(addDays(selectedDate, 1));
+  };
+
+  const selectedLog =
+    memberLogs.find((l) => l.date === selectedDate) ??
+    (selectedDate === todayDate ? todayLog : null);
+
+  let selectedPlan: string | null = selectedDate === todayDate ? (todayPlan ?? null) : null;
+  if (plans || planRoutines) {
+    const signedInPlanMap = new Map<string, Plan>();
+    for (const p of plans ?? []) {
+      if (p.memberId === signedInMemberId) {
+        signedInPlanMap.set(p.date, p);
+      }
+    }
+    const signedInRoutines = (planRoutines ?? []).filter(
+      (r) => r.memberId === signedInMemberId
+    );
+    selectedPlan = resolvePlanForDate(
+      selectedDate,
+      signedInPlanMap,
+      signedInRoutines
+    ).text;
+  }
 
   const handleDismissAlert = () => {
     setLocalDismissed(true);
@@ -201,13 +262,18 @@ export function TodayScreen({
 
       <TodayCard
         todayDate={todayDate}
-        currentStatus={todayLog?.status ?? null}
-        savedNote={todayLog?.note ?? null}
-        todayPlan={todayPlan}
+        selectedDate={selectedDate}
+        canGoPrev={canGoPrev}
+        canGoNext={canGoNext}
+        onPrevDay={handlePrevDay}
+        onNextDay={handleNextDay}
+        currentStatus={selectedLog?.status ?? null}
+        savedNote={selectedLog?.note ?? null}
+        dayPlan={selectedPlan}
         memberLogs={memberLogs}
         isSaving={isSaving}
-        onSave={onSaveToday}
-        onClear={onClearToday}
+        onSave={(status, note) => onSaveDayLog(selectedDate, status, note)}
+        onClear={() => onClearDayLog(selectedDate)}
       />
 
       {currentYear >= GOALS_START_YEAR && signedInGoal && (
