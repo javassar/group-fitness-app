@@ -801,7 +801,7 @@ select {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 12px;
+  padding: 4px 6px;
   background-color: #120809;
   border: 1px solid rgba(100, 13, 20, 0.45);
   border-radius: 12px;
@@ -809,11 +809,28 @@ select {
 }
 
 .week-day-col {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   min-width: 24px;
+  min-height: 44px;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.week-day-col:hover:not(:disabled) {
+  background-color: rgba(173, 40, 49, 0.14);
+}
+
+.week-day-col:hover:not(:disabled) .week-day-label {
+  color: #F5EBE6;
+}
+
+.week-day-col:disabled {
+  cursor: default;
 }
 
 .week-dot {

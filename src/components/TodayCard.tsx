@@ -6,11 +6,13 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from './Icons';
 
 interface TodayCardProps {
   todayDate: string;
+  minDate: string;
   selectedDate: string;
   canGoPrev: boolean;
   canGoNext: boolean;
   onPrevDay: () => void;
   onNextDay: () => void;
+  onSelectDate: (date: string) => void;
   currentStatus: DayStatus | null;
   savedNote: string | null;
   dayPlan?: string | null;
@@ -22,11 +24,13 @@ interface TodayCardProps {
 
 export function TodayCard({
   todayDate,
+  minDate,
   selectedDate,
   canGoPrev,
   canGoNext,
   onPrevDay,
   onNextDay,
+  onSelectDate,
   currentStatus,
   savedNote,
   dayPlan = null,
@@ -223,6 +227,8 @@ export function TodayCard({
           const isSelected = day.date === selectedDate;
           const isRealToday = day.date === todayDate;
           const isFuture = day.date > todayDate;
+          const isBeforeYear = day.date < minDate;
+          const isClickable = !isFuture && !isBeforeYear && !isSaving;
           const dayStatus = isSelected ? currentStatus : (logsMap.get(day.date) ?? null);
           const isCompleted = dayStatus === 'worked_out';
 
@@ -247,18 +253,22 @@ export function TodayCard({
           }
 
           return (
-            <div
+            <button
               key={day.date}
+              type="button"
               className={`week-day-col ${isSelected ? 'is-selected' : ''} ${isRealToday ? 'is-today' : ''}`}
+              onClick={() => onSelectDate(day.date)}
+              disabled={!isClickable}
               title={`${day.dayName}: ${statusText}`}
               aria-label={`${day.dayName}: ${statusText}`}
+              aria-current={isSelected ? 'date' : undefined}
             >
               <span
                 className={`week-dot ${dotClass} ${isSelected && isCompleted ? 'today-pulse' : ''}`}
                 aria-hidden="true"
               />
               <span className="week-day-label">{day.label}</span>
-            </div>
+            </button>
           );
         })}
       </div>

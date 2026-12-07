@@ -106,19 +106,23 @@ export function TodayScreen({
   const canGoPrev = selectedDate > minDate;
   const canGoNext = selectedDate < todayDate;
 
-  const handlePrevDay = () => {
-    if (!canGoPrev) return;
-    const prevDate = addDays(selectedDate, -1);
-    setSelectedDate(prevDate);
+  const handleSelectDate = (date: string) => {
+    if (date < minDate || date > todayDate) return;
+    setSelectedDate(date);
     if (onEnsurePlanRange) {
-      const range = getPlannerFetchRange(prevDate);
+      const range = getPlannerFetchRange(date);
       void onEnsurePlanRange(range.startDate, range.endDate);
     }
   };
 
+  const handlePrevDay = () => {
+    if (!canGoPrev) return;
+    handleSelectDate(addDays(selectedDate, -1));
+  };
+
   const handleNextDay = () => {
     if (!canGoNext) return;
-    setSelectedDate(addDays(selectedDate, 1));
+    handleSelectDate(addDays(selectedDate, 1));
   };
 
   const selectedLog =
@@ -262,11 +266,13 @@ export function TodayScreen({
 
       <TodayCard
         todayDate={todayDate}
+        minDate={minDate}
         selectedDate={selectedDate}
         canGoPrev={canGoPrev}
         canGoNext={canGoNext}
         onPrevDay={handlePrevDay}
         onNextDay={handleNextDay}
+        onSelectDate={handleSelectDate}
         currentStatus={selectedLog?.status ?? null}
         savedNote={selectedLog?.note ?? null}
         dayPlan={selectedPlan}
