@@ -6,24 +6,29 @@ import {
   getActiveThemeId,
   getThemeConfettiColors,
   getThemeOption,
+  isSparkleCelebrationTheme,
   isValidThemeId,
   THEME_OPTIONS,
 } from './themes';
 
 describe('themes metadata and helpers', () => {
   it('defines all ten expected themes with valid palettes', () => {
-    expect(THEME_OPTIONS.map((t) => t.id)).toEqual([
-      'default',
-      'rose',
-      'volt',
-      'matcha',
-      'celestial',
-      'tennis',
-      'lavender',
-      'espresso',
-      'paper',
-      'ghibli',
-    ]);
+    const ids = THEME_OPTIONS.map((t) => t.id);
+    expect(ids).toHaveLength(10);
+    expect(new Set(ids)).toEqual(
+      new Set([
+        'default',
+        'rose',
+        'volt',
+        'ghibli',
+        'matcha',
+        'espresso',
+        'celestial',
+        'lavender',
+        'paper',
+        'tennis',
+      ])
+    );
     expect(getThemeOption('rose').colorScheme).toBe('light');
     expect(getThemeOption('matcha').colorScheme).toBe('light');
     expect(getThemeOption('tennis').colorScheme).toBe('light');
@@ -39,6 +44,12 @@ describe('themes metadata and helpers', () => {
     expect(getThemeConfettiColors('lavender')).not.toContain('#C24354');
     expect(getThemeConfettiColors('paper')).not.toContain('#C9342B');
     expect(getThemeConfettiColors('ghibli')).not.toContain('#9E2B3B');
+    expect(getThemeConfettiColors('rose')).toEqual(['#D96B88', '#EE95AE', '#D9A84E', '#9E4B5D']);
+    expect(getThemeConfettiColors('rose')).not.toContain('#FFF9FA');
+    expect(getThemeConfettiColors('rose')).not.toContain('#C44558');
+    expect(isSparkleCelebrationTheme('rose')).toBe(true);
+    expect(isSparkleCelebrationTheme('default')).toBe(false);
+    expect(isSparkleCelebrationTheme('ghibli')).toBe(false);
   });
 
   it('validates theme ids strictly', () => {

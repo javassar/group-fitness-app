@@ -2,7 +2,99 @@ import { useState } from 'react';
 import confetti from 'canvas-confetti';
 import type { DayLog, DayStatus } from '../data/types';
 import { formatDateLong, getCurrentWeekDates } from '../lib/dates';
-import { getActiveThemeId, getThemeConfettiColors } from '../lib/themes';
+import {
+  getActiveThemeId,
+  getThemeConfettiColors,
+  isSparkleCelebrationTheme,
+} from '../lib/themes';
+
+const SPARKLE_STAR_PATH =
+  'M50 0 Q59 41 100 50 Q59 59 50 100 Q41 59 0 50 Q41 41 50 0 Z';
+const SPARKLE_DIAMOND_PATH = 'M50 4 L76 50 L50 96 L24 50 Z';
+
+let cachedSparkleShapes: confetti.Shape[] | null = null;
+let sparkleFireCount = 0;
+let sparkleOverlayCanvas: HTMLCanvasElement | null = null;
+let sparkleOverlayCannon: confetti.CreateTypes | null = null;
+
+function getSparkleShapes(): confetti.Shape[] {
+  if (cachedSparkleShapes) {
+    return cachedSparkleShapes;
+  }
+  try {
+    cachedSparkleShapes = [
+      confetti.shapeFromPath({ path: SPARKLE_STAR_PATH }),
+      confetti.shapeFromPath({ path: SPARKLE_STAR_PATH }),
+      confetti.shapeFromPath({ path: SPARKLE_DIAMOND_PATH }),
+    ];
+    return cachedSparkleShapes;
+  } catch {
+    return ['star', 'circle'];
+  }
+}
+
+function fireGlowSparkles(colors: string[]): void {
+  if (typeof document === 'undefined') return;
+
+  if (!sparkleOverlayCanvas || !sparkleOverlayCannon) {
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.position = 'fixed';
+    canvas.style.inset = '0';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.pointerEvents = 'none';
+    canvas.style.zIndex = '100';
+    canvas.style.filter =
+      'drop-shadow(0 0 4px rgba(217, 107, 136, 0.5)) drop-shadow(0 0 8px rgba(217, 168, 78, 0.3))';
+    sparkleOverlayCanvas = canvas;
+    sparkleOverlayCannon = confetti.create(canvas, {
+      resize: true,
+      useWorker: false,
+    });
+  }
+
+  if (!document.body.contains(sparkleOverlayCanvas)) {
+    document.body.appendChild(sparkleOverlayCanvas);
+  }
+
+  const shapes = getSparkleShapes();
+  sparkleFireCount += 2;
+  const cleanup = () => {
+    sparkleFireCount = Math.max(0, sparkleFireCount - 1);
+    if (sparkleFireCount === 0 && sparkleOverlayCanvas && document.body.contains(sparkleOverlayCanvas)) {
+      document.body.removeChild(sparkleOverlayCanvas);
+    }
+  };
+
+  const p1 = sparkleOverlayCannon({
+    particleCount: 28,
+    spread: 75,
+    startVelocity: 40,
+    origin: { y: 0.65 },
+    colors,
+    shapes,
+    scalar: 1.5,
+    ticks: 220,
+    disableForReducedMotion: true,
+  });
+  const p2 = sparkleOverlayCannon({
+    particleCount: 18,
+    spread: 60,
+    startVelocity: 48,
+    origin: { y: 0.65 },
+    colors,
+    shapes,
+    scalar: 2.2,
+    ticks: 235,
+    disableForReducedMotion: true,
+  });
+
+  if (p1) p1.then(cleanup, cleanup);
+  else cleanup();
+  if (p2) p2.then(cleanup, cleanup);
+  else cleanup();
+}
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from './Icons';
 
 interface TodayCardProps {
@@ -102,15 +194,21 @@ export function TodayCard({
       }
     }
     try {
-      confetti({
-        particleCount: 50,
-        spread: 70,
-        origin: { y: 0.65 },
-        colors: getThemeConfettiColors(getActiveThemeId()),
-        scalar: 0.9,
-        ticks: 200,
-        disableForReducedMotion: true,
-      });
+      const activeTheme = getActiveThemeId();
+      const colors = getThemeConfettiColors(activeTheme);
+      if (isSparkleCelebrationTheme(activeTheme)) {
+        fireGlowSparkles(colors);
+      } else {
+        confetti({
+          particleCount: 50,
+          spread: 70,
+          origin: { y: 0.65 },
+          colors,
+          scalar: 0.9,
+          ticks: 200,
+          disableForReducedMotion: true,
+        });
+      }
     } catch {
       // Ignore if confetti fails
     }

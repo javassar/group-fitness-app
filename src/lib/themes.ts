@@ -52,10 +52,10 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
     name: 'The Girlies',
     description: 'Rose petal and cream light mode',
     colorScheme: 'light',
-    metaThemeColor: '#F9DCE3',
-    confettiColors: ['#F4B8C8', '#EE9EB4', '#527962', '#D9B375'],
+    metaThemeColor: '#F9DCE3', //#F9DCE3 was previous color
+    confettiColors: ['#D96B88', '#EE95AE', '#D9A84E', '#9E4B5D'],
     preview: {
-      bg: '#F9DCE3',
+      bg: '#753d4b',
       card: '#FFF9FA',
       accent: '#EE9EB4',
       text: '#5C3A45',
@@ -207,6 +207,10 @@ export function getThemeOption(theme: ThemeId): ThemeOption {
 
 export function getThemeConfettiColors(theme: ThemeId): string[] {
   return [...getThemeOption(theme).confettiColors];
+}
+
+export function isSparkleCelebrationTheme(theme: ThemeId): boolean {
+  return theme === 'rose';
 }
 
 export function getActiveThemeId(): ThemeId {

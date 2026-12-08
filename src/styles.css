@@ -176,9 +176,9 @@
 [data-theme="rose"] {
   color-scheme: light;
 
-  --bg-app: #F9DCE3;
-  --bg-page-gradient: #F9DCE3;
-  --bg-header: #F9DCE3;
+  --bg-app: #ffe8ed; 
+  --bg-page-gradient: #ffe8ed;
+  --bg-header: #ffe8ed;
   --bg-card: #FFF9FA;
   --bg-card-hover: #FFF2F5;
   --bg-card-muted: #FCECEF;
@@ -4478,6 +4478,102 @@ select {
   background-color: var(--accent-color);
   border-color: var(--accent-border);
   color: var(--text-on-accent);
+}
+
+/* ==========================================================================
+   The Girlies (Soft Rose) Stationery & Lace Accents Only
+   ========================================================================== */
+
+[data-theme="rose"] body,
+[data-theme="rose"] .app-layout {
+  background-color: var(--bg-app);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+[data-theme="rose"] .app-header {
+  border-bottom-color: rgba(232, 184, 198, 0.72);
+}
+
+[data-theme="rose"] .app-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 15px;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='15' viewBox='0 0 36 15'%3E%3Cdefs%3E%3CclipPath id='arch'%3E%3Cpath d='M0 2.4 Q18 19.5 36 2.4 Z'/%3E%3C/clipPath%3E%3C/defs%3E%3Crect x='0' y='0' width='36' height='2.4' fill='%23FFF9FA'/%3E%3Cline x1='0' y1='2.4' x2='36' y2='2.4' stroke='%23E8B8C6' stroke-width='0.6'/%3E%3Ccircle cx='6' cy='1.2' r='0.55' fill='%23E8B8C6' fill-opacity='0.7'/%3E%3Ccircle cx='18' cy='1.2' r='0.55' fill='%23E8B8C6' fill-opacity='0.7'/%3E%3Ccircle cx='30' cy='1.2' r='0.55' fill='%23E8B8C6' fill-opacity='0.7'/%3E%3Cg clip-path='url(%23arch)'%3E%3Cpath d='M0 2.4 Q18 19.5 36 2.4 Z' fill='%23FFF9FA' fill-opacity='0.46'/%3E%3Cg stroke='%23FFFFFF' stroke-opacity='0.78' stroke-width='0.6'%3E%3Cline x1='-6' y1='2' x2='8' y2='14'/%3E%3Cline x1='0' y1='2' x2='14' y2='14'/%3E%3Cline x1='6' y1='2' x2='20' y2='14'/%3E%3Cline x1='12' y1='2' x2='26' y2='14'/%3E%3Cline x1='18' y1='2' x2='32' y2='14'/%3E%3Cline x1='24' y1='2' x2='38' y2='14'/%3E%3Cline x1='30' y1='2' x2='44' y2='14'/%3E%3Cline x1='42' y1='2' x2='28' y2='14'/%3E%3Cline x1='36' y1='2' x2='22' y2='14'/%3E%3Cline x1='30' y1='2' x2='16' y2='14'/%3E%3Cline x1='24' y1='2' x2='10' y2='14'/%3E%3Cline x1='18' y1='2' x2='4' y2='14'/%3E%3Cline x1='12' y1='2' x2='-2' y2='14'/%3E%3Cline x1='6' y1='2' x2='-8' y2='14'/%3E%3C/g%3E%3C/g%3E%3Cpath d='M0 2.4 Q18 19.5 36 2.4' fill='none' stroke='%23FFF9FA' stroke-width='1.1'/%3E%3Cpath d='M0 2.4 Q18 19.5 36 2.4' fill='none' stroke='%23E8B8C6' stroke-width='0.55'/%3E%3Cg fill='%23FFF9FA' stroke='%23E8B8C6' stroke-width='0.45'%3E%3Ccircle cx='3.6' cy='6.3' r='0.8'/%3E%3Ccircle cx='7.9' cy='9.2' r='0.8'/%3E%3Ccircle cx='13' cy='11.2' r='0.85'/%3E%3Ccircle cx='18' cy='11.8' r='0.9'/%3E%3Ccircle cx='23' cy='11.2' r='0.85'/%3E%3Ccircle cx='28.1' cy='9.2' r='0.8'/%3E%3Ccircle cx='32.4' cy='6.3' r='0.8'/%3E%3C/g%3E%3Cg fill='%23FFF9FA' stroke='%23E8B8C6' stroke-width='0.5'%3E%3Ccircle cx='18' cy='4.3' r='1.05'/%3E%3Ccircle cx='19.8' cy='5.6' r='1.05'/%3E%3Ccircle cx='19.1' cy='7.7' r='1.05'/%3E%3Ccircle cx='16.9' cy='7.7' r='1.05'/%3E%3Ccircle cx='16.2' cy='5.6' r='1.05'/%3E%3C/g%3E%3Ccircle cx='18' cy='6.2' r='0.8' fill='%23F9DCE3' stroke='%23E8B8C6' stroke-width='0.45'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 36px 15px;
+  filter: drop-shadow(0 1px 1px rgba(92, 58, 69, 0.06));
+}
+
+[data-theme="rose"] .today-card {
+  position: relative;
+}
+
+[data-theme="rose"] .today-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+[data-theme="rose"] .today-card::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(217, 154, 169, 0.72);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 2px #FFF9FA, inset 0 0 0 3px rgba(242, 198, 210, 0.55);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme="rose"] .today-card::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 20 C3 10 10 3 20 3' fill='none' stroke='%23D99AA9' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M5 13 C7 8 11 6 15 5' fill='none' stroke='%23D99AA9' stroke-width='0.8' stroke-linecap='round'/%3E%3Cpath d='M6 6 C9 6 11 8 10 11 C7 11 6 9 6 6 Z' fill='%23F4B8C8' fill-opacity='0.65' stroke='%23D99AA9' stroke-width='0.7'/%3E%3Ccircle cx='14' cy='5' r='1.1' fill='%23D99AA9'/%3E%3Ccircle cx='5' cy='14' r='1.1' fill='%23D99AA9'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg transform='translate(28,0) scale(-1,1)'%3E%3Cpath d='M3 20 C3 10 10 3 20 3' fill='none' stroke='%23D99AA9' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M5 13 C7 8 11 6 15 5' fill='none' stroke='%23D99AA9' stroke-width='0.8' stroke-linecap='round'/%3E%3Cpath d='M6 6 C9 6 11 8 10 11 C7 11 6 9 6 6 Z' fill='%23F4B8C8' fill-opacity='0.65' stroke='%23D99AA9' stroke-width='0.7'/%3E%3Ccircle cx='14' cy='5' r='1.1' fill='%23D99AA9'/%3E%3Ccircle cx='5' cy='14' r='1.1' fill='%23D99AA9'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg transform='translate(0,28) scale(1,-1)'%3E%3Cpath d='M3 20 C3 10 10 3 20 3' fill='none' stroke='%23D99AA9' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M5 13 C7 8 11 6 15 5' fill='none' stroke='%23D99AA9' stroke-width='0.8' stroke-linecap='round'/%3E%3Cpath d='M6 6 C9 6 11 8 10 11 C7 11 6 9 6 6 Z' fill='%23F4B8C8' fill-opacity='0.65' stroke='%23D99AA9' stroke-width='0.7'/%3E%3Ccircle cx='14' cy='5' r='1.1' fill='%23D99AA9'/%3E%3Ccircle cx='5' cy='14' r='1.1' fill='%23D99AA9'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg transform='translate(28,28) scale(-1,-1)'%3E%3Cpath d='M3 20 C3 10 10 3 20 3' fill='none' stroke='%23D99AA9' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M5 13 C7 8 11 6 15 5' fill='none' stroke='%23D99AA9' stroke-width='0.8' stroke-linecap='round'/%3E%3Cpath d='M6 6 C9 6 11 8 10 11 C7 11 6 9 6 6 Z' fill='%23F4B8C8' fill-opacity='0.65' stroke='%23D99AA9' stroke-width='0.7'/%3E%3Ccircle cx='14' cy='5' r='1.1' fill='%23D99AA9'/%3E%3Ccircle cx='5' cy='14' r='1.1' fill='%23D99AA9'/%3E%3C/g%3E%3C/svg%3E");
+  background-position: top left, top right, bottom left, bottom right;
+  background-repeat: no-repeat;
+  background-size: 28px 28px;
+}
+
+[data-theme="rose"] .btn-circle {
+  position: relative;
+}
+
+[data-theme="rose"] .btn-circle::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px dashed #E8A8B9;
+  pointer-events: none;
+}
+
+[data-theme="rose"] .btn-workout.is-selected .btn-workout-circle::after {
+  border-color: rgba(122, 59, 78, 0.45);
+}
+
+[data-theme="rose"] .btn-no-workout.is-selected .btn-no-workout-circle::after {
+  border-color: rgba(158, 78, 101, 0.55);
+}
+
+[data-theme="rose"] .tab-bar::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 28px;
+  border: 1px solid rgba(240, 196, 207, 0.55);
+  border-top-color: #E8A8B9;
+  pointer-events: none;
 }
 
 
