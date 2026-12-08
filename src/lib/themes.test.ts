@@ -4,6 +4,7 @@ import {
   applyTheme,
   DEFAULT_THEME,
   getActiveThemeId,
+  getThemeCelebrationStyle,
   getThemeConfettiColors,
   getThemeOption,
   isSparkleCelebrationTheme,
@@ -47,9 +48,14 @@ describe('themes metadata and helpers', () => {
     expect(getThemeConfettiColors('rose')).toEqual(['#D96B88', '#EE95AE', '#D9A84E', '#9E4B5D']);
     expect(getThemeConfettiColors('rose')).not.toContain('#FFF9FA');
     expect(getThemeConfettiColors('rose')).not.toContain('#C44558');
+    expect(getThemeConfettiColors('lavender')).toEqual(['#4C72B8', '#6B93D6', '#D4869E', '#D4A24C']);
     expect(isSparkleCelebrationTheme('rose')).toBe(true);
     expect(isSparkleCelebrationTheme('default')).toBe(false);
     expect(isSparkleCelebrationTheme('ghibli')).toBe(false);
+    expect(getThemeCelebrationStyle('rose')).toBe('sparkles');
+    expect(getThemeCelebrationStyle('lavender')).toBe('snowflakes');
+    expect(getThemeCelebrationStyle('celestial')).toBe('moons');
+    expect(getThemeCelebrationStyle('default')).toBe('confetti');
   });
 
   it('validates theme ids strictly', () => {

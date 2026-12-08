@@ -53,7 +53,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
     description: 'Rose petal and cream light mode',
     colorScheme: 'light',
     metaThemeColor: '#F9DCE3', //#F9DCE3 was previous color
-    confettiColors: ['#D96B88', '#EE95AE', '#D9A84E', '#9E4B5D'],
+    confettiColors: ['#D96B88', '#EE95AE', '#ffdede', '#9E4B5D'],
     preview: {
       bg: '#753d4b',
       card: '#FFF9FA',
@@ -145,7 +145,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
     description: 'Pastel periwinkle & blush',
     colorScheme: 'light',
     metaThemeColor: '#DAE2F5',
-    confettiColors: ['#9DB4E8', '#8EA8E3', '#E8C5D0', '#FAFBFD'],
+    confettiColors: ['#4C72B8', '#6B93D6', '#D4869E', '#D4A24C'],
     preview: {
       bg: '#DAE2F5',
       card: '#FAFBFD',
@@ -207,6 +207,15 @@ export function getThemeOption(theme: ThemeId): ThemeOption {
 
 export function getThemeConfettiColors(theme: ThemeId): string[] {
   return [...getThemeOption(theme).confettiColors];
+}
+
+export type CelebrationStyle = 'confetti' | 'sparkles' | 'snowflakes' | 'moons';
+
+export function getThemeCelebrationStyle(theme: ThemeId): CelebrationStyle {
+  if (theme === 'rose') return 'sparkles';
+  if (theme === 'lavender') return 'snowflakes';
+  if (theme === 'celestial') return 'moons';
+  return 'confetti';
 }
 
 export function isSparkleCelebrationTheme(theme: ThemeId): boolean {
