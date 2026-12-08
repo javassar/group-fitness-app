@@ -14,13 +14,17 @@ import {
 import { getReminderUiState, type ReminderUiState } from '../lib/reminderState';
 import { RemindersCard } from '../components/RemindersCard';
 import { PauseCard } from '../components/PauseCard';
+import { ThemeCard } from '../components/ThemeCard';
 import { VacationPauseCard } from '../components/VacationPauseCard';
+import type { ThemeId } from '../lib/themes';
 
 interface SettingsScreenProps {
   client: DataClient;
   signedInMemberId: string;
   passcode: string;
   todayDate: string;
+  theme: ThemeId;
+  onSelectTheme: (theme: ThemeId) => void;
   isDemo?: boolean;
   currentGoal?: Goal | null;
   currentYear?: number;
@@ -34,6 +38,8 @@ export function SettingsScreen({
   signedInMemberId,
   passcode,
   todayDate,
+  theme,
+  onSelectTheme,
   isDemo: isDemoProp,
   currentGoal,
   currentYear,
@@ -212,6 +218,8 @@ export function SettingsScreen({
           </button>
         </div>
       )}
+
+      <ThemeCard theme={theme} onSelectTheme={onSelectTheme} />
 
       {currentYear !== undefined && currentYear >= GOALS_START_YEAR && currentGoal && (
         <section className="settings-card" aria-label="Yearly goal settings">

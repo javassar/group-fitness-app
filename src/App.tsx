@@ -37,11 +37,14 @@ import {
   getStoredInstallHintDismissed,
   getStoredMemberId,
   getStoredPasscode,
+  getStoredTheme,
   setStoredDemoMemberId,
   setStoredDemoMode,
   setStoredInstallHintDismissed,
   setStoredMemberId,
+  setStoredTheme,
 } from './lib/storage';
+import { applyTheme, type ThemeId } from './lib/themes';
 import { PasscodeScreen } from './screens/PasscodeScreen';
 import { NamePickerScreen } from './screens/NamePickerScreen';
 import { GoalSetupScreen } from './screens/GoalSetupScreen';
@@ -114,6 +117,17 @@ export function App() {
   const [installHintDismissed, setInstallHintDismissed] = useState(() =>
     getStoredInstallHintDismissed()
   );
+  const [theme, setTheme] = useState<ThemeId>(() => getStoredTheme());
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const handleSelectTheme = (nextTheme: ThemeId) => {
+    setTheme(nextTheme);
+    setStoredTheme(nextTheme);
+    applyTheme(nextTheme);
+  };
 
   const showInstallHint = isIOS() && !isStandalone() && !installHintDismissed;
 
@@ -910,6 +924,8 @@ export function App() {
             signedInMemberId={signedInMember.id}
             passcode={effectivePasscode}
             todayDate={currentDate}
+            theme={theme}
+            onSelectTheme={handleSelectTheme}
             isDemo={isDemo}
             currentGoal={signedInGoal?.goal ?? null}
             currentYear={currentYear}

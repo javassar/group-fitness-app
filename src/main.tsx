@@ -1,7 +1,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { getStoredTheme } from './lib/storage';
+import { applyTheme } from './lib/themes';
 import './styles.css';
+
+applyTheme(getStoredTheme());
 
 const rootElement = document.getElementById('root');
 if (rootElement) {

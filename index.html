@@ -7,6 +7,23 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#120809" />
+    <script>
+      (function () {
+        try {
+          var theme = localStorage.getItem('gfa.theme');
+          if (theme !== 'rose' && theme !== 'volt') theme = 'default';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.colorScheme = theme === 'rose' ? 'light' : 'dark';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute(
+              'content',
+              theme === 'rose' ? '#F6EDEA' : theme === 'volt' ? '#18181B' : '#120809'
+            );
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />

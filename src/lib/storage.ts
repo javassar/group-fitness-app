@@ -2,11 +2,14 @@
 // All storage calls are wrapped in try/catch blocks so the app does not crash
 // if localStorage is blocked by private browsing mode or storage quotas.
 
+import { DEFAULT_THEME, isValidThemeId, type ThemeId } from './themes';
+
 const KEY_PASSCODE = 'gfa.passcode';
 const KEY_MEMBER_ID = 'gfa.memberId';
 const KEY_DEMO_MODE = 'gfa.demoMode';
 const KEY_DEMO_MEMBER_ID = 'gfa.demoMemberId';
 const KEY_INSTALL_HINT_DISMISSED = 'gfa.installHintDismissed';
+const KEY_THEME = 'gfa.theme';
 
 export function getStoredPasscode(): string | null {
   try {
@@ -120,6 +123,23 @@ export function setStoredDemoMemberId(memberId: string): void {
 export function clearStoredDemoMemberId(): void {
   try {
     localStorage.removeItem(KEY_DEMO_MEMBER_ID);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getStoredTheme(): ThemeId {
+  try {
+    const raw = localStorage.getItem(KEY_THEME);
+    return isValidThemeId(raw) ? raw : DEFAULT_THEME;
+  } catch {
+    return DEFAULT_THEME;
+  }
+}
+
+export function setStoredTheme(theme: ThemeId): void {
+  try {
+    localStorage.setItem(KEY_THEME, theme);
   } catch {
     // Ignore storage errors
   }

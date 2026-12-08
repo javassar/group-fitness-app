@@ -2,6 +2,7 @@ import { useState } from 'react';
 import confetti from 'canvas-confetti';
 import type { DayLog, DayStatus } from '../data/types';
 import { formatDateLong, getCurrentWeekDates } from '../lib/dates';
+import { getActiveThemeId, getThemeConfettiColors } from '../lib/themes';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, XIcon } from './Icons';
 
 interface TodayCardProps {
@@ -105,7 +106,7 @@ export function TodayCard({
         particleCount: 50,
         spread: 70,
         origin: { y: 0.65 },
-        colors: ['#AD2831', '#800E13', '#F5EBE6', '#D97706'],
+        colors: getThemeConfettiColors(getActiveThemeId()),
         scalar: 0.9,
         ticks: 200,
         disableForReducedMotion: true,
