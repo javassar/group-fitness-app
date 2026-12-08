@@ -105,7 +105,7 @@ describe('theme storage and DOM application', () => {
     applyTheme('rose');
     expect(mockDataset.theme).toBe('rose');
     expect(mockStyle.colorScheme).toBe('light');
-    expect(mockMetaContent).toBe('#F6EDEA');
+    expect(mockMetaContent).toBe('#F9DCE3');
     expect(getActiveThemeId()).toBe('rose');
 
     applyTheme('volt');
