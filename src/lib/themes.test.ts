@@ -13,9 +13,9 @@ import {
 } from './themes';
 
 describe('themes metadata and helpers', () => {
-  it('defines all ten expected themes with valid palettes', () => {
+  it('defines all fourteen expected themes with valid palettes', () => {
     const ids = THEME_OPTIONS.map((t) => t.id);
-    expect(ids).toHaveLength(10);
+    expect(ids).toHaveLength(14);
     expect(new Set(ids)).toEqual(
       new Set([
         'default',
@@ -27,19 +27,27 @@ describe('themes metadata and helpers', () => {
         'celestial',
         'lavender',
         'paper',
-        'tennis',
+        'countryclub',
+        'christmas',
+        'thanksgiving',
+        'americana',
+        'newyears',
       ])
     );
     expect(getThemeOption('rose').colorScheme).toBe('light');
     expect(getThemeOption('matcha').colorScheme).toBe('light');
-    expect(getThemeOption('tennis').colorScheme).toBe('light');
+    expect(getThemeOption('countryclub').colorScheme).toBe('light');
     expect(getThemeOption('lavender').colorScheme).toBe('light');
     expect(getThemeOption('paper').colorScheme).toBe('light');
     expect(getThemeOption('ghibli').colorScheme).toBe('light');
+    expect(getThemeOption('thanksgiving').colorScheme).toBe('light');
+    expect(getThemeOption('americana').colorScheme).toBe('light');
     expect(getThemeOption('default').colorScheme).toBe('dark');
     expect(getThemeOption('volt').colorScheme).toBe('dark');
     expect(getThemeOption('celestial').colorScheme).toBe('dark');
     expect(getThemeOption('espresso').colorScheme).toBe('dark');
+    expect(getThemeOption('christmas').colorScheme).toBe('dark');
+    expect(getThemeOption('newyears').colorScheme).toBe('dark');
     expect(getThemeConfettiColors('volt')).toEqual(['#BFFF00', '#00F0FF', '#E6E633', '#FFFFFF']);
     expect(getThemeConfettiColors('matcha')).not.toContain('#C4573B');
     expect(getThemeConfettiColors('lavender')).not.toContain('#C24354');
@@ -58,17 +66,38 @@ describe('themes metadata and helpers', () => {
     expect(getThemeCelebrationStyle('default')).toBe('confetti');
   });
 
+  it('defines the four holiday themes with expected color schemes, palettes, and celebrations', () => {
+    expect(getThemeOption('christmas').colorScheme).toBe('dark');
+    expect(getThemeOption('thanksgiving').colorScheme).toBe('light');
+    expect(getThemeOption('americana').colorScheme).toBe('light');
+    expect(getThemeOption('newyears').colorScheme).toBe('dark');
+
+    expect(getThemeCelebrationStyle('christmas')).toBe('christmas');
+    expect(getThemeCelebrationStyle('thanksgiving')).toBe('thanksgiving');
+    expect(getThemeCelebrationStyle('americana')).toBe('americana');
+    expect(getThemeCelebrationStyle('newyears')).toBe('newyears');
+
+    expect(getThemeConfettiColors('christmas')).toEqual(['#D4A84F', '#B8293D', '#1E6B43', '#FAF6EE']);
+    expect(getThemeConfettiColors('thanksgiving')).toEqual(['#C85A28', '#D49A3A', '#B83232', '#7A442A']);
+    expect(getThemeConfettiColors('americana')).toEqual(['#C93B42', '#1E3668', '#5A82C8', '#D9A441']);
+    expect(getThemeConfettiColors('newyears')).toEqual(['#DFB864', '#F5E2B3', '#D4D0C8', '#B89346']);
+  });
+
   it('validates theme ids strictly', () => {
     expect(isValidThemeId('default')).toBe(true);
     expect(isValidThemeId('rose')).toBe(true);
     expect(isValidThemeId('volt')).toBe(true);
     expect(isValidThemeId('matcha')).toBe(true);
     expect(isValidThemeId('celestial')).toBe(true);
-    expect(isValidThemeId('tennis')).toBe(true);
+    expect(isValidThemeId('countryclub')).toBe(true);
     expect(isValidThemeId('lavender')).toBe(true);
     expect(isValidThemeId('espresso')).toBe(true);
     expect(isValidThemeId('paper')).toBe(true);
     expect(isValidThemeId('ghibli')).toBe(true);
+    expect(isValidThemeId('christmas')).toBe(true);
+    expect(isValidThemeId('thanksgiving')).toBe(true);
+    expect(isValidThemeId('americana')).toBe(true);
+    expect(isValidThemeId('newyears')).toBe(true);
     expect(isValidThemeId('ghibli2')).toBe(false);
     expect(isValidThemeId('light')).toBe(false);
     expect(isValidThemeId(null)).toBe(false);
@@ -194,5 +223,29 @@ describe('theme storage and DOM application', () => {
     expect(mockStyle.colorScheme).toBe('light');
     expect(mockMetaContent).toBe('#CCE0ED');
     expect(getActiveThemeId()).toBe('ghibli');
+
+    applyTheme('christmas');
+    expect(mockDataset.theme).toBe('christmas');
+    expect(mockStyle.colorScheme).toBe('dark');
+    expect(mockMetaContent).toBe('#14261C');
+    expect(getActiveThemeId()).toBe('christmas');
+
+    applyTheme('thanksgiving');
+    expect(mockDataset.theme).toBe('thanksgiving');
+    expect(mockStyle.colorScheme).toBe('light');
+    expect(mockMetaContent).toBe('#EDE0D0');
+    expect(getActiveThemeId()).toBe('thanksgiving');
+
+    applyTheme('americana');
+    expect(mockDataset.theme).toBe('americana');
+    expect(mockStyle.colorScheme).toBe('light');
+    expect(mockMetaContent).toBe('#F3EFE6');
+    expect(getActiveThemeId()).toBe('americana');
+
+    applyTheme('newyears');
+    expect(mockDataset.theme).toBe('newyears');
+    expect(mockStyle.colorScheme).toBe('dark');
+    expect(mockMetaContent).toBe('#121216');
+    expect(getActiveThemeId()).toBe('newyears');
   });
 });

@@ -8,7 +8,11 @@ export type ThemeId =
   | 'celestial'
   | 'lavender'
   | 'paper'
-  | 'tennis'
+  | 'countryclub'
+  | 'christmas'
+  | 'thanksgiving'
+  | 'americana'
+  | 'newyears'
 ;
 
 export interface ThemePreviewPalette {
@@ -111,8 +115,8 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
 
   {
     id: 'espresso',
-    name: 'Espresso & Terracotta',
-    description: 'Roasted mocha and desert clay',
+    name: 'Espresso & Clay',
+    description: 'Roasted mocha and desert terracotta',
     colorScheme: 'dark',
     metaThemeColor: '#1C1512',
     confettiColors: ['#D47555', '#7AA36F', '#F5EDE6', '#A8968A'],
@@ -170,8 +174,8 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
     },
   },
   {
-    id: 'tennis',
-    name: 'Retro Tennis Club',
+    id: 'countryclub',
+    name: 'Retro Country Club',
     description: 'Chalk white, forest green & gold',
     colorScheme: 'light',
     metaThemeColor: '#F3F1EC',
@@ -182,6 +186,68 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
       accent: '#1B4D3E',
       text: '#1A2E26',
       status: '#1F7A4C',
+    },
+  },
+
+  {
+    id: 'americana',
+    name: 'Fourth of July',
+    description: 'Vintage Americana cream, cherry, and navy',
+    colorScheme: 'light',
+    metaThemeColor: '#F3EFE6',
+    confettiColors: ['#C93B42', '#1E3668', '#5A82C8', '#D9A441'],
+    preview: {
+      bg: '#F3EFE6',
+      card: '#FFFFFF',
+      accent: '#1E3668',
+      text: '#1B2D52',
+      status: '#1F7347',
+    },
+  },
+  {
+    id: 'thanksgiving',
+    name: 'Thanksgiving',
+    description: 'Spiced oat, pumpkin & maple gold',
+    colorScheme: 'light',
+    metaThemeColor: '#EDE0D0',
+    confettiColors: ['#C85A28', '#D49A3A', '#B83232', '#7A442A'],
+    preview: {
+      bg: '#EDE0D0',
+      card: '#FDF9F3',
+      accent: '#C85A28',
+      text: '#362419',
+      status: '#386E48',
+    },
+  },
+
+  {
+    id: 'christmas',
+    name: 'Old Christmas',
+    description: 'Balsam pine, ivory cream & cranberry',
+    colorScheme: 'dark',
+    metaThemeColor: '#14261C',
+    confettiColors: ['#D4A84F', '#B8293D', '#1E6B43', '#FAF6EE'],
+    preview: {
+      bg: '#14261C',
+      card: '#FAF6EE',
+      accent: '#B8293D',
+      text: '#182B20',
+      status: '#1E6B43',
+    },
+  },
+  {
+    id: 'newyears',
+    name: 'New Years Art Deco',
+    description: 'Velvet obsidian & champagne gold',
+    colorScheme: 'dark',
+    metaThemeColor: '#121216',
+    confettiColors: ['#DFB864', '#F5E2B3', '#D4D0C8', '#B89346'],
+    preview: {
+      bg: '#121216',
+      card: '#1D1D24',
+      accent: '#DFB864',
+      text: '#F7F3EA',
+      status: '#4CC38A',
     },
   },
 ];
@@ -197,8 +263,12 @@ export function isValidThemeId(value: unknown): value is ThemeId {
     value === 'celestial' ||
     value === 'lavender' ||
     value === 'paper' ||
-    value === 'tennis' ); 
-
+    value === 'countryclub' ||
+    value === 'americana' ||
+    value === 'thanksgiving' ||
+    value === 'christmas' ||
+    value === 'newyears' 
+  );
 }
 
 export function getThemeOption(theme: ThemeId): ThemeOption {
@@ -209,12 +279,24 @@ export function getThemeConfettiColors(theme: ThemeId): string[] {
   return [...getThemeOption(theme).confettiColors];
 }
 
-export type CelebrationStyle = 'confetti' | 'sparkles' | 'snowflakes' | 'moons';
+export type CelebrationStyle =
+  | 'confetti'
+  | 'sparkles'
+  | 'snowflakes'
+  | 'moons'
+  | 'americana'
+  | 'thanksgiving'
+  | 'christmas'
+  | 'newyears';
 
 export function getThemeCelebrationStyle(theme: ThemeId): CelebrationStyle {
   if (theme === 'rose') return 'sparkles';
   if (theme === 'lavender') return 'snowflakes';
   if (theme === 'celestial') return 'moons';
+  if (theme === 'christmas') return 'christmas';
+  if (theme === 'thanksgiving') return 'thanksgiving';
+  if (theme === 'americana') return 'americana';
+  if (theme === 'newyears') return 'newyears';
   return 'confetti';
 }
 

@@ -788,8 +788,8 @@
   --shadow-segment-active: 0 0 10px rgba(217, 180, 103, 0.22);
 }
 
-/* 3. Retro Tennis Club (Light Theme) */
-[data-theme="tennis"] {
+/* 3. Retro Country Club (Light Theme) */
+[data-theme="countryclub"] {
   color-scheme: light;
 
   --bg-app: #F3F1EC;
@@ -1558,6 +1558,630 @@
   --shadow-segment-active: 0 1px 4px rgba(72, 139, 88, 0.22);
 }
 
+/* ==========================================================================
+   Holiday Theme 1: Holly & Pine (Dark Balsam Canvas + Warm Ivory Cards)
+   ========================================================================== */
+[data-theme="christmas"] {
+  color-scheme: dark;
+
+  --bg-app: #14261C;
+  --bg-page-gradient: #14261C;
+  --bg-header: #14261C;
+  --bg-card: #FAF6EE;
+  --bg-card-hover: #F4EFE3;
+  --bg-card-muted: #EFE8DA;
+  --btn-circle-bg: #EFE8DA;
+  --btn-circle-border: #D6C299;
+  --btn-circle-color: #B8293D;
+  --workout-selected-bg: #B8293D;
+  --workout-selected-border: #8F1D2D;
+  --rest-selected-bg: #E2DAC9;
+  --rest-selected-border: #5A6E62;
+  --rest-selected-color: #182B20;
+  --bg-surface-sunken: #EFE8DA;
+  --bg-track: #EFE8DA;
+  --bg-input: #EFE8DA;
+  --bg-input-alt: #EFE8DA;
+  --bg-day-editor: #F5F0E5;
+  --bg-demo-banner: #1E3729;
+  --bg-dock: rgba(250, 246, 238, 0.96);
+  --bg-backdrop: rgba(12, 24, 17, 0.72);
+  --bg-today-row: rgba(184, 41, 61, 0.09);
+
+  --border-color: #D6C299;
+  --border-subtle: rgba(214, 194, 153, 0.72);
+  --border-divider: #E6DEC9;
+  --border-strong: #C2AA78;
+  --border-hover: #C9A24B;
+  --border-self: #B8293D;
+  --border-self-hover: #991F30;
+  --border-pill: #D6C299;
+  --border-dock: #D6C299;
+  --banner-accent-border: #C9A24B;
+
+  --text-main: #182B20;
+  --text-muted: #5A6E62;
+  --text-eyebrow: #8E6D26;
+  --text-dim: #6C7F73;
+  --text-on-accent: #FFFFFF;
+  --text-on-status: #FFFFFF;
+  --badge-accent-text: #182B20;
+  --self-badge-bg: #B8293D;
+  --self-badge-text: #FFFFFF;
+  --self-badge-border: #8F1D2D;
+  --text-accent: #B8293D;
+  --text-plan-label: #C9A24B;
+  --text-link-hover: #8F1D2D;
+  --text-reset: #B8293D;
+  --text-clear: #5A6E62;
+  --text-saved-btn: #5A6E62;
+  --text-unlogged-dash: #6C7F73;
+
+  --accent-color: #B8293D;
+  --accent-hover: #9E2132;
+  --accent-bright: #871B2A;
+  --accent-border: #8F1D2D;
+  --accent-light: #F7E5E7;
+  --accent-light-hover: #F0D2D6;
+  --accent-tint-hover: rgba(184, 41, 61, 0.14);
+  --accent-tint-soft: rgba(184, 41, 61, 0.09);
+  --accent-glow: 0 4px 14px rgba(184, 41, 61, 0.25);
+  --accent-glow-strong: 0 6px 18px rgba(184, 41, 61, 0.34);
+  --focus-ring: 0 0 0 2px rgba(201, 162, 75, 0.45);
+  --focus-ring-soft: 0 0 0 2px rgba(201, 162, 75, 0.3);
+
+  --success-color: #B8293D;
+  --success-bg: #F7E5E7;
+  --success-border: #D9A1A8;
+  --success-text: #1E6B43;
+  --status-ontrack: #1E6B43;
+  --status-ontrack-bg: transparent;
+  --status-ontrack-border: transparent;
+  --status-behind: #C92A3E;
+  --status-behind-bg: transparent;
+  --status-behind-border: transparent;
+  --status-met: #7D5D18;
+  --status-met-bg: transparent;
+  --status-met-border: transparent;
+  --status-pill-padding: 0;
+  --status-pill-radius: 0;
+  --status-paused: #5A6E62;
+  --status-paused-bg: #EFE8DA;
+  --status-paused-border: #C9A24B;
+
+  --rest-color: #182B20;
+  --rest-bg: #E2DAC9;
+  --rest-border: #C2AA78;
+
+  --unlogged-color: #9E2132;
+  --unlogged-bg: #FAF6EE;
+  --unlogged-border: #C9A24B;
+
+  --danger-color: #C92A3E;
+  --danger-bg: #F9E5E8;
+  --danger-border: #DF9CA4;
+
+  --progress-fill: #B8293D;
+  --progress-glow: none;
+  --progress-tick: #C9A24B;
+  --progress-tick-shadow: 0 0 0 1px rgba(250, 246, 238, 0.95);
+
+  --dot-worked-bg: #C9A24B;
+  --dot-worked-glow: 0 0 6px rgba(201, 162, 75, 0.4);
+  --dot-rest-bg: #B5C2B8;
+  --dot-missed-bg: rgba(90, 110, 98, 0.14);
+  --dot-missed-border: #9BAE9F;
+  --dot-open-border: #C9A24B;
+  --dot-pulse-low: 0 0 0 2px rgba(201, 162, 75, 0.28);
+  --dot-pulse-mid: 0 0 0 3px rgba(201, 162, 75, 0.42);
+  --dot-pulse-high: 0 0 0 5px rgba(201, 162, 75, 0.58);
+
+  --mini-dot-worked-glow: 0 0 4px rgba(201, 162, 75, 0.35);
+  --mini-dot-missed: rgba(90, 110, 98, 0.28);
+  --mini-dot-open-border: rgba(90, 110, 98, 0.45);
+  --mini-dot-paused: #C9A24B;
+  --mini-dot-today-outline: #B8293D;
+  --mini-dots-hover: rgba(24, 43, 32, 0.06);
+
+  --ledger-dot-unlogged: #EFE8DA;
+  --ledger-dot-paused-bg: #F7EEDB;
+  --ledger-dot-paused-border: #C9A24B;
+
+  --btn-save-disabled-bg: #EFE8DA;
+  --btn-save-disabled-border: #D6C299;
+  --btn-save-disabled-text: #6C7F73;
+
+  --badge-pace-text: #7D5D18;
+  --badge-pace-bg: #F7EEDB;
+  --badge-pace-border: #C9A24B;
+  --badge-pace-hover-bg: #C9A24B;
+  --badge-pace-hover-text: #182B20;
+  --badge-pace-hover-border: #9E7B2B;
+
+  --shadow-card: 0 6px 18px rgba(8, 18, 12, 0.36);
+  --shadow-screen-card: 0 10px 28px rgba(8, 18, 12, 0.42);
+  --shadow-row: 0 4px 12px rgba(8, 18, 12, 0.28);
+  --shadow-self: 0 6px 18px rgba(8, 18, 12, 0.38), 0 0 0 1px rgba(184, 41, 61, 0.25);
+  --shadow-banner: 0 4px 14px rgba(8, 18, 12, 0.32);
+  --shadow-modal: 0 16px 40px rgba(8, 18, 12, 0.55);
+  --shadow-dock: 0 10px 26px rgba(8, 18, 12, 0.42);
+  --shadow-track: inset 0 1px 2px rgba(24, 43, 32, 0.12);
+  --shadow-circle: 0 3px 10px rgba(24, 43, 32, 0.12);
+  --shadow-circle-rest: inset 0 2px 5px rgba(24, 43, 32, 0.14);
+  --shadow-pill: 0 1px 2px rgba(8, 18, 12, 0.2);
+  --shadow-pill-active: 0 2px 8px rgba(184, 41, 61, 0.28);
+  --shadow-review: 0 2px 8px rgba(184, 41, 61, 0.28);
+  --shadow-segment-active: 0 1px 4px rgba(184, 41, 61, 0.22);
+}
+
+/* ==========================================================================
+   Holiday Theme 2: Autumn Harvest (Thanksgiving Light Theme)
+   ========================================================================== */
+[data-theme="thanksgiving"] {
+  color-scheme: light;
+
+  --bg-app: #EDE0D0;
+  --bg-page-gradient: #EDE0D0;
+  --bg-header: #EDE0D0;
+  --bg-card: #FDF9F3;
+  --bg-card-hover: #F8F1E6;
+  --bg-card-muted: #F2E7D8;
+  --btn-circle-bg: #F2E7D8;
+  --btn-circle-border: #DECBB4;
+  --btn-circle-color: #C85A28;
+  --workout-selected-bg: #C85A28;
+  --workout-selected-border: #A2441A;
+  --rest-selected-bg: #E8D9C6;
+  --rest-selected-border: #786152;
+  --rest-selected-color: #362419;
+  --bg-surface-sunken: #F2E7D8;
+  --bg-track: #F2E7D8;
+  --bg-input: #F2E7D8;
+  --bg-input-alt: #F2E7D8;
+  --bg-day-editor: #F9F2E8;
+  --bg-demo-banner: #E2D1BC;
+  --bg-dock: rgba(253, 249, 243, 0.94);
+  --bg-backdrop: rgba(54, 36, 25, 0.42);
+  --bg-today-row: rgba(200, 90, 40, 0.1);
+
+  --border-color: #DECBB4;
+  --border-subtle: rgba(222, 203, 180, 0.78);
+  --border-divider: #EBE0D1;
+  --border-strong: #CCB295;
+  --border-hover: #C85A28;
+  --border-self: #C85A28;
+  --border-self-hover: #A2441A;
+  --border-pill: #DECBB4;
+  --border-dock: #D4BCA0;
+  --banner-accent-border: #D49A3A;
+
+  --text-main: #362419;
+  --text-muted: #786152;
+  --text-eyebrow: #8A5D16;
+  --text-dim: #8C7464;
+  --text-on-accent: #FFFFFF;
+  --text-on-status: #FFFFFF;
+  --badge-accent-text: #362419;
+  --self-badge-bg: #C85A28;
+  --self-badge-text: #FFFFFF;
+  --self-badge-border: #A2441A;
+  --text-accent: #C85A28;
+  --text-plan-label: #D49A3A;
+  --text-link-hover: #A2441A;
+  --text-reset: #C85A28;
+  --text-clear: #786152;
+  --text-saved-btn: #786152;
+  --text-unlogged-dash: #8C7464;
+
+  --accent-color: #C85A28;
+  --accent-hover: #B04C1F;
+  --accent-bright: #963E16;
+  --accent-border: #A2441A;
+  --accent-light: #F9E5D9;
+  --accent-light-hover: #F3D4C1;
+  --accent-tint-hover: rgba(200, 90, 40, 0.14);
+  --accent-tint-soft: rgba(200, 90, 40, 0.09);
+  --accent-glow: 0 4px 14px rgba(200, 90, 40, 0.22);
+  --accent-glow-strong: 0 6px 18px rgba(200, 90, 40, 0.3);
+  --focus-ring: 0 0 0 2px rgba(200, 90, 40, 0.35);
+  --focus-ring-soft: 0 0 0 2px rgba(212, 154, 58, 0.3);
+
+  --success-color: #C85A28;
+  --success-bg: #F9E5D9;
+  --success-border: #E5B096;
+  --success-text: #386E48;
+  --status-ontrack: #386E48;
+  --status-ontrack-bg: transparent;
+  --status-ontrack-border: transparent;
+  --status-behind: #B83232;
+  --status-behind-bg: transparent;
+  --status-behind-border: transparent;
+  --status-met: #8A5D16;
+  --status-met-bg: transparent;
+  --status-met-border: transparent;
+  --status-pill-padding: 0;
+  --status-pill-radius: 0;
+  --status-paused: #786152;
+  --status-paused-bg: #F2E7D8;
+  --status-paused-border: #D49A3A;
+
+  --rest-color: #362419;
+  --rest-bg: #E8D9C6;
+  --rest-border: #CCB295;
+
+  --unlogged-color: #B04C1F;
+  --unlogged-bg: #FDF9F3;
+  --unlogged-border: #C85A28;
+
+  --danger-color: #B83232;
+  --danger-bg: #FAE6E6;
+  --danger-border: #E2A2A2;
+
+  --progress-fill: #C85A28;
+  --progress-glow: none;
+  --progress-tick: #D49A3A;
+  --progress-tick-shadow: 0 0 0 1px rgba(253, 249, 243, 0.95);
+
+  --dot-worked-bg: #C85A28;
+  --dot-worked-glow: 0 0 5px rgba(200, 90, 40, 0.32);
+  --dot-rest-bg: #CBB69D;
+  --dot-missed-bg: rgba(120, 97, 82, 0.14);
+  --dot-missed-border: #BBA288;
+  --dot-open-border: #D49A3A;
+  --dot-pulse-low: 0 0 0 2px rgba(200, 90, 40, 0.25);
+  --dot-pulse-mid: 0 0 0 3px rgba(200, 90, 40, 0.4);
+  --dot-pulse-high: 0 0 0 5px rgba(200, 90, 40, 0.55);
+
+  --mini-dot-worked-glow: 0 0 4px rgba(200, 90, 40, 0.3);
+  --mini-dot-missed: rgba(120, 97, 82, 0.28);
+  --mini-dot-open-border: rgba(120, 97, 82, 0.45);
+  --mini-dot-paused: #D49A3A;
+  --mini-dot-today-outline: #C85A28;
+  --mini-dots-hover: rgba(54, 36, 25, 0.06);
+
+  --ledger-dot-unlogged: #F2E7D8;
+  --ledger-dot-paused-bg: #FAF0DC;
+  --ledger-dot-paused-border: #D49A3A;
+
+  --btn-save-disabled-bg: #F2E7D8;
+  --btn-save-disabled-border: #DECBB4;
+  --btn-save-disabled-text: #8C7464;
+
+  --badge-pace-text: #8A5D16;
+  --badge-pace-bg: #FAF0DC;
+  --badge-pace-border: #D49A3A;
+  --badge-pace-hover-bg: #C85A28;
+  --badge-pace-hover-text: #FFFFFF;
+  --badge-pace-hover-border: #A2441A;
+
+  --shadow-card: 0 6px 18px rgba(84, 52, 28, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-screen-card: 0 8px 24px rgba(84, 52, 28, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-row: 0 4px 12px rgba(84, 52, 28, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-self: 0 6px 18px rgba(200, 90, 40, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-banner: 0 4px 14px rgba(84, 52, 28, 0.08);
+  --shadow-modal: 0 16px 36px rgba(54, 36, 25, 0.18);
+  --shadow-dock: 0 8px 24px rgba(84, 52, 28, 0.14);
+  --shadow-track: inset 0 1px 2px rgba(84, 52, 28, 0.1);
+  --shadow-circle: 0 3px 10px rgba(84, 52, 28, 0.08);
+  --shadow-circle-rest: inset 0 2px 5px rgba(84, 52, 28, 0.12);
+  --shadow-pill: 0 1px 2px rgba(84, 52, 28, 0.06);
+  --shadow-pill-active: 0 2px 8px rgba(200, 90, 40, 0.25);
+  --shadow-review: 0 2px 8px rgba(200, 90, 40, 0.25);
+  --shadow-segment-active: 0 1px 4px rgba(200, 90, 40, 0.22);
+}
+
+/* ==========================================================================
+   Holiday Theme 3: Vintage Americana (4th of July Light Theme)
+   ========================================================================== */
+[data-theme="americana"] {
+  color-scheme: light;
+
+  --bg-app: #FAF7F0; /* og:F3EFE6, FAF7F0, FCF9F2*/
+  --bg-page-gradient: #FAF7F0;
+  --bg-header: #FAF7F0;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #F7F9FC;
+  --bg-card-muted: #EAEFF7;
+  --btn-circle-bg: #EAEFF7;
+  --btn-circle-border: #CBD4E3;
+  --btn-circle-color: #1E3668;
+  --workout-selected-bg: #1E3668;
+  --workout-selected-border: #14254A;
+  --rest-selected-bg: #DCE4F2;
+  --rest-selected-border: #5A6B8C;
+  --rest-selected-color: #1B2D52;
+  --bg-surface-sunken: #EAEFF7;
+  --bg-track: #EAEFF7;
+  --bg-input: #EAEFF7;
+  --bg-input-alt: #EAEFF7;
+  --bg-day-editor: #F3F6FB;
+  --bg-demo-banner: #E3DFD3;
+  --bg-dock: rgba(255, 255, 255, 0.94);
+  --bg-backdrop: rgba(27, 45, 82, 0.4);
+  --bg-today-row: rgba(30, 54, 104, 0.09);
+
+  --border-color: #CBD4E3;
+  --border-subtle: rgba(203, 212, 227, 0.78);
+  --border-divider: #E3E8F2;
+  --border-strong: #B1BED4;
+  --border-hover: #6D8BC3;
+  --border-self: #1E3668;
+  --border-self-hover: #14254A;
+  --border-pill: #CBD4E3;
+  --border-dock: #BCC8DC;
+  --banner-accent-border: #C93B42;
+
+  --text-main: #1B2D52;
+  --text-muted: #5A6B8C;
+  --text-eyebrow: #C93B42;
+  --text-dim: #6C7C99;
+  --text-on-accent: #FFFFFF;
+  --text-on-status: #FFFFFF;
+  --badge-accent-text: #1B2D52;
+  --self-badge-bg: #1E3668;
+  --self-badge-text: #FFFFFF;
+  --self-badge-border: #14254A;
+  --text-accent: #1E3668;
+  --text-plan-label: #C93B42;
+  --text-link-hover: #C93B42;
+  --text-reset: #C93B42;
+  --text-clear: #5A6B8C;
+  --text-saved-btn: #5A6B8C;
+  --text-unlogged-dash: #6C7C99;
+
+  --accent-color: #1E3668;
+  --accent-hover: #162952;
+  --accent-bright: #0F1E3D;
+  --accent-border: #14254A;
+  --accent-light: #E2EAF7;
+  --accent-light-hover: #D0DDF2;
+  --accent-tint-hover: rgba(109, 139, 195, 0.16);
+  --accent-tint-soft: rgba(109, 139, 195, 0.1);
+  --accent-glow: 0 4px 14px rgba(30, 54, 104, 0.22);
+  --accent-glow-strong: 0 6px 18px rgba(30, 54, 104, 0.3);
+  --focus-ring: 0 0 0 2px rgba(30, 54, 104, 0.34);
+  --focus-ring-soft: 0 0 0 2px rgba(109, 139, 195, 0.32);
+
+  --success-color: #C93B42;
+  --success-bg: #FCE8E9;
+  --success-border: #E5A7AA;
+  --success-text: #1F7347;
+  --status-ontrack: #1F7347;
+  --status-ontrack-bg: transparent;
+  --status-ontrack-border: transparent;
+  --status-behind: #C93B42;
+  --status-behind-bg: transparent;
+  --status-behind-border: transparent;
+  --status-met: #7D5B1A;
+  --status-met-bg: transparent;
+  --status-met-border: transparent;
+  --status-pill-padding: 0;
+  --status-pill-radius: 0;
+  --status-paused: #5A6B8C;
+  --status-paused-bg: #EAEFF7;
+  --status-paused-border: #6D8BC3;
+
+  --rest-color: #1B2D52;
+  --rest-bg: #DCE4F2;
+  --rest-border: #B1BED4;
+
+  --unlogged-color: #C93B42;
+  --unlogged-bg: #FFFFFF;
+  --unlogged-border: #C93B42;
+
+  --danger-color: #C93B42;
+  --danger-bg: #FCE8E9;
+  --danger-border: #E5A7AA;
+
+  --progress-fill: #C93B42;
+  --progress-glow: none;
+  --progress-tick: #D4A44C;
+  --progress-tick-shadow: 0 0 0 1px rgba(255, 255, 255, 0.95);
+
+  --dot-worked-bg: #C93B42;
+  --dot-worked-glow: 0 0 5px rgba(201, 59, 66, 0.32);
+  --dot-rest-bg: #A7BBE0;
+  --dot-missed-bg: rgba(90, 107, 140, 0.14);
+  --dot-missed-border: #9DAEC9;
+  --dot-open-border: #6D8BC3;
+  --dot-pulse-low: 0 0 0 2px rgba(201, 59, 66, 0.25);
+  --dot-pulse-mid: 0 0 0 3px rgba(201, 59, 66, 0.4);
+  --dot-pulse-high: 0 0 0 5px rgba(201, 59, 66, 0.55);
+
+  --mini-dot-worked-glow: 0 0 4px rgba(201, 59, 66, 0.3);
+  --mini-dot-missed: rgba(90, 107, 140, 0.28);
+  --mini-dot-open-border: rgba(90, 107, 140, 0.45);
+  --mini-dot-paused: #6D8BC3;
+  --mini-dot-today-outline: #1E3668;
+  --mini-dots-hover: rgba(27, 45, 82, 0.06);
+
+  --ledger-dot-unlogged: #EAEFF7;
+  --ledger-dot-paused-bg: #FBF4E4;
+  --ledger-dot-paused-border: #D4A44C;
+
+  --btn-save-disabled-bg: #EAEFF7;
+  --btn-save-disabled-border: #CBD4E3;
+  --btn-save-disabled-text: #6C7C99;
+
+  --badge-pace-text: #7D5B1A;
+  --badge-pace-bg: #FBF4E4;
+  --badge-pace-border: #D4A44C;
+  --badge-pace-hover-bg: #1E3668;
+  --badge-pace-hover-text: #FFFFFF;
+  --badge-pace-hover-border: #14254A;
+
+  --shadow-card: 0 6px 18px rgba(27, 45, 82, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-screen-card: 0 8px 24px rgba(27, 45, 82, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-row: 0 4px 12px rgba(27, 45, 82, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-self: 0 6px 18px rgba(30, 54, 104, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-banner: 0 4px 14px rgba(27, 45, 82, 0.08);
+  --shadow-modal: 0 16px 36px rgba(27, 45, 82, 0.18);
+  --shadow-dock: 0 8px 24px rgba(27, 45, 82, 0.14);
+  --shadow-track: inset 0 1px 2px rgba(27, 45, 82, 0.1);
+  --shadow-circle: 0 3px 10px rgba(27, 45, 82, 0.08);
+  --shadow-circle-rest: inset 0 2px 5px rgba(27, 45, 82, 0.12);
+  --shadow-pill: 0 1px 2px rgba(27, 45, 82, 0.06);
+  --shadow-pill-active: 0 2px 8px rgba(30, 54, 104, 0.25);
+  --shadow-review: 0 2px 8px rgba(30, 54, 104, 0.25);
+  --shadow-segment-active: 0 1px 4px rgba(30, 54, 104, 0.22);
+}
+
+/* ==========================================================================
+   Holiday Theme 4: Midnight Champagne (New Year's Dark Theme)
+   ========================================================================== */
+[data-theme="newyears"] {
+  color-scheme: dark;
+
+  --bg-app: #121216;
+  --bg-page-gradient: #121216;
+  --bg-header: #121216;
+  --bg-card: #1D1D24;
+  --bg-card-hover: #24242D;
+  --bg-card-muted: #282832;
+  --btn-circle-bg: #25252E;
+  --btn-circle-border: #4A3F28;
+  --btn-circle-color: #C9C2B6;
+  --workout-selected-bg: #DFB864;
+  --workout-selected-border: #F5E2B3;
+  --rest-selected-bg: #2B2B36;
+  --rest-selected-border: #C9C2B6;
+  --rest-selected-color: #F7F3EA;
+  --bg-surface-sunken: #15151B;
+  --bg-track: #15151B;
+  --bg-input: #15151B;
+  --bg-input-alt: #15151B;
+  --bg-day-editor: #17171E;
+  --bg-demo-banner: #1D1D24;
+  --bg-dock: rgba(24, 24, 30, 0.94);
+  --bg-backdrop: rgba(6, 6, 9, 0.84);
+  --bg-today-row: rgba(223, 184, 100, 0.11);
+
+  --border-color: #4A3F28;
+  --border-subtle: rgba(201, 194, 182, 0.16);
+  --border-divider: #2E2B26;
+  --border-strong: #635333;
+  --border-hover: rgba(223, 184, 100, 0.72);
+  --border-self: rgba(223, 184, 100, 0.72);
+  --border-self-hover: #DFB864;
+  --border-pill: #4A3F28;
+  --border-dock: rgba(223, 184, 100, 0.42);
+  --banner-accent-border: #DFB864;
+
+  --text-main: #F7F3EA;
+  --text-muted: #A39E96;
+  --text-eyebrow: #C9C2B6;
+  --text-dim: #757068;
+  --text-on-accent: #121216;
+  --text-on-status: #121216;
+  --badge-accent-text: #DFB864;
+  --self-badge-bg: #DFB864;
+  --self-badge-text: #121216;
+  --self-badge-border: #F5E2B3;
+  --text-accent: #DFB864;
+  --text-plan-label: #E6C473;
+  --text-link-hover: #FFFFFF;
+  --text-reset: #DFB864;
+  --text-clear: #A39E96;
+  --text-saved-btn: #A39E96;
+  --text-unlogged-dash: #757068;
+
+  --accent-color: #DFB864;
+  --accent-hover: #EBC97C;
+  --accent-bright: #F5E2B3;
+  --accent-border: #DFB864;
+  --accent-light: rgba(223, 184, 100, 0.15);
+  --accent-light-hover: rgba(223, 184, 100, 0.25);
+  --accent-tint-hover: rgba(201, 194, 182, 0.14);
+  --accent-tint-soft: rgba(201, 194, 182, 0.09);
+  --accent-glow: 0 0 16px rgba(223, 184, 100, 0.28);
+  --accent-glow-strong: 0 0 22px rgba(223, 184, 100, 0.36);
+  --focus-ring: 0 0 0 1px #DFB864, 0 0 12px rgba(223, 184, 100, 0.28);
+  --focus-ring-soft: 0 0 0 1px #C9C2B6, 0 0 10px rgba(201, 194, 182, 0.22);
+
+  --success-color: #DFB864;
+  --success-bg: rgba(223, 184, 100, 0.14);
+  --success-border: rgba(223, 184, 100, 0.45);
+  --success-text: #4CC38A;
+  --status-ontrack: #4CC38A;
+  --status-ontrack-bg: transparent;
+  --status-ontrack-border: transparent;
+  --status-behind: #EB5768;
+  --status-behind-bg: transparent;
+  --status-behind-border: transparent;
+  --status-met: #DFB864;
+  --status-met-bg: transparent;
+  --status-met-border: transparent;
+  --status-pill-padding: 0;
+  --status-pill-radius: 0;
+  --status-paused: #C9C2B6;
+  --status-paused-bg: rgba(201, 194, 182, 0.12);
+  --status-paused-border: rgba(201, 194, 182, 0.36);
+
+  --rest-color: #C9C2B6;
+  --rest-bg: #24242D;
+  --rest-border: #4A3F28;
+
+  --unlogged-color: #DFB864;
+  --unlogged-bg: #1D1D24;
+  --unlogged-border: #DFB864;
+
+  --danger-color: #EB5768;
+  --danger-bg: rgba(235, 87, 104, 0.15);
+  --danger-border: #EB5768;
+
+  --progress-fill: #DFB864;
+  --progress-glow: 0 0 8px rgba(223, 184, 100, 0.42);
+  --progress-tick: #F7F3EA;
+  --progress-tick-shadow: 0 0 4px rgba(18, 18, 22, 0.9);
+
+  --dot-worked-bg: #DFB864;
+  --dot-worked-glow: 0 0 8px rgba(223, 184, 100, 0.4);
+  --dot-rest-bg: #54504B;
+  --dot-missed-bg: rgba(201, 194, 182, 0.14);
+  --dot-missed-border: #4D4944;
+  --dot-open-border: #635333;
+  --dot-pulse-low: 0 0 0 2px rgba(223, 184, 100, 0.25);
+  --dot-pulse-mid: 0 0 0 3px rgba(223, 184, 100, 0.4);
+  --dot-pulse-high: 0 0 0 5px rgba(223, 184, 100, 0.55);
+
+  --mini-dot-worked-glow: 0 0 5px rgba(223, 184, 100, 0.32);
+  --mini-dot-missed: rgba(163, 158, 150, 0.26);
+  --mini-dot-open-border: rgba(163, 158, 150, 0.42);
+  --mini-dot-paused: #C9C2B6;
+  --mini-dot-today-outline: rgba(223, 184, 100, 0.8);
+  --mini-dots-hover: rgba(247, 243, 234, 0.06);
+
+  --ledger-dot-unlogged: #2D2D37;
+  --ledger-dot-paused-bg: #5E594E;
+  --ledger-dot-paused-border: rgba(201, 194, 182, 0.45);
+
+  --btn-save-disabled-bg: #25252E;
+  --btn-save-disabled-border: #383329;
+  --btn-save-disabled-text: #757068;
+
+  --badge-pace-text: #DFB864;
+  --badge-pace-bg: #15151B;
+  --badge-pace-border: rgba(223, 184, 100, 0.45);
+  --badge-pace-hover-bg: #2B2B36;
+  --badge-pace-hover-text: #F7F3EA;
+  --badge-pace-hover-border: #DFB864;
+
+  --shadow-card: 0 6px 22px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(223, 184, 100, 0.16);
+  --shadow-screen-card: 0 8px 26px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(223, 184, 100, 0.18);
+  --shadow-row: 0 3px 10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(223, 184, 100, 0.12);
+  --shadow-self: 0 0 16px rgba(223, 184, 100, 0.18), inset 0 1px 0 rgba(223, 184, 100, 0.24);
+  --shadow-banner: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --shadow-modal: 0 12px 40px rgba(0, 0, 0, 0.82);
+  --shadow-dock: 0 8px 32px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(223, 184, 100, 0.14);
+  --shadow-track: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+  --shadow-circle: 0 4px 12px rgba(0, 0, 0, 0.38);
+  --shadow-circle-rest: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+  --shadow-pill: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-pill-active: 0 2px 10px rgba(223, 184, 100, 0.28);
+  --shadow-review: 0 0 12px rgba(223, 184, 100, 0.32);
+  --shadow-segment-active: 0 0 10px rgba(223, 184, 100, 0.22);
+}
+
 /* Reset and Global Styles */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -1658,8 +2282,8 @@ select {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-color);
-  padding-top: max(1.0rem, env(safe-area-inset-top));
-  padding-bottom: 8px;
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-bottom: 6px;
   padding-left: 16px;
   padding-right: 16px;
   display: flex;
@@ -1687,20 +2311,29 @@ select {
   line-height: 1.15;
   text-transform: uppercase;
   color: var(--text-main);
+  flex-shrink: 0;
 }
 
 .app-header-user {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.875rem;
-  line-height: 1.2;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  flex: 1 1 88px;
+  min-width: 0;
+  margin-left: auto;
+  gap: 1px 5px;
+  font-size: 0.75rem;
+  line-height: 1.15;
+  text-align: right;
   color: var(--text-muted);
 }
 
 .app-header-user .btn-text-link {
-  min-height: 28px;
-  padding: 2px 4px;
+  min-height: 20px;
+  padding: 0 2px;
+  font-size: 0.75rem;
+  line-height: 1.15;
 }
 
 .btn-text-link {
@@ -4660,6 +5293,240 @@ select {
 
 [data-theme="lavender"] .btn-no-workout.is-selected .btn-no-workout-circle::after {
   border-color: rgba(76, 114, 184, 0.48);
+}
+
+/* ==========================================================================
+   Holiday Theme 1 Decorative Details: Holly & Pine (Christmas Only)
+   ========================================================================== */
+
+[data-theme="christmas"] .app-header {
+  border-bottom-color: rgba(201, 162, 75, 0.45);
+}
+
+[data-theme="christmas"] .app-header-title,
+[data-theme="christmas"] .settings-title,
+[data-theme="christmas"] .history-title,
+[data-theme="christmas"] .demo-banner,
+[data-theme="christmas"] .demo-banner-exit {
+  color: #FAF6EE;
+}
+
+[data-theme="christmas"] .app-header-user,
+[data-theme="christmas"] .app-header-user .btn-text-link,
+[data-theme="christmas"] .ledger-summary-sub,
+[data-theme="christmas"] .loading-text {
+  color: #D6C299;
+}
+
+[data-theme="christmas"] .app-header-user .btn-text-link:hover,
+[data-theme="christmas"] .demo-banner-exit:hover {
+  color: #FFFFFF;
+}
+
+[data-theme="christmas"] .ledger-summary-title,
+[data-theme="christmas"] .btn-back {
+  color: #DFBA62;
+}
+
+[data-theme="christmas"] .btn-back:hover {
+  background-color: rgba(250, 246, 238, 0.1);
+  color: #FAF6EE;
+}
+
+[data-theme="christmas"] .app-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 12px;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12' viewBox='0 0 48 12'%3E%3Cline x1='0' y1='1' x2='48' y2='1' stroke='%23C9A24B' stroke-width='0.9' stroke-opacity='0.85'/%3E%3Cpath d='M0 1 Q24 12.5 48 1' fill='none' stroke='%23C9A24B' stroke-width='0.95'/%3E%3Cg stroke='%23C9A24B' stroke-width='0.65' stroke-opacity='0.75' stroke-linecap='round'%3E%3Cline x1='8' y1='3.6' x2='6' y2='6.6'/%3E%3Cline x1='13' y1='5.2' x2='11.5' y2='8.4'/%3E%3Cline x1='18' y1='6.2' x2='17' y2='9.5'/%3E%3Cline x1='30' y1='6.2' x2='31' y2='9.5'/%3E%3Cline x1='35' y1='5.2' x2='36.5' y2='8.4'/%3E%3Cline x1='40' y1='3.6' x2='42' y2='6.6'/%3E%3C/g%3E%3Cg fill='%232D6B48' stroke='%23C9A24B' stroke-width='0.45'%3E%3Cpath d='M24 3.5 C21 2.2 19 3.6 19.5 5.4 C21.2 5.7 23 5.1 24 3.5 Z'/%3E%3Cpath d='M24 3.5 C27 2.2 29 3.6 28.5 5.4 C26.8 5.7 25 5.1 24 3.5 Z'/%3E%3C/g%3E%3Cg fill='%23B8293D' stroke='%23D6C299' stroke-width='0.4'%3E%3Ccircle cx='22.7' cy='6.3' r='1.3'/%3E%3Ccircle cx='25.3' cy='6.3' r='1.3'/%3E%3Ccircle cx='24' cy='4.6' r='1.3'/%3E%3C/g%3E%3Ccircle cx='0' cy='1.4' r='1' fill='%23C9A24B'/%3E%3Ccircle cx='48' cy='1.4' r='1' fill='%23C9A24B'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 48px 12px;
+  filter: drop-shadow(0 1px 2px rgba(8, 18, 12, 0.35));
+}
+
+/* ==========================================================================
+   Holiday Theme 2 Decorative Details: Autumn Harvest (Thanksgiving Only)
+   ========================================================================== */
+
+[data-theme="thanksgiving"] body,
+[data-theme="thanksgiving"] .app-layout {
+  background-color: var(--bg-app);
+  background-image:
+    radial-gradient(rgba(212, 154, 58, 0.24) 1px, transparent 1px),
+    radial-gradient(rgba(122, 68, 42, 0.08) 0.75px, transparent 0.75px);
+  background-position: 0 0, 7px 7px;
+  background-size: 14px 14px;
+}
+
+[data-theme="thanksgiving"] .today-card {
+  position: relative;
+}
+
+[data-theme="thanksgiving"] .today-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+[data-theme="thanksgiving"] .today-card::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #E6D3BC;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 2px #FDF9F3, inset 0 0 0 3px rgba(230, 211, 188, 0.72);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ==========================================================================
+   Holiday Theme 3 Decorative Details: Vintage Americana (4th of July Only)
+   ========================================================================== */
+
+[data-theme="americana"] body,
+[data-theme="americana"] .app-layout {
+  background-color: var(--bg-app);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(30, 54, 104, 0.04) 0,
+      rgba(30, 54, 104, 0.04) 8px,
+      transparent 8px,
+      transparent 16px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(30, 54, 104, 0.04) 0,
+      rgba(30, 54, 104, 0.04) 8px,
+      transparent 8px,
+      transparent 16px
+    );
+}
+
+[data-theme="americana"] .app-header {
+  background-color: #FAF7F0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom-color: rgba(30, 54, 104, 0.3);
+}
+
+[data-theme="americana"] .app-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 12px;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12' viewBox='0 0 48 12'%3E%3Cline x1='0' y1='1' x2='48' y2='1' stroke='%231E3668' stroke-width='0.8' stroke-opacity='0.75'/%3E%3Cpath d='M0 1 Q12 12.5 24 1 Z' fill='%231E3668' fill-opacity='0.09' stroke='%231E3668' stroke-width='0.85'/%3E%3Cpath d='M2 1.4 Q12 10.2 22 1.4' fill='none' stroke='%23C93B42' stroke-width='0.65' stroke-dasharray='1.6 1.2'/%3E%3Cpath d='M24 1 Q36 12.5 48 1 Z' fill='%23C93B42' fill-opacity='0.09' stroke='%23C93B42' stroke-width='0.85'/%3E%3Cpath d='M26 1.4 Q36 10.2 46 1.4' fill='none' stroke='%231E3668' stroke-width='0.65' stroke-dasharray='1.6 1.2'/%3E%3Cpolygon points='12,2.6 12.6,4.2 14.3,4.2 12.9,5.2 13.4,6.8 12,5.8 10.6,6.8 11.1,5.2 9.7,4.2 11.4,4.2' fill='%23C93B42'/%3E%3Cpolygon points='36,2.6 36.6,4.2 38.3,4.2 36.9,5.2 37.4,6.8 36,5.8 34.6,6.8 35.1,5.2 33.7,4.2 35.4,4.2' fill='%231E3668'/%3E%3Ccircle cx='24' cy='1.4' r='0.9' fill='%23D4A44C'/%3E%3Ccircle cx='0' cy='1.4' r='0.9' fill='%23D4A44C'/%3E%3Ccircle cx='48' cy='1.4' r='0.9' fill='%23D4A44C'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 48px 12px;
+  filter: drop-shadow(0 1px 1px rgba(27, 45, 82, 0.08));
+}
+
+[data-theme="americana"] .app-header-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-theme="americana"] .app-header-title::before,
+[data-theme="americana"] .app-header-title::after {
+  content: '★';
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #C93B42;
+  transform: translateY(-0.5px);
+}
+
+[data-theme="americana"] .today-card {
+  position: relative;
+}
+
+[data-theme="americana"] .today-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+[data-theme="americana"] .today-card::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px dashed rgba(201, 59, 66, 0.65);
+  border-radius: 11px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme="americana"] .today-card::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgba(30, 54, 104, 0.28);
+  border-radius: 9px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ==========================================================================
+   Holiday Theme 4 Decorative Details: Midnight Champagne (New Year's Only)
+   ========================================================================== */
+
+[data-theme="newyears"] .app-header {
+  border-bottom-color: rgba(223, 184, 100, 0.45);
+}
+
+[data-theme="newyears"] .app-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 12px;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12' viewBox='0 0 40 12'%3E%3Cline x1='0' y1='1' x2='40' y2='1' stroke='%23DFB864' stroke-width='0.9' stroke-opacity='0.85'/%3E%3Cpath d='M0 11.5 A20 10.5 0 0 1 40 11.5' fill='none' stroke='%23DFB864' stroke-width='0.9' transform='translate(0,12.5) scale(1,-1)'/%3E%3Cpath d='M7 11.5 A13 7 0 0 1 33 11.5' fill='none' stroke='%23DFB864' stroke-width='0.75' stroke-opacity='0.75' transform='translate(0,12.5) scale(1,-1)'/%3E%3Cg stroke='%23DFB864' stroke-width='0.65' stroke-opacity='0.7'%3E%3Cline x1='20' y1='1' x2='20' y2='11'/%3E%3Cline x1='20' y1='1' x2='12' y2='9.8'/%3E%3Cline x1='20' y1='1' x2='28' y2='9.8'/%3E%3Cline x1='20' y1='1' x2='6' y2='6.6'/%3E%3Cline x1='20' y1='1' x2='34' y2='6.6'/%3E%3C/g%3E%3Ccircle cx='20' cy='11' r='1.1' fill='%23DFB864'/%3E%3Ccircle cx='0' cy='1.4' r='0.9' fill='%23F5E2B3'/%3E%3Ccircle cx='40' cy='1.4' r='0.9' fill='%23F5E2B3'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 40px 12px;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+}
+
+[data-theme="newyears"] .today-card {
+  position: relative;
+}
+
+[data-theme="newyears"] .today-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+[data-theme="newyears"] .today-card::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid rgba(223, 184, 100, 0.45);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px #1D1D24, inset 0 0 0 3px rgba(223, 184, 100, 0.24);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme="newyears"] .today-card::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cpath d='M2 20 L2 2 L20 2' fill='none' stroke='%23DFB864' stroke-width='1.1'/%3E%3Cpath d='M6 16 L6 6 L16 6' fill='none' stroke='%23DFB864' stroke-width='0.85' stroke-opacity='0.8'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23DFB864' fill-opacity='0.35'/%3E%3Ccircle cx='12' cy='2' r='1' fill='%23F5E2B3'/%3E%3Ccircle cx='2' cy='12' r='1' fill='%23F5E2B3'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cg transform='translate(26,0) scale(-1,1)'%3E%3Cpath d='M2 20 L2 2 L20 2' fill='none' stroke='%23DFB864' stroke-width='1.1'/%3E%3Cpath d='M6 16 L6 6 L16 6' fill='none' stroke='%23DFB864' stroke-width='0.85' stroke-opacity='0.8'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23DFB864' fill-opacity='0.35'/%3E%3Ccircle cx='12' cy='2' r='1' fill='%23F5E2B3'/%3E%3Ccircle cx='2' cy='12' r='1' fill='%23F5E2B3'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cg transform='translate(0,26) scale(1,-1)'%3E%3Cpath d='M2 20 L2 2 L20 2' fill='none' stroke='%23DFB864' stroke-width='1.1'/%3E%3Cpath d='M6 16 L6 6 L16 6' fill='none' stroke='%23DFB864' stroke-width='0.85' stroke-opacity='0.8'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23DFB864' fill-opacity='0.35'/%3E%3Ccircle cx='12' cy='2' r='1' fill='%23F5E2B3'/%3E%3Ccircle cx='2' cy='12' r='1' fill='%23F5E2B3'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26'%3E%3Cg transform='translate(26,26) scale(-1,-1)'%3E%3Cpath d='M2 20 L2 2 L20 2' fill='none' stroke='%23DFB864' stroke-width='1.1'/%3E%3Cpath d='M6 16 L6 6 L16 6' fill='none' stroke='%23DFB864' stroke-width='0.85' stroke-opacity='0.8'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23DFB864' fill-opacity='0.35'/%3E%3Ccircle cx='12' cy='2' r='1' fill='%23F5E2B3'/%3E%3Ccircle cx='2' cy='12' r='1' fill='%23F5E2B3'/%3E%3C/g%3E%3C/svg%3E");
+  background-position: top left, top right, bottom left, bottom right;
+  background-repeat: no-repeat;
+  background-size: 26px 26px;
 }
 
 

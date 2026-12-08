@@ -20,7 +20,11 @@
             lavender: '#DAE2F5',
             espresso: '#1C1512',
             paper: '#EAE7E1',
-            ghibli: '#CCE0ED'
+            ghibli: '#CCE0ED',
+            christmas: '#14261C',
+            thanksgiving: '#EDE0D0',
+            americana: '#F3EFE6',
+            newyears: '#121216'
           };
           var lightThemes = {
             rose: true,
@@ -28,7 +32,9 @@
             tennis: true,
             lavender: true,
             paper: true,
-            ghibli: true
+            ghibli: true,
+            thanksgiving: true,
+            americana: true
           };
           var theme = localStorage.getItem('gfa.theme');
           if (!theme || !Object.prototype.hasOwnProperty.call(metaColors, theme)) {
