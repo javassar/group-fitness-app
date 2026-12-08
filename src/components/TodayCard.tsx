@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import type { DayLog, DayStatus } from '../data/types';
 import { formatDateLong, getCurrentWeekDates } from '../lib/dates';
@@ -7,12 +7,10 @@ import {
   getThemeCelebrationStyle,
   getThemeConfettiColors,
 } from '../lib/themes';
+import { fireSparkleBurst } from '../lib/sparkleBurst';
 
 const SPARKLE_STAR_PATH =
   'M50 0 Q59 41 100 50 Q59 59 50 100 Q41 59 0 50 Q41 41 50 0 Z';
-const SPARKLE_DIAMOND_PATH = 'M50 4 L76 50 L50 96 L24 50 Z';
-const SNOWFLAKE_CRYSTAL_PATH =
-  'M43 37.9 L45.8 26.4 L37.3 18.5 L38.3 13.9 L46.3 20.2 L50 2 L53.7 20.2 L61.7 13.9 L62.7 18.5 L54.2 26.4 L57 37.9 L68.4 34.6 L70.9 23.2 L75.4 21.8 L74 31.9 L91.6 26 L77.6 38.3 L87.2 42.1 L83.7 45.3 L72.6 41.8 L64 50 L72.6 58.2 L83.7 54.7 L87.2 57.9 L77.6 61.7 L91.6 74 L74 68.1 L75.4 78.2 L70.9 76.8 L68.4 65.4 L57 62.1 L54.2 73.6 L62.7 81.5 L61.7 86.1 L53.7 79.8 L50 98 L46.3 79.8 L38.3 86.1 L37.3 81.5 L45.8 73.6 L43 62.1 L31.6 65.4 L29.1 76.8 L24.6 78.2 L26 68.1 L8.4 74 L22.4 61.7 L12.8 57.9 L16.3 54.7 L27.4 58.2 L36 50 L27.4 41.8 L16.3 45.3 L12.8 42.1 L22.4 38.3 L8.4 26 L26 31.9 L24.6 21.8 L29.1 23.2 L31.6 34.6 Z';
 const CRESCENT_MOON_PATH =
   'M68 6 C34 10 14 30 14 50 C14 70 34 90 68 94 C44 82 36 66 36 50 C36 34 44 18 68 6 Z';
 const FIVE_POINT_STAR_PATH =
@@ -31,8 +29,6 @@ const SOLID_BUBBLE_PATH =
   'M50 14 C69.9 14 86 30.1 86 50 C86 69.9 69.9 86 50 86 C30.1 86 14 69.9 14 50 C14 30.1 30.1 14 50 14 Z';
 
 type CustomCelebrationKey =
-  | 'sparkles'
-  | 'snowflakes'
   | 'moons'
   | 'christmas'
   | 'thanksgiving'
@@ -61,18 +57,6 @@ const DEFAULT_BURSTS: CelebrationPreset['bursts'] = [
 ];
 
 const CELEBRATION_PRESETS: Record<CustomCelebrationKey, CelebrationPreset> = {
-  sparkles: {
-    filter:
-      'drop-shadow(0 0 4px rgba(217, 107, 136, 0.5)) drop-shadow(0 0 8px rgba(217, 168, 78, 0.3))',
-    shapePaths: [SPARKLE_STAR_PATH, SPARKLE_STAR_PATH, SPARKLE_DIAMOND_PATH],
-    bursts: DEFAULT_BURSTS,
-  },
-  snowflakes: {
-    filter:
-      'drop-shadow(0 0 4px rgba(76, 114, 184, 0.45)) drop-shadow(0 0 8px rgba(212, 162, 76, 0.25))',
-    shapePaths: [SNOWFLAKE_CRYSTAL_PATH, SNOWFLAKE_CRYSTAL_PATH, SPARKLE_STAR_PATH],
-    bursts: DEFAULT_BURSTS,
-  },
   moons: {
     filter:
       'drop-shadow(0 0 4px rgba(217, 180, 103, 0.55)) drop-shadow(0 0 8px rgba(155, 163, 194, 0.25))',
@@ -263,6 +247,7 @@ export function TodayCard({
   const [prevSavedNote, setPrevSavedNote] = useState(savedNote);
   const [prevStatus, setPrevStatus] = useState(currentStatus);
   const [prevDayPlan, setPrevDayPlan] = useState(dayPlan);
+  const workoutCircleRef = useRef<HTMLSpanElement | null>(null);
 
   // Reset draft note state when switching days, or sync when saved data changes externally
   if (selectedDate !== prevSelectedDate) {
@@ -315,7 +300,13 @@ export function TodayCard({
       const activeTheme = getActiveThemeId();
       const colors = getThemeConfettiColors(activeTheme);
       const style = getThemeCelebrationStyle(activeTheme);
-      if (style !== 'confetti') {
+      if (style === 'sparkles' || style === 'snowflakes') {
+        const rect = workoutCircleRef.current?.getBoundingClientRect();
+        const origin = rect
+          ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+          : undefined;
+        fireSparkleBurst(colors, origin, style === 'snowflakes' ? 'snowflake' : 'sparkle');
+      } else if (style !== 'confetti') {
         fireGlowCelebration(style, colors);
       } else {
         confetti({
@@ -508,7 +499,7 @@ export function TodayCard({
           disabled={isSaving}
           aria-pressed={currentStatus === 'worked_out'}
         >
-          <span className="btn-circle btn-workout-circle">
+          <span ref={workoutCircleRef} className="btn-circle btn-workout-circle">
             <CheckIcon size={30} />
           </span>
           <span className="btn-choice-label">Worked out</span>

@@ -6,12 +6,12 @@ export type ThemeId =
   | 'matcha'
   | 'espresso'
   | 'celestial'
-  | 'lavender'
   | 'paper'
   | 'countryclub'
-  | 'christmas'
-  | 'thanksgiving'
   | 'americana'
+  | 'thanksgiving'
+  | 'christmas'
+  |  'lavender'
   | 'newyears'
 ;
 
@@ -144,21 +144,6 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
     },
   },
   {
-    id: 'lavender',
-    name: 'Frost & Lace',
-    description: 'Pastel periwinkle & blush',
-    colorScheme: 'light',
-    metaThemeColor: '#DAE2F5',
-    confettiColors: ['#4C72B8', '#6B93D6', '#D4869E', '#D4A24C'],
-    preview: {
-      bg: '#DAE2F5',
-      card: '#FAFBFD',
-      accent: '#9DB4E8',
-      text: '#232E4D',
-      status: '#2B6E5C',
-    },
-  },
-  {
     id: 'paper',
     name: 'Paper & Ink',
     description: 'Crisp newsprint and editorial ink',
@@ -221,6 +206,21 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   },
 
   {
+    id: 'lavender',
+    name: 'Winter Snowfall',
+    description: 'Frosted blue & winter white',
+    colorScheme: 'light',
+    metaThemeColor: '#DAE2F5',
+    confettiColors: ['#4C72B8', '#6B93D6', '#f2f5ff', '#d7d4ff'],
+    preview: {
+      bg: '#DAE2F5',
+      card: '#FAFBFD',
+      accent: '#9DB4E8',
+      text: '#232E4D',
+      status: '#2B6E5C',
+    },
+  },
+  {
     id: 'christmas',
     name: 'Old Christmas',
     description: 'Balsam pine, ivory cream & cranberry',
@@ -261,11 +261,11 @@ export function isValidThemeId(value: unknown): value is ThemeId {
     value === 'matcha' ||
     value === 'espresso' ||
     value === 'celestial' ||
-    value === 'lavender' ||
     value === 'paper' ||
     value === 'countryclub' ||
     value === 'americana' ||
     value === 'thanksgiving' ||
+    value === 'lavender' ||
     value === 'christmas' ||
     value === 'newyears' 
   );
