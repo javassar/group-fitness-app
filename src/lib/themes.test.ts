@@ -11,7 +11,7 @@ import {
 } from './themes';
 
 describe('themes metadata and helpers', () => {
-  it('defines all nine expected themes with valid palettes', () => {
+  it('defines all ten expected themes with valid palettes', () => {
     expect(THEME_OPTIONS.map((t) => t.id)).toEqual([
       'default',
       'rose',
@@ -22,21 +22,23 @@ describe('themes metadata and helpers', () => {
       'lavender',
       'espresso',
       'paper',
+      'ghibli',
     ]);
     expect(getThemeOption('rose').colorScheme).toBe('light');
     expect(getThemeOption('matcha').colorScheme).toBe('light');
     expect(getThemeOption('tennis').colorScheme).toBe('light');
     expect(getThemeOption('lavender').colorScheme).toBe('light');
     expect(getThemeOption('paper').colorScheme).toBe('light');
+    expect(getThemeOption('ghibli').colorScheme).toBe('light');
     expect(getThemeOption('default').colorScheme).toBe('dark');
     expect(getThemeOption('volt').colorScheme).toBe('dark');
     expect(getThemeOption('celestial').colorScheme).toBe('dark');
     expect(getThemeOption('espresso').colorScheme).toBe('dark');
     expect(getThemeConfettiColors('volt')).toEqual(['#BFFF00', '#00F0FF', '#E6E633', '#FFFFFF']);
     expect(getThemeConfettiColors('matcha')).not.toContain('#C4573B');
-    expect(getThemeConfettiColors('lavender')).not.toContain('#C2466B');
-    expect(getThemeConfettiColors('lavender')).not.toContain('#C94456');
+    expect(getThemeConfettiColors('lavender')).not.toContain('#C24354');
     expect(getThemeConfettiColors('paper')).not.toContain('#C9342B');
+    expect(getThemeConfettiColors('ghibli')).not.toContain('#9E2B3B');
   });
 
   it('validates theme ids strictly', () => {
@@ -49,6 +51,8 @@ describe('themes metadata and helpers', () => {
     expect(isValidThemeId('lavender')).toBe(true);
     expect(isValidThemeId('espresso')).toBe(true);
     expect(isValidThemeId('paper')).toBe(true);
+    expect(isValidThemeId('ghibli')).toBe(true);
+    expect(isValidThemeId('ghibli2')).toBe(false);
     expect(isValidThemeId('light')).toBe(false);
     expect(isValidThemeId(null)).toBe(false);
     expect(isValidThemeId(undefined)).toBe(false);
@@ -156,10 +160,22 @@ describe('theme storage and DOM application', () => {
     expect(mockMetaContent).toBe('#121629');
     expect(getActiveThemeId()).toBe('celestial');
 
+    applyTheme('lavender');
+    expect(mockDataset.theme).toBe('lavender');
+    expect(mockStyle.colorScheme).toBe('light');
+    expect(mockMetaContent).toBe('#DAE2F5');
+    expect(getActiveThemeId()).toBe('lavender');
+
     applyTheme('paper');
     expect(mockDataset.theme).toBe('paper');
     expect(mockStyle.colorScheme).toBe('light');
     expect(mockMetaContent).toBe('#EAE7E1');
     expect(getActiveThemeId()).toBe('paper');
+
+    applyTheme('ghibli');
+    expect(mockDataset.theme).toBe('ghibli');
+    expect(mockStyle.colorScheme).toBe('light');
+    expect(mockMetaContent).toBe('#CCE0ED');
+    expect(getActiveThemeId()).toBe('ghibli');
   });
 });
