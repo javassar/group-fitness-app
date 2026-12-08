@@ -10,16 +10,33 @@
     <script>
       (function () {
         try {
+          var metaColors = {
+            default: '#120809',
+            rose: '#F9DCE3',
+            volt: '#18181B',
+            matcha: '#EFECE4',
+            celestial: '#121629',
+            tennis: '#F3F1EC',
+            lavender: '#E8E4F2',
+            espresso: '#1C1512',
+            paper: '#EAE7E1'
+          };
+          var lightThemes = {
+            rose: true,
+            matcha: true,
+            tennis: true,
+            lavender: true,
+            paper: true
+          };
           var theme = localStorage.getItem('gfa.theme');
-          if (theme !== 'rose' && theme !== 'volt') theme = 'default';
+          if (!theme || !Object.prototype.hasOwnProperty.call(metaColors, theme)) {
+            theme = 'default';
+          }
           document.documentElement.dataset.theme = theme;
-          document.documentElement.style.colorScheme = theme === 'rose' ? 'light' : 'dark';
+          document.documentElement.style.colorScheme = lightThemes[theme] ? 'light' : 'dark';
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) {
-            meta.setAttribute(
-              'content',
-              theme === 'rose' ? '#F9DCE3' : theme === 'volt' ? '#18181B' : '#120809'
-            );
+            meta.setAttribute('content', metaColors[theme]);
           }
         } catch (e) {}
       })();

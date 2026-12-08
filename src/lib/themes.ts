@@ -1,4 +1,13 @@
-export type ThemeId = 'default' | 'rose' | 'volt';
+export type ThemeId =
+  | 'default'
+  | 'rose'
+  | 'volt'
+  | 'matcha'
+  | 'celestial'
+  | 'tennis'
+  | 'lavender'
+  | 'espresso'
+  | 'paper';
 
 export interface ThemePreviewPalette {
   bg: string;
@@ -27,7 +36,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
     description: 'Deep oxblood and burgundy',
     colorScheme: 'dark',
     metaThemeColor: '#120809',
-    confettiColors: ['#AD2831', '#800E13', '#F5EBE6', '#D97706'],
+    confettiColors: ['#AD2831', '#800E13', '#F5EBE6', '#E8C167'],
     preview: {
       bg: '#120809',
       card: '#1E0B0F',
@@ -66,10 +75,110 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
       status: '#00F0FF',
     },
   },
+  {
+    id: 'matcha',
+    name: 'Matcha & Oat Milk',
+    description: 'Warm oat milk and creamy matcha',
+    colorScheme: 'light',
+    metaThemeColor: '#EFECE4',
+    confettiColors: ['#6F8F62', '#2E6B47', '#9CB491', '#FAF8F3'],
+    preview: {
+      bg: '#EFECE4',
+      card: '#FAF8F3',
+      accent: '#6F8F62',
+      text: '#2D312B',
+      status: '#2E6B47',
+    },
+  },
+  {
+    id: 'celestial',
+    name: 'Midnight Celestial',
+    description: 'Indigo twilight and antique gold',
+    colorScheme: 'dark',
+    metaThemeColor: '#121629',
+    confettiColors: ['#D9B467', '#5FB38E', '#9BA3C2', '#F4F1EA'],
+    preview: {
+      bg: '#121629',
+      card: '#1C223D',
+      accent: '#D9B467',
+      text: '#F4F1EA',
+      status: '#5FB38E',
+    },
+  },
+  {
+    id: 'tennis',
+    name: 'Retro Tennis Club',
+    description: 'Chalk white, forest green & gold',
+    colorScheme: 'light',
+    metaThemeColor: '#F3F1EC',
+    confettiColors: ['#1B4D3E', '#D4A359', '#1F7A4C', '#FFFFFF'],
+    preview: {
+      bg: '#F3F1EC',
+      card: '#FFFFFF',
+      accent: '#1B4D3E',
+      text: '#1A2E26',
+      status: '#1F7A4C',
+    },
+  },
+  {
+    id: 'lavender',
+    name: 'Lavender Fog',
+    description: 'Misty lilac and soft periwinkle',
+    colorScheme: 'light',
+    metaThemeColor: '#E8E4F2',
+    confettiColors: ['#8B7EC8', '#487A68', '#B6ABD9', '#FAF9FD'],
+    preview: {
+      bg: '#E8E4F2',
+      card: '#FAF9FD',
+      accent: '#8B7EC8',
+      text: '#352F44',
+      status: '#487A68',
+    },
+  },
+  {
+    id: 'espresso',
+    name: 'Espresso & Terracotta',
+    description: 'Roasted mocha and desert clay',
+    colorScheme: 'dark',
+    metaThemeColor: '#1C1512',
+    confettiColors: ['#D47555', '#7AA36F', '#F5EDE6', '#A8968A'],
+    preview: {
+      bg: '#1C1512',
+      card: '#2A201B',
+      accent: '#D47555',
+      text: '#F5EDE6',
+      status: '#7AA36F',
+    },
+  },
+  {
+    id: 'paper',
+    name: 'Paper & Ink',
+    description: 'Crisp newsprint and editorial ink',
+    colorScheme: 'light',
+    metaThemeColor: '#EAE7E1',
+    confettiColors: ['#1A1A1A', '#246B3B', '#666666', '#FFFFFF'],
+    preview: {
+      bg: '#EAE7E1',
+      card: '#FFFFFF',
+      accent: '#1A1A1A',
+      text: '#1A1A1A',
+      status: '#246B3B',
+    },
+  },
 ];
 
 export function isValidThemeId(value: unknown): value is ThemeId {
-  return value === 'default' || value === 'rose' || value === 'volt';
+  return (
+    value === 'default' ||
+    value === 'rose' ||
+    value === 'volt' ||
+    value === 'matcha' ||
+    value === 'celestial' ||
+    value === 'tennis' ||
+    value === 'lavender' ||
+    value === 'espresso' ||
+    value === 'paper'
+  );
 }
 
 export function getThemeOption(theme: ThemeId): ThemeOption {

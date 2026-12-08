@@ -28,39 +28,41 @@ export function ThemeCard({ theme, onSelectTheme }: ThemeCardProps) {
                 className={`theme-option-btn ${isActive ? 'is-active' : ''}`}
                 onClick={() => onSelectTheme(option.id)}
               >
-                <span
-                  className="theme-swatch-card"
-                  style={{ backgroundColor: option.preview.bg }}
-                  aria-hidden="true"
-                >
+                <span className="theme-option-header">
                   <span
-                    className="theme-swatch-inner"
-                    style={{ backgroundColor: option.preview.card }}
+                    className="theme-swatch-card"
+                    style={{ backgroundColor: option.preview.bg }}
+                    aria-hidden="true"
                   >
-                    <span className="theme-swatch-top">
+                    <span
+                      className="theme-swatch-inner"
+                      style={{ backgroundColor: option.preview.card }}
+                    >
+                      <span className="theme-swatch-top">
+                        <span
+                          className="theme-swatch-line"
+                          style={{ backgroundColor: option.preview.text }}
+                        />
+                        <span
+                          className="theme-swatch-dot"
+                          style={{ backgroundColor: option.preview.status }}
+                        />
+                      </span>
                       <span
-                        className="theme-swatch-line"
-                        style={{ backgroundColor: option.preview.text }}
-                      />
-                      <span
-                        className="theme-swatch-dot"
-                        style={{ backgroundColor: option.preview.status }}
+                        className="theme-swatch-bar"
+                        style={{ backgroundColor: option.preview.accent }}
                       />
                     </span>
-                    <span
-                      className="theme-swatch-bar"
-                      style={{ backgroundColor: option.preview.accent }}
-                    />
+                  </span>
+
+                  <span className="theme-option-check" aria-hidden="true">
+                    {isActive && <CheckIcon size={12} />}
                   </span>
                 </span>
 
                 <span className="theme-option-text">
                   <span className="theme-option-name">{option.name}</span>
                   <span className="theme-option-desc">{option.description}</span>
-                </span>
-
-                <span className="theme-option-check" aria-hidden="true">
-                  {isActive && <CheckIcon size={13} />}
                 </span>
               </button>
             );
