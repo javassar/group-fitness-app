@@ -24,9 +24,9 @@ import {
 } from './themes';
 
 describe('themes metadata and helpers', () => {
-  it('defines all fifteen expected themes with valid palettes', () => {
+  it('defines all sixteen expected themes with valid palettes', () => {
     const ids = THEME_OPTIONS.map((t) => t.id);
-    expect(ids).toHaveLength(15);
+    expect(ids).toHaveLength(16);
     expect(new Set(ids)).toEqual(
       new Set([
         'default',
@@ -39,6 +39,7 @@ describe('themes metadata and helpers', () => {
         'lavender',
         'paper',
         'countryclub',
+        'valentines',
         'halloween',
         'christmas',
         'thanksgiving',
@@ -78,19 +79,22 @@ describe('themes metadata and helpers', () => {
     expect(getThemeCelebrationStyle('default')).toBe('confetti');
   });
 
-  it('defines the five seasonal holiday themes with expected color schemes, palettes, and celebrations', () => {
+  it('defines the six seasonal holiday themes with expected color schemes, palettes, and celebrations', () => {
+    expect(getThemeOption('valentines').colorScheme).toBe('light');
     expect(getThemeOption('christmas').colorScheme).toBe('dark');
     expect(getThemeOption('halloween').colorScheme).toBe('dark');
     expect(getThemeOption('thanksgiving').colorScheme).toBe('light');
     expect(getThemeOption('americana').colorScheme).toBe('light');
     expect(getThemeOption('newyears').colorScheme).toBe('dark');
 
+    expect(getThemeCelebrationStyle('valentines')).toBe('valentines');
     expect(getThemeCelebrationStyle('christmas')).toBe('christmas');
     expect(getThemeCelebrationStyle('halloween')).toBe('halloween');
     expect(getThemeCelebrationStyle('thanksgiving')).toBe('thanksgiving');
     expect(getThemeCelebrationStyle('americana')).toBe('americana');
     expect(getThemeCelebrationStyle('newyears')).toBe('newyears');
 
+    expect(getThemeConfettiColors('valentines')).toEqual(['#C93452', '#EE8CA3', '#9E2B44', '#D99B78']);
     expect(getThemeConfettiColors('christmas')).toEqual(['#D4A84F', '#B8293D', '#1E6B43', '#FAF6EE']);
     expect(getThemeConfettiColors('halloween')).toEqual(['#E86F2C', '#B5A6DB', '#E0A43B', '#49B87E']);
     expect(getThemeConfettiColors('thanksgiving')).toEqual(['#C85A28', '#D49A3A', '#B83232', '#7A442A']);
@@ -101,6 +105,7 @@ describe('themes metadata and helpers', () => {
   it('groups seasonal themes separately in calendar order', () => {
     const { primary, seasonal } = getGroupedThemeOptions();
     expect(seasonal.map((t) => t.id)).toEqual([
+      'valentines',
       'americana',
       'halloween',
       'thanksgiving',
@@ -123,6 +128,7 @@ describe('themes metadata and helpers', () => {
     expect(isValidThemeId('matcha')).toBe(true);
     expect(isValidThemeId('celestial')).toBe(true);
     expect(isValidThemeId('countryclub')).toBe(true);
+    expect(isValidThemeId('valentines')).toBe(true);
     expect(isValidThemeId('lavender')).toBe(true);
     expect(isValidThemeId('espresso')).toBe(true);
     expect(isValidThemeId('paper')).toBe(true);
@@ -287,9 +293,23 @@ describe('theme storage and DOM application', () => {
     expect(mockStyle.colorScheme).toBe('dark');
     expect(mockMetaContent).toBe('#14111A');
     expect(getActiveThemeId()).toBe('halloween');
+
+    applyTheme('valentines');
+    expect(mockDataset.theme).toBe('valentines');
+    expect(mockStyle.colorScheme).toBe('light');
+    expect(mockMetaContent).toBe('#F8DCE3');
+    expect(getActiveThemeId()).toBe('valentines');
   });
 
   it('overrides user theme on requested holidays and restores their saved theme afterward', () => {
+    expect(getHolidayThemeOverride(new Date(2026, 1, 13))).toBeNull();
+    expect(getHolidayThemeOverride(new Date(2026, 1, 14))).toEqual({
+      key: '2026-valentines',
+      label: "Valentine's Day",
+      theme: 'valentines',
+    });
+    expect(getHolidayThemeOverride(new Date(2026, 1, 15))).toBeNull();
+
     expect(getHolidayThemeOverride(new Date(2026, 6, 3))).toBeNull();
     expect(getHolidayThemeOverride(new Date(2026, 6, 4))).toEqual({
       key: '2026-americana',
@@ -374,6 +394,27 @@ describe('theme storage and DOM application', () => {
   });
 
   it('offers monthly early opt-in that stays active until the holiday ends while keeping auto-takeover on dismissal', () => {
+    expect(getUpcomingHolidayOffer(new Date(2026, 0, 31))).toBeNull();
+    expect(getUpcomingHolidayOffer(new Date(2026, 1, 1))).toMatchObject({
+      key: '2026-valentines',
+      theme: 'valentines',
+    });
+    expect(getUpcomingHolidayOffer(new Date(2026, 1, 13))).toMatchObject({
+      key: '2026-valentines',
+      theme: 'valentines',
+    });
+    expect(getUpcomingHolidayOffer(new Date(2026, 1, 14))).toBeNull();
+
+    // Valentine early opt-in stays on through Feb 14 and reverts Feb 15.
+    setStoredTheme('rose');
+    const feb1 = new Date(2026, 1, 1);
+    const febOffer = getActiveHolidayOfferPrompt(feb1);
+    expect(febOffer?.key).toBe('2026-valentines');
+    setEarlyHolidayOptIn(febOffer!.key, true);
+    expect(resolveEffectiveTheme(feb1)).toBe('valentines');
+    expect(resolveEffectiveTheme(new Date(2026, 1, 14))).toBe('valentines');
+    expect(resolveEffectiveTheme(new Date(2026, 1, 15))).toBe('rose');
+
     expect(getUpcomingHolidayOffer(new Date(2026, 5, 30))).toBeNull();
     expect(getUpcomingHolidayOffer(new Date(2026, 6, 1))).toMatchObject({
       key: '2026-americana',

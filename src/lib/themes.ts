@@ -8,6 +8,7 @@ export type ThemeId =
   | 'celestial'
   | 'paper'
   | 'countryclub'
+  | 'valentines'
   | 'americana'
   | 'halloween'
   | 'thanksgiving'
@@ -177,6 +178,22 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   },
 
   {
+    id: 'valentines',
+    name: 'Sweetheart Lace',
+    description: 'Cherry red, blush tulle & doily hearts',
+    colorScheme: 'light',
+    metaThemeColor: '#F8DCE3',
+    confettiColors: ['#C93452', '#EE8CA3', '#9E2B44', '#D99B78'],
+    preview: {
+      bg: '#F8DCE3',
+      card: '#FFFBF7',
+      accent: '#C93452',
+      text: '#4A1C2A',
+      status: '#2E6F52',
+    },
+  },
+
+  {
     id: 'americana',
     name: 'Fourth of July',
     description: 'Vintage Americana cream, cherry, and navy',
@@ -280,6 +297,7 @@ export function isValidThemeId(value: unknown): value is ThemeId {
     value === 'celestial' ||
     value === 'paper' ||
     value === 'countryclub' ||
+    value === 'valentines' ||
     value === 'americana' ||
     value === 'halloween' ||
     value === 'thanksgiving' ||
@@ -290,6 +308,7 @@ export function isValidThemeId(value: unknown): value is ThemeId {
 }
 
 export const SEASONAL_THEME_IDS: readonly ThemeId[] = [
+  'valentines',
   'americana',
   'halloween',
   'thanksgiving',
@@ -322,6 +341,7 @@ export type CelebrationStyle =
   | 'sparkles'
   | 'snowflakes'
   | 'moons'
+  | 'valentines'
   | 'americana'
   | 'halloween'
   | 'thanksgiving'
@@ -332,6 +352,7 @@ export function getThemeCelebrationStyle(theme: ThemeId): CelebrationStyle {
   if (theme === 'rose') return 'sparkles';
   if (theme === 'lavender') return 'snowflakes';
   if (theme === 'celestial') return 'moons';
+  if (theme === 'valentines') return 'valentines';
   if (theme === 'christmas') return 'christmas';
   if (theme === 'halloween') return 'halloween';
   if (theme === 'thanksgiving') return 'thanksgiving';
@@ -364,6 +385,10 @@ export function getHolidayThemeOverride(now: Date = new Date()): HolidayThemeOve
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
   const day = now.getDate();
+
+  if (month === 2 && day === 14) {
+    return { key: `${year}-valentines`, label: "Valentine's Day", theme: 'valentines' };
+  }
 
   if (month === 7 && day === 4) {
     return { key: `${year}-americana`, label: 'Fourth of July', theme: 'americana' };
@@ -398,6 +423,15 @@ export function getUpcomingHolidayOffer(now: Date = new Date()): HolidayOffer | 
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
   const day = now.getDate();
+
+  if (month === 2 && day >= 1 && day < 14) {
+    return {
+      key: `${year}-valentines`,
+      label: "Valentine's Day",
+      endLabel: "Valentine's Day",
+      theme: 'valentines',
+    };
+  }
 
   if (month === 7 && day >= 1 && day < 4) {
     return {

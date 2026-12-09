@@ -2338,6 +2338,162 @@
   --shadow-segment-active: 0 0 10px rgba(232, 111, 44, 0.25);
 }
 
+/* ==========================================================================
+   Holiday Theme 6: Sweetheart Lace (Valentine's Day Light Theme)
+   ========================================================================== */
+[data-theme="valentines"] {
+  color-scheme: light;
+
+  --bg-app: #F8DCE3;
+  --bg-page-gradient: #F8DCE3;
+  --bg-header: #F8DCE3;
+  --bg-card: #FFFBF7;
+  --bg-card-hover: #FDF2F5;
+  --bg-card-muted: #FCECF0;
+  --btn-circle-bg: #FCECF0;
+  --btn-circle-border: #EBC0CB;
+  --btn-circle-color: #8C5263;
+  --workout-selected-bg: #C93452;
+  --workout-selected-border: #9E2B44;
+  --rest-selected-bg: #F6DCE3;
+  --rest-selected-border: #9E2B44;
+  --rest-selected-color: #4A1C2A;
+  --bg-surface-sunken: #FCECF0;
+  --bg-track: #FCECF0;
+  --bg-input: #FCECF0;
+  --bg-input-alt: #FCECF0;
+  --bg-day-editor: #FDF3F6;
+  --bg-demo-banner: #F2CCD6;
+  --bg-dock: rgba(255, 251, 247, 0.94);
+  --bg-backdrop: rgba(74, 28, 42, 0.4);
+  --bg-today-row: rgba(201, 52, 82, 0.08);
+
+  --border-color: #EBC0CB;
+  --border-subtle: rgba(235, 192, 203, 0.78);
+  --border-divider: #F5DCE2;
+  --border-strong: #DFA3B2;
+  --border-hover: #C93452;
+  --border-self: #C93452;
+  --border-self-hover: #9E2B44;
+  --border-pill: #EBC0CB;
+  --border-dock: #E5A4B4;
+  --banner-accent-border: #C93452;
+
+  --text-main: #4A1C2A;
+  --text-muted: #8C5263;
+  --text-eyebrow: #9E2B44;
+  --text-dim: #9C6978;
+  --text-on-accent: #FFFBF7;
+  --text-on-status: #FFFBF7;
+  --badge-accent-text: #4A1C2A;
+  --self-badge-bg: #C93452;
+  --self-badge-text: #FFFBF7;
+  --self-badge-border: #9E2B44;
+  --text-accent: #C93452;
+  --text-plan-label: #C93452;
+  --text-link-hover: #9E2B44;
+  --text-reset: #C93452;
+  --text-clear: #8C5263;
+  --text-saved-btn: #8C5263;
+  --text-unlogged-dash: #9C6978;
+
+  --accent-color: #C93452;
+  --accent-hover: #B02B46;
+  --accent-bright: #9E2B44;
+  --accent-border: #9E2B44;
+  --accent-light: #FBE3E9;
+  --accent-light-hover: #F7D1DB;
+  --accent-tint-hover: rgba(201, 52, 82, 0.14);
+  --accent-tint-soft: rgba(201, 52, 82, 0.09);
+  --accent-glow: 0 4px 14px rgba(201, 52, 82, 0.24);
+  --accent-glow-strong: 0 6px 18px rgba(201, 52, 82, 0.34);
+  --focus-ring: 0 0 0 2px rgba(201, 52, 82, 0.36);
+  --focus-ring-soft: 0 0 0 2px rgba(238, 140, 163, 0.42);
+
+  --success-color: #C93452;
+  --success-bg: #FBE3E9;
+  --success-border: #E5A4B4;
+  --success-text: #89b393;
+  --status-ontrack: #89b393;
+  --status-ontrack-bg: transparent;
+  --status-ontrack-border: transparent;
+  --status-behind: #C92A3E;
+  --status-behind-bg: transparent;
+  --status-behind-border: transparent;
+  --status-met: #9E2B44;
+  --status-met-bg: transparent;
+  --status-met-border: transparent;
+  --status-pill-padding: 0;
+  --status-pill-radius: 0;
+  --status-paused: #8C5263;
+  --status-paused-bg: #FCECF0;
+  --status-paused-border: #E5A4B4;
+
+  --rest-color: #4A1C2A;
+  --rest-bg: #F6DCE3;
+  --rest-border: #DFA3B2;
+
+  --unlogged-color: #9E2B44;
+  --unlogged-bg: #FFFBF7;
+  --unlogged-border: #C93452;
+
+  --danger-color: #C92A3E;
+  --danger-bg: #FCE6E9;
+  --danger-border: #E5A4B0;
+
+  --progress-fill: linear-gradient(90deg, #EE8CA3 0%, #C93452 100%);
+  --progress-glow: none;
+  --progress-tick: #D99B78;
+  --progress-tick-shadow: 0 0 0 1px rgba(255, 251, 247, 0.95);
+
+  --dot-worked-bg: #89b393; /* 89b393 */
+  --dot-worked-glow: 0 0 6px rgba(78, 126, 99, 0.35);
+  --dot-rest-bg: #E3BAC5;
+  --dot-missed-bg: rgba(140, 82, 99, 0.14);
+  --dot-missed-border: #D9A7B5;
+  --dot-open-border: #E5A4B4;
+  --dot-pulse-low: 0 0 0 2px rgba(78, 126, 99, 0.25);
+  --dot-pulse-mid: 0 0 0 3px rgba(78, 126, 99, 0.4);
+  --dot-pulse-high: 0 0 0 5px rgba(78, 126, 99, 0.56);
+
+  --mini-dot-worked-glow: 0 0 4px rgba(78, 126, 99, 0.3);
+  --mini-dot-missed: rgba(140, 82, 99, 0.26);
+  --mini-dot-open-border: rgba(140, 82, 99, 0.42);
+  --mini-dot-paused: #D99B78;
+  --mini-dot-today-outline: #C93452;
+  --mini-dots-hover: rgba(74, 28, 42, 0.06);
+
+  --ledger-dot-unlogged: #FCECF0;
+  --ledger-dot-paused-bg: #FBE3E9;
+  --ledger-dot-paused-border: #E5A4B4;
+
+  --btn-save-disabled-bg: #FCECF0;
+  --btn-save-disabled-border: #EBC0CB;
+  --btn-save-disabled-text: #9C6978;
+
+  --badge-pace-text: #9E2B44;
+  --badge-pace-bg: #FBE3E9;
+  --badge-pace-border: #E5A4B4;
+  --badge-pace-hover-bg: #C93452;
+  --badge-pace-hover-text: #FFFBF7;
+  --badge-pace-hover-border: #9E2B44;
+
+  --shadow-card: 0 6px 18px rgba(92, 28, 46, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-screen-card: 0 8px 24px rgba(92, 28, 46, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-row: 0 4px 12px rgba(92, 28, 46, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --shadow-self: 0 6px 18px rgba(201, 52, 82, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-banner: 0 4px 14px rgba(92, 28, 46, 0.08);
+  --shadow-modal: 0 16px 36px rgba(74, 28, 42, 0.18);
+  --shadow-dock: 0 8px 24px rgba(92, 28, 46, 0.14);
+  --shadow-track: inset 0 1px 2px rgba(92, 28, 46, 0.1);
+  --shadow-circle: 0 3px 10px rgba(92, 28, 46, 0.08);
+  --shadow-circle-rest: inset 0 2px 5px rgba(92, 28, 46, 0.12);
+  --shadow-pill: 0 1px 2px rgba(92, 28, 46, 0.06);
+  --shadow-pill-active: 0 2px 8px rgba(201, 52, 82, 0.25);
+  --shadow-review: 0 2px 8px rgba(201, 52, 82, 0.25);
+  --shadow-segment-active: 0 1px 4px rgba(201, 52, 82, 0.22);
+}
+
 /* Reset and Global Styles */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -3221,6 +3377,10 @@ select {
   align-items: center;
   gap: 6px;
   min-height: 44px;
+}
+
+.candy-stamp {
+  display: none;
 }
 
 .btn-circle {
@@ -6139,10 +6299,361 @@ select {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ghost-burst-item {
+  .ghost-burst-item,
+  .heart-burst-item {
     animation: none;
     display: none;
   }
+}
+
+.heart-burst-item {
+  position: fixed;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(158, 43, 68, 0.28));
+  animation-name: ghostFloatUp;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+/* ==========================================================================
+   Holiday Theme 6 Decorative Details: Sweetheart Lace (Valentine's Only)
+   ========================================================================== */
+
+[data-theme="valentines"] body,
+[data-theme="valentines"] .app-layout {
+  background-color: var(--bg-app);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cg fill='%23FFFBF7' fill-opacity='0.35'%3E%3Ccircle cx='10' cy='10' r='1.1'/%3E%3Ccircle cx='32' cy='28' r='1'/%3E%3Ccircle cx='22' cy='38' r='0.9'/%3E%3Ccircle cx='38' cy='8' r='0.9'/%3E%3Cpath d='M32 14.5 C32 13.4 31 12.6 30 12.6 C29.3 12.6 28.7 13 28.4 13.6 C28.1 13 27.5 12.6 26.8 12.6 C25.8 12.6 24.8 13.4 24.8 14.5 C24.8 16 26.6 17.3 28.4 18.8 C30.2 17.3 32 16 32 14.5 Z'/%3E%3Cpath d='M16 29.5 C16 28.7 15.3 28.1 14.5 28.1 C14 28.1 13.5 28.4 13.3 28.8 C13.1 28.4 12.6 28.1 12.1 28.1 C11.3 28.1 10.6 28.7 10.6 29.5 C10.6 30.6 12 31.6 13.3 32.7 C14.6 31.6 16 30.6 16 29.5 Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 44px 44px;
+}
+
+[data-theme="valentines"] .app-header {
+  border-bottom-color: rgba(232, 176, 191, 0.78);
+}
+
+[data-theme="valentines"] .app-main {
+  padding-top: 22px;
+}
+
+[data-theme="valentines"] .app-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 20px;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='20' viewBox='0 0 36 20'%3E%3Cdefs%3E%3CclipPath id='strip-val'%3E%3Cpath d='M0 3.5 L36 3.5 L36 12 Q18 22.5 0 12 Z'/%3E%3C/clipPath%3E%3C/defs%3E%3Crect x='0' y='0' width='36' height='3.5' fill='%23FFFBF7'/%3E%3Cline x1='0' y1='3.5' x2='36' y2='3.5' stroke='%23E8B0BF' stroke-width='0.65'/%3E%3Ccircle cx='6' cy='1.75' r='0.6' fill='%23E49DB0' fill-opacity='0.75'/%3E%3Ccircle cx='18' cy='1.75' r='0.6' fill='%23E49DB0' fill-opacity='0.75'/%3E%3Ccircle cx='30' cy='1.75' r='0.6' fill='%23E49DB0' fill-opacity='0.75'/%3E%3Cg clip-path='url(%23strip-val)'%3E%3Cpath d='M0 3.5 L36 3.5 L36 12 Q18 22.5 0 12 Z' fill='%23FFFBF7' fill-opacity='0.64'/%3E%3Cg stroke='%23FFFFFF' stroke-opacity='0.82' stroke-width='0.65'%3E%3Cline x1='-18' y1='3' x2='-3' y2='18'/%3E%3Cline x1='-12' y1='3' x2='3' y2='18'/%3E%3Cline x1='-6' y1='3' x2='9' y2='18'/%3E%3Cline x1='0' y1='3' x2='15' y2='18'/%3E%3Cline x1='6' y1='3' x2='21' y2='18'/%3E%3Cline x1='12' y1='3' x2='27' y2='18'/%3E%3Cline x1='18' y1='3' x2='33' y2='18'/%3E%3Cline x1='24' y1='3' x2='39' y2='18'/%3E%3Cline x1='30' y1='3' x2='45' y2='18'/%3E%3Cline x1='36' y1='3' x2='51' y2='18'/%3E%3Cline x1='0' y1='3' x2='-15' y2='18'/%3E%3Cline x1='6' y1='3' x2='-9' y2='18'/%3E%3Cline x1='12' y1='3' x2='-3' y2='18'/%3E%3Cline x1='18' y1='3' x2='3' y2='18'/%3E%3Cline x1='24' y1='3' x2='9' y2='18'/%3E%3Cline x1='30' y1='3' x2='15' y2='18'/%3E%3Cline x1='36' y1='3' x2='21' y2='18'/%3E%3Cline x1='42' y1='3' x2='27' y2='18'/%3E%3Cline x1='48' y1='3' x2='33' y2='18'/%3E%3Cline x1='54' y1='3' x2='39' y2='18'/%3E%3C/g%3E%3Cline x1='0' y1='8.2' x2='36' y2='8.2' stroke='%23FFFBF7' stroke-width='1.1' stroke-opacity='0.92'/%3E%3Cline x1='0' y1='8.2' x2='36' y2='8.2' stroke='%23E8B0BF' stroke-width='0.45' stroke-dasharray='1.5 1.5'/%3E%3C/g%3E%3Ccircle cx='0' cy='8.2' r='1.1' fill='%23FFFBF7' stroke='%23E49DB0' stroke-width='0.45'/%3E%3Ccircle cx='9' cy='8.2' r='1.0' fill='%23F8DCE3' stroke='%23E49DB0' stroke-width='0.45'/%3E%3Ccircle cx='27' cy='8.2' r='1.0' fill='%23F8DCE3' stroke='%23E49DB0' stroke-width='0.45'/%3E%3Ccircle cx='36' cy='8.2' r='1.1' fill='%23FFFBF7' stroke='%23E49DB0' stroke-width='0.45'/%3E%3Cpath d='M0 12 Q18 22.5 36 12' fill='none' stroke='%23FFFBF7' stroke-width='1.8'/%3E%3Cpath d='M0 12 Q18 22.5 36 12' fill='none' stroke='%23E49DB0' stroke-width='0.6'/%3E%3Cg fill='%23FFFBF7' stroke='%23E49DB0' stroke-width='0.45'%3E%3Ccircle cx='4.5' cy='14.9' r='0.85'/%3E%3Ccircle cx='9' cy='16.6' r='0.9'/%3E%3Ccircle cx='13.5' cy='17.6' r='0.9'/%3E%3Ccircle cx='18' cy='18' r='0.95'/%3E%3Ccircle cx='22.5' cy='17.6' r='0.9'/%3E%3Ccircle cx='27' cy='16.6' r='0.9'/%3E%3Ccircle cx='31.5' cy='14.9' r='0.85'/%3E%3C/g%3E%3Cpath d='M18 13.0 C15.8 11.4 14.2 10.0 14.2 8.4 C14.2 7.2 15.1 6.4 16.2 6.4 C17.0 6.4 17.6 6.85 18 7.55 C18.4 6.85 19.0 6.4 19.8 6.4 C20.9 6.4 21.8 7.2 21.8 8.4 C21.8 10.0 20.2 11.4 18 13.0 Z' fill='%23F8DCE3' stroke='%23E49DB0' stroke-width='0.6'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 36px 20px;
+  filter: drop-shadow(0 1px 1px rgba(92, 28, 46, 0.08));
+}
+
+[data-theme="valentines"] .today-card {
+  position: relative;
+}
+
+[data-theme="valentines"] .today-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+[data-theme="valentines"] .today-card::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #E8B0BF;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 2px #FFFBF7, inset 0 0 0 3px rgba(232, 176, 191, 0.52);
+  pointer-events: none;
+  z-index: 0;
+}
+
+[data-theme="valentines"] .today-card::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M3 20 C3 10 10 3 20 3' fill='none' stroke='%23E49DB0' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M5 13 C7 8 11 6 15 5' fill='none' stroke='%23E49DB0' stroke-width='0.8' stroke-linecap='round'/%3E%3Cpath d='M9 11 C7.4 9.7 6.2 8.6 6.2 7.4 C6.2 6.5 6.9 5.9 7.7 5.9 C8.2 5.9 8.7 6.2 9 6.7 C9.3 6.2 9.8 5.9 10.3 5.9 C11.1 5.9 11.8 6.5 11.8 7.4 C11.8 8.6 10.6 9.7 9 11 Z' fill='%23EE8CA3' fill-opacity='0.68' stroke='%23C93452' stroke-width='0.55'/%3E%3Ccircle cx='15' cy='5' r='1' fill='%23E49DB0'/%3E%3Ccircle cx='5' cy='15' r='1' fill='%23E49DB0'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg transform='translate(28,0) scale(-1,1)'%3E%3Cpath d='M3 20 C3 10 10 3 20 3' fill='none' stroke='%23E49DB0' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M5 13 C7 8 11 6 15 5' fill='none' stroke='%23E49DB0' stroke-width='0.8' stroke-linecap='round'/%3E%3Cpath d='M9 11 C7.4 9.7 6.2 8.6 6.2 7.4 C6.2 6.5 6.9 5.9 7.7 5.9 C8.2 5.9 8.7 6.2 9 6.7 C9.3 6.2 9.8 5.9 10.3 5.9 C11.1 5.9 11.8 6.5 11.8 7.4 C11.8 8.6 10.6 9.7 9 11 Z' fill='%23EE8CA3' fill-opacity='0.68' stroke='%23C93452' stroke-width='0.55'/%3E%3Ccircle cx='15' cy='5' r='1' fill='%23E49DB0'/%3E%3Ccircle cx='5' cy='15' r='1' fill='%23E49DB0'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg transform='translate(0,28) scale(1,-1)'%3E%3Cpath d='M3 20 C3 10 10 3 20 3' fill='none' stroke='%23E49DB0' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M5 13 C7 8 11 6 15 5' fill='none' stroke='%23E49DB0' stroke-width='0.8' stroke-linecap='round'/%3E%3Cpath d='M9 11 C7.4 9.7 6.2 8.6 6.2 7.4 C6.2 6.5 6.9 5.9 7.7 5.9 C8.2 5.9 8.7 6.2 9 6.7 C9.3 6.2 9.8 5.9 10.3 5.9 C11.1 5.9 11.8 6.5 11.8 7.4 C11.8 8.6 10.6 9.7 9 11 Z' fill='%23EE8CA3' fill-opacity='0.68' stroke='%23C93452' stroke-width='0.55'/%3E%3Ccircle cx='15' cy='5' r='1' fill='%23E49DB0'/%3E%3Ccircle cx='5' cy='15' r='1' fill='%23E49DB0'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg transform='translate(28,28) scale(-1,-1)'%3E%3Cpath d='M3 20 C3 10 10 3 20 3' fill='none' stroke='%23E49DB0' stroke-width='1' stroke-linecap='round'/%3E%3Cpath d='M5 13 C7 8 11 6 15 5' fill='none' stroke='%23E49DB0' stroke-width='0.8' stroke-linecap='round'/%3E%3Cpath d='M9 11 C7.4 9.7 6.2 8.6 6.2 7.4 C6.2 6.5 6.9 5.9 7.7 5.9 C8.2 5.9 8.7 6.2 9 6.7 C9.3 6.2 9.8 5.9 10.3 5.9 C11.1 5.9 11.8 6.5 11.8 7.4 C11.8 8.6 10.6 9.7 9 11 Z' fill='%23EE8CA3' fill-opacity='0.68' stroke='%23C93452' stroke-width='0.55'/%3E%3Ccircle cx='15' cy='5' r='1' fill='%23E49DB0'/%3E%3Ccircle cx='5' cy='15' r='1' fill='%23E49DB0'/%3E%3C/g%3E%3C/svg%3E");
+  background-position: top left, top right, bottom left, bottom right;
+  background-repeat: no-repeat;
+  background-size: 28px 28px;
+}
+
+[data-theme="valentines"] .today-actions {
+  gap: 24px;
+  margin: 4px 0 2px;
+}
+
+[data-theme="valentines"] .btn-choice {
+  position: relative;
+  gap: 0;
+}
+
+[data-theme="valentines"] .btn-choice:focus-visible .btn-circle {
+  outline: 2px solid #C93452;
+  outline-offset: 4px;
+  border-radius: 18px;
+}
+
+[data-theme="valentines"] .btn-choice-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+[data-theme="valentines"] .btn-circle {
+  position: relative;
+  width: 98px;
+  height: 92px;
+  border-radius: 0;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  filter: drop-shadow(0 5px 7px rgba(92, 28, 46, 0.14));
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+[data-theme="valentines"] .btn-circle svg {
+  display: none;
+}
+
+[data-theme="valentines"] .candy-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-bottom: 14px;
+  font-family: var(--font-sans);
+  font-size: 0.625rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  color: #C92A4B;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+
+[data-theme="valentines"] .btn-no-workout .candy-stamp {
+  font-size: 0.5625rem;
+  letter-spacing: 0.04em;
+}
+
+[data-theme="valentines"] .btn-choice:hover:not(:disabled) .btn-circle {
+  transform: translateY(-1px);
+}
+
+[data-theme="valentines"] .btn-workout-circle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 94'%3E%3Cdefs%3E%3CradialGradient id='pink-chalk' cx='36%25' cy='28%25' r='70%25'%3E%3Cstop offset='0%25' stop-color='%23FDD7E2'/%3E%3Cstop offset='55%25' stop-color='%23F9C2D1'/%3E%3Cstop offset='100%25' stop-color='%23F1AEBF'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M50 22 C43 10 22 8 11 19 C2 28 3 47 14 59 C26 72 41 81 50 88 C59 81 74 72 86 59 C97 47 98 28 89 19 C78 8 57 10 50 22 Z' fill='%23D27F98'/%3E%3Cpath d='M50 17 C43 5 22 3 11 14 C2 23 3 42 14 54 C26 67 41 76 50 83 C59 76 74 67 86 54 C97 42 98 23 89 14 C78 3 57 5 50 17 Z' fill='url(%23pink-chalk)' stroke='%23E398AE' stroke-width='2.4'/%3E%3Cpath d='M13 24 C14 14 27 8 39 11' fill='none' stroke='%23FFFFFF' stroke-opacity='0.5' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M87 24 C86 15 74 9 63 11' fill='none' stroke='%23FFFFFF' stroke-opacity='0.38' stroke-width='1.1' stroke-linecap='round'/%3E%3Cg fill='%23FFFFFF' fill-opacity='0.26'%3E%3Ccircle cx='24' cy='22' r='0.9'/%3E%3Ccircle cx='72' cy='26' r='0.8'/%3E%3Ccircle cx='32' cy='58' r='0.8'/%3E%3Ccircle cx='66' cy='54' r='0.9'/%3E%3Ccircle cx='48' cy='68' r='0.75'/%3E%3C/g%3E%3Cg fill='%239E2B44' fill-opacity='0.06'%3E%3Ccircle cx='28' cy='46' r='0.8'/%3E%3Ccircle cx='74' cy='40' r='0.8'/%3E%3Ccircle cx='52' cy='26' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+[data-theme="valentines"] .btn-no-workout-circle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 94'%3E%3Cdefs%3E%3CradialGradient id='lilac-chalk' cx='36%25' cy='28%25' r='70%25'%3E%3Cstop offset='0%25' stop-color='%23EAE0F8'/%3E%3Cstop offset='55%25' stop-color='%23DFCEF2'/%3E%3Cstop offset='100%25' stop-color='%23CEB8E8'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M50 22 C43 10 22 8 11 19 C2 28 3 47 14 59 C26 72 41 81 50 88 C59 81 74 72 86 59 C97 47 98 28 89 19 C78 8 57 10 50 22 Z' fill='%23A68BC9'/%3E%3Cpath d='M50 17 C43 5 22 3 11 14 C2 23 3 42 14 54 C26 67 41 76 50 83 C59 76 74 67 86 54 C97 42 98 23 89 14 C78 3 57 5 50 17 Z' fill='url(%23lilac-chalk)' stroke='%23BBA3D9' stroke-width='2.4'/%3E%3Cpath d='M13 24 C14 14 27 8 39 11' fill='none' stroke='%23FFFFFF' stroke-opacity='0.52' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M87 24 C86 15 74 9 63 11' fill='none' stroke='%23FFFFFF' stroke-opacity='0.4' stroke-width='1.1' stroke-linecap='round'/%3E%3Cg fill='%23FFFFFF' fill-opacity='0.28'%3E%3Ccircle cx='24' cy='22' r='0.9'/%3E%3Ccircle cx='72' cy='26' r='0.8'/%3E%3Ccircle cx='32' cy='58' r='0.8'/%3E%3Ccircle cx='66' cy='54' r='0.9'/%3E%3Ccircle cx='48' cy='68' r='0.75'/%3E%3C/g%3E%3Cg fill='%235B2E8A' fill-opacity='0.06'%3E%3Ccircle cx='28' cy='46' r='0.8'/%3E%3Ccircle cx='74' cy='40' r='0.8'/%3E%3Ccircle cx='52' cy='26' r='0.7'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+[data-theme="valentines"] .btn-workout.is-selected .btn-workout-circle,
+[data-theme="valentines"] .btn-no-workout.is-selected .btn-no-workout-circle {
+  background-color: transparent;
+  box-shadow: none;
+  transform: translateY(2px);
+}
+
+[data-theme="valentines"] .btn-workout.is-selected:hover:not(:disabled) .btn-workout-circle,
+[data-theme="valentines"] .btn-no-workout.is-selected:hover:not(:disabled) .btn-no-workout-circle {
+  transform: translateY(2px);
+}
+
+[data-theme="valentines"] .btn-workout.is-selected .btn-workout-circle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 94'%3E%3Cdefs%3E%3CradialGradient id='pink-chalk-sel' cx='36%25' cy='28%25' r='70%25'%3E%3Cstop offset='0%25' stop-color='%23F7B6C8'/%3E%3Cstop offset='60%25' stop-color='%23F29BB3'/%3E%3Cstop offset='100%25' stop-color='%23E3809C'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M50 19.5 C43 7.5 22 5.5 11 16.5 C2 25.5 3 44.5 14 56.5 C26 69.5 41 78.5 50 85.5 C59 78.5 74 69.5 86 56.5 C97 44.5 98 25.5 89 16.5 C78 5.5 57 7.5 50 19.5 Z' fill='%23C76885'/%3E%3Cpath d='M50 17 C43 5 22 3 11 14 C2 23 3 42 14 54 C26 67 41 76 50 83 C59 76 74 67 86 54 C97 42 98 23 89 14 C78 3 57 5 50 17 Z' fill='url(%23pink-chalk-sel)' stroke='%23C93452' stroke-width='1.5'/%3E%3Cpath d='M13 24 C14 14 27 8 39 11' fill='none' stroke='%23FFFFFF' stroke-opacity='0.42' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 8px rgba(201, 52, 82, 0.35)) drop-shadow(0 2px 4px rgba(92, 28, 46, 0.16));
+}
+
+[data-theme="valentines"] .btn-workout.is-selected .candy-stamp {
+  color: #8F1632;
+}
+
+[data-theme="valentines"] .btn-no-workout.is-selected .btn-no-workout-circle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 94'%3E%3Cdefs%3E%3CradialGradient id='lilac-chalk-sel' cx='36%25' cy='28%25' r='70%25'%3E%3Cstop offset='0%25' stop-color='%23D8C5F3'/%3E%3Cstop offset='60%25' stop-color='%23C9B0EB'/%3E%3Cstop offset='100%25' stop-color='%23B496DF'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M50 19.5 C43 7.5 22 5.5 11 16.5 C2 25.5 3 44.5 14 56.5 C26 69.5 41 78.5 50 85.5 C59 78.5 74 69.5 86 56.5 C97 44.5 98 25.5 89 16.5 C78 5.5 57 7.5 50 19.5 Z' fill='%239172C2'/%3E%3Cpath d='M50 17 C43 5 22 3 11 14 C2 23 3 42 14 54 C26 67 41 76 50 83 C59 76 74 67 86 54 C97 42 98 23 89 14 C78 3 57 5 50 17 Z' fill='url(%23lilac-chalk-sel)' stroke='%23C93452' stroke-width='1.5'/%3E%3Cpath d='M13 24 C14 14 27 8 39 11' fill='none' stroke='%23FFFFFF' stroke-opacity='0.44' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 8px rgba(201, 52, 82, 0.32)) drop-shadow(0 2px 4px rgba(92, 28, 46, 0.16));
+}
+
+[data-theme="valentines"] .btn-no-workout.is-selected .candy-stamp {
+  color: #5B2E8A;
+}
+
+[data-theme="valentines"] .week-day-col {
+  justify-content: flex-start;
+  padding-top: 7px;
+  padding-bottom: 4px;
+  gap: 6px;
+}
+
+[data-theme="valentines"] .week-dot {
+  width: 13px;
+  height: 12px;
+  border-radius: 0;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+
+[data-theme="valentines"] .week-dot.is-completed {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 20.5 L10.55 19.2 C5.4 14.5 2 11.4 2 7.6 C2 4.5 4.4 2.1 7.5 2.1 C9.24 2.1 10.9 2.9 12 4.2 C13.1 2.9 14.76 2.1 16.5 2.1 C19.6 2.1 22 4.5 22 7.6 C22 11.4 18.6 14.5 13.45 19.2 Z' fill='%2389b393' stroke='%233A634C' stroke-width='1.1'/%3E%3Cpath d='M5.8 6.4 C6.2 4.9 7.4 4.3 8.6 4.6' fill='none' stroke='%23FFFBF7' stroke-opacity='0.72' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 4px rgba(78, 126, 99, 0.42));
+}
+
+[data-theme="valentines"] .week-dot.is-completed.today-pulse {
+  box-shadow: none;
+  animation: valentinesHeartPulse 2.4s infinite ease-in-out;
+}
+
+@keyframes valentinesHeartPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 3px rgba(78, 126, 99, 0.35));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 6px rgba(78, 126, 99, 0.62));
+    transform: scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="valentines"] .week-dot.is-completed.today-pulse {
+    animation: none;
+    filter: drop-shadow(0 0 4px rgba(78, 126, 99, 0.42));
+    transform: none;
+  }
+}
+
+[data-theme="valentines"] .week-dot.is-rest {
+  background-color: transparent;
+  border: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 20.5 L10.55 19.2 C5.4 14.5 2 11.4 2 7.6 C2 4.5 4.4 2.1 7.5 2.1 C9.24 2.1 10.9 2.9 12 4.2 C13.1 2.9 14.76 2.1 16.5 2.1 C19.6 2.1 22 4.5 22 7.6 C22 11.4 18.6 14.5 13.45 19.2 Z' fill='%23EE8CA3' stroke='%239E2B44' stroke-width='1.4'/%3E%3C/svg%3E");
+  opacity: 0.72;
+}
+
+[data-theme="valentines"] .week-dot.is-missed {
+  background-color: transparent;
+  border: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 20.5 L10.55 19.2 C5.4 14.5 2 11.4 2 7.6 C2 4.5 4.4 2.1 7.5 2.1 C9.24 2.1 10.9 2.9 12 4.2 C13.1 2.9 14.76 2.1 16.5 2.1 C19.6 2.1 22 4.5 22 7.6 C22 11.4 18.6 14.5 13.45 19.2 Z' fill='%23F3D5DD' stroke='%23C48697' stroke-width='1.6'/%3E%3C/svg%3E");
+}
+
+[data-theme="valentines"] .week-dot.is-future {
+  background-color: transparent;
+  border: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 20.5 L10.55 19.2 C5.4 14.5 2 11.4 2 7.6 C2 4.5 4.4 2.1 7.5 2.1 C9.24 2.1 10.9 2.9 12 4.2 C13.1 2.9 14.76 2.1 16.5 2.1 C19.6 2.1 22 4.5 22 7.6 C22 11.4 18.6 14.5 13.45 19.2 Z' fill='none' stroke='%23D495A7' stroke-width='1.9'/%3E%3C/svg%3E");
+  opacity: 0.92;
+}
+
+[data-theme="valentines"] .week-day-col.is-selected {
+  background-color: rgba(201, 52, 82, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(201, 52, 82, 0.22);
+}
+
+[data-theme="valentines"] .week-day-col.is-selected .week-day-label {
+  background-color: #C93452;
+  color: #FFFBF7;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+
+[data-theme="valentines"] .stats-week-slot {
+  width: 10px;
+  height: 10px;
+}
+
+[data-theme="valentines"] .stats-week-dot.is-worked_out,
+[data-theme="valentines"] .stats-week-dot.is-missed,
+[data-theme="valentines"] .stats-week-dot.is-open {
+  width: 10px;
+  height: 9px;
+  border-radius: 0;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+
+[data-theme="valentines"] .stats-week-dot.is-worked_out {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 20.5 L10.55 19.2 C5.4 14.5 2 11.4 2 7.6 C2 4.5 4.4 2.1 7.5 2.1 C9.24 2.1 10.9 2.9 12 4.2 C13.1 2.9 14.76 2.1 16.5 2.1 C19.6 2.1 22 4.5 22 7.6 C22 11.4 18.6 14.5 13.45 19.2 Z' fill='%2389b393'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 3px rgba(78, 126, 99, 0.35));
+}
+
+[data-theme="valentines"] .stats-week-dot.is-missed {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 20.5 L10.55 19.2 C5.4 14.5 2 11.4 2 7.6 C2 4.5 4.4 2.1 7.5 2.1 C9.24 2.1 10.9 2.9 12 4.2 C13.1 2.9 14.76 2.1 16.5 2.1 C19.6 2.1 22 4.5 22 7.6 C22 11.4 18.6 14.5 13.45 19.2 Z' fill='%238C5263' fill-opacity='0.28'/%3E%3C/svg%3E");
+}
+
+[data-theme="valentines"] .stats-week-dot.is-open {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 20.5 L10.55 19.2 C5.4 14.5 2 11.4 2 7.6 C2 4.5 4.4 2.1 7.5 2.1 C9.24 2.1 10.9 2.9 12 4.2 C13.1 2.9 14.76 2.1 16.5 2.1 C19.6 2.1 22 4.5 22 7.6 C22 11.4 18.6 14.5 13.45 19.2 Z' fill='none' stroke='%238C5263' stroke-opacity='0.52' stroke-width='2.1'/%3E%3C/svg%3E");
+}
+
+[data-theme="valentines"] .status-dot {
+  width: 9px;
+  height: 8px;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+
+[data-theme="valentines"] .status-dot.worked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 20.5 L10.55 19.2 C5.4 14.5 2 11.4 2 7.6 C2 4.5 4.4 2.1 7.5 2.1 C9.24 2.1 10.9 2.9 12 4.2 C13.1 2.9 14.76 2.1 16.5 2.1 C19.6 2.1 22 4.5 22 7.6 C22 11.4 18.6 14.5 13.45 19.2 Z' fill='%2389b393'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 3px rgba(78, 126, 99, 0.35));
+}
+
+[data-theme="valentines"] .status-dot.rest {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 20.5 L10.55 19.2 C5.4 14.5 2 11.4 2 7.6 C2 4.5 4.4 2.1 7.5 2.1 C9.24 2.1 10.9 2.9 12 4.2 C13.1 2.9 14.76 2.1 16.5 2.1 C19.6 2.1 22 4.5 22 7.6 C22 11.4 18.6 14.5 13.45 19.2 Z' fill='%23E3BAC5'/%3E%3C/svg%3E");
+}
+
+[data-theme="valentines"] .today-date-arrow {
+  position: relative;
+  width: 40px;
+  height: 38px;
+}
+
+[data-theme="valentines"] .today-date-arrow svg {
+  display: none;
+}
+
+[data-theme="valentines"] .today-date-arrow::after {
+  content: '';
+  width: 36px;
+  height: 34px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cpath d='M12 15.5 C7.5 10 3.5 10.5 3.8 13.2 C4 15 7 16 11 17 C6.2 17.4 4.5 19.4 6.4 21 C8.2 22 11 19.8 13 18 Z' fill='%23EE8CA3' stroke='%239E2B44' stroke-width='0.9' stroke-linejoin='round'/%3E%3Ccircle cx='14' cy='6.4' r='1.8' fill='%239E2B44'/%3E%3Ccircle cx='16' cy='10.2' r='3.8' fill='%239E2B44'/%3E%3Cpath d='M13.5 13.5 C12.5 16.5 12.2 20 13 22.5 L17.2 22.2 C18 19.5 17.8 16 16.8 13.5 Z' fill='%239E2B44'/%3E%3Cpath d='M16 21.5 L18.5 28.5 M13.2 21.5 L8.2 26.2 M16.5 15.8 L23.5 15.8 M14 15.8 L11.4 13.8 L14.5 16' fill='none' stroke='%239E2B44' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M21 8 C26 12 26 20 21 24' fill='none' stroke='%239E2B44' stroke-width='1.8' stroke-linecap='round'/%3E%3Cpath d='M21 8 L15 16 L21 24' fill='none' stroke='%238C5263' stroke-width='0.9'/%3E%3Cline x1='13.5' y1='16' x2='28.8' y2='16' stroke='%239E2B44' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M14 16 L11.5 13.8 M14 16 L11.5 18.2' fill='none' stroke='%239E2B44' stroke-width='1.1' stroke-linecap='round'/%3E%3Cpath d='M34.6 16 L29.5 12.2 C27.8 11 26.2 12.4 26.8 14.2 C27.1 15 27.9 15.6 28.6 16 C27.9 16.4 27.1 17 26.8 17.8 C26.2 19.6 27.8 21 29.5 19.8 Z' fill='%23C93452' stroke='%239E2B44' stroke-width='0.7'/%3E%3C/svg%3E");
+}
+
+[data-theme="valentines"] .today-date-arrow:first-of-type::after {
+  transform: scaleX(-1);
 }
 
 

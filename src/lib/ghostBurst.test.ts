@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGhostConfigs, fireGhostBurst, GHOST_COLORS } from './ghostBurst';
+import {
+  createGhostConfigs,
+  createHeartConfigs,
+  fireGhostBurst,
+  fireHeartBurst,
+  GHOST_COLORS,
+  HEART_SIZES_PX,
+} from './ghostBurst';
 
 describe('ghostBurst', () => {
   it('spawns 8-12 ghosts from the button coordinates that scale up past the top edge', () => {
@@ -21,6 +28,19 @@ describe('ghostBurst', () => {
     }
   });
 
+  it('creates 14-24px Valentine hearts rising upward and outward from the button', () => {
+    const colors = ['#C93452', '#EE8CA3', '#9E2B44', '#D99B78'];
+    const configs = createHeartConfigs(400, 800, colors, { x: 145, y: 310 });
+    expect(configs.length).toBeGreaterThanOrEqual(12);
+    for (const cfg of configs) {
+      expect(HEART_SIZES_PX).toContain(cfg.sizePx);
+      expect(cfg.sizePx).toBeGreaterThanOrEqual(14);
+      expect(cfg.sizePx).toBeLessThanOrEqual(24);
+      expect(cfg.rise).toBeLessThan(-180);
+      expect(colors).toContain(cfg.color);
+    }
+  });
+
   it('skips spawning DOM elements when prefers-reduced-motion: reduce is active', () => {
     const createElement = vi.fn();
     vi.stubGlobal('window', {
@@ -29,6 +49,7 @@ describe('ghostBurst', () => {
     vi.stubGlobal('document', { createElement });
 
     fireGhostBurst({ x: 145, y: 310 });
+    fireHeartBurst(['#C93452'], { x: 145, y: 310 });
     expect(createElement).not.toHaveBeenCalled();
 
     vi.unstubAllGlobals();

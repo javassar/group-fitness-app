@@ -8,7 +8,7 @@ import {
   getThemeConfettiColors,
 } from '../lib/themes';
 import { fireSparkleBurst } from '../lib/sparkleBurst';
-import { fireGhostBurst } from '../lib/ghostBurst';
+import { fireGhostBurst, fireHeartBurst } from '../lib/ghostBurst';
 
 const SPARKLE_STAR_PATH =
   'M50 0 Q59 41 100 50 Q59 59 50 100 Q41 59 0 50 Q41 41 50 0 Z';
@@ -301,13 +301,20 @@ export function TodayCard({
       const activeTheme = getActiveThemeId();
       const colors = getThemeConfettiColors(activeTheme);
       const style = getThemeCelebrationStyle(activeTheme);
-      if (style === 'sparkles' || style === 'snowflakes' || style === 'halloween') {
+      if (
+        style === 'sparkles' ||
+        style === 'snowflakes' ||
+        style === 'halloween' ||
+        style === 'valentines'
+      ) {
         const rect = workoutCircleRef.current?.getBoundingClientRect();
         const origin = rect
           ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
           : undefined;
         if (style === 'halloween') {
           fireGhostBurst(origin);
+        } else if (style === 'valentines') {
+          fireHeartBurst(colors, origin);
         } else {
           fireSparkleBurst(colors, origin, style === 'snowflakes' ? 'snowflake' : 'sparkle');
         }
@@ -506,6 +513,10 @@ export function TodayCard({
         >
           <span ref={workoutCircleRef} className="btn-circle btn-workout-circle">
             <CheckIcon size={30} />
+            <span className="candy-stamp" aria-hidden="true">
+              <span>WORKED</span>
+              <span>OUT</span>
+            </span>
           </span>
           <span className="btn-choice-label">Worked out</span>
         </button>
@@ -519,6 +530,10 @@ export function TodayCard({
         >
           <span className="btn-circle btn-no-workout-circle">
             <XIcon size={30} />
+            <span className="candy-stamp" aria-hidden="true">
+              <span>NO WORKOUT</span>
+              {isToday && <span>TODAY</span>}
+            </span>
           </span>
           <span className="btn-choice-label">
             {isToday ? 'No workout today' : 'No workout'}

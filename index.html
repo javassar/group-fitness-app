@@ -25,7 +25,8 @@
             thanksgiving: '#EDE0D0',
             americana: '#F3EFE6',
             newyears: '#121216',
-            halloween: '#14111A'
+            halloween: '#14111A',
+            valentines: '#F8DCE3'
           };
           var lightThemes = {
             rose: true,
@@ -35,7 +36,8 @@
             paper: true,
             ghibli: true,
             thanksgiving: true,
-            americana: true
+            americana: true,
+            valentines: true
           };
           function getThanksgivingDay(y) {
             var nov1 = new Date(y, 10, 1).getDay();
@@ -45,6 +47,9 @@
             var y = now.getFullYear();
             var m = now.getMonth() + 1;
             var d = now.getDate();
+            if (m === 2 && d === 14) {
+              return { key: y + '-valentines', theme: 'valentines' };
+            }
             if (m === 7 && d === 4) {
               return { key: y + '-americana', theme: 'americana' };
             }
@@ -67,6 +72,7 @@
             var y = now.getFullYear();
             var m = now.getMonth() + 1;
             var d = now.getDate();
+            if (m === 2 && d >= 1 && d < 14) return { key: y + '-valentines', theme: 'valentines' };
             if (m === 7 && d >= 1 && d < 4) return { key: y + '-americana', theme: 'americana' };
             if (m === 10 && d >= 1 && d < 30) return { key: y + '-halloween', theme: 'halloween' };
             if (m === 11 && d >= 1 && d < getThanksgivingDay(y)) return { key: y + '-thanksgiving', theme: 'thanksgiving' };
