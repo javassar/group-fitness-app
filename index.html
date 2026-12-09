@@ -22,7 +22,7 @@
             paper: '#EAE7E1',
             ghibli: '#CCE0ED',
             christmas: '#14261C',
-            thanksgiving: '#EDE0D0',
+            thanksgiving: '#3A1F13',
             americana: '#F3EFE6',
             newyears: '#121216',
             halloween: '#14111A',
@@ -35,7 +35,6 @@
             lavender: true,
             paper: true,
             ghibli: true,
-            thanksgiving: true,
             americana: true,
             valentines: true
           };
@@ -62,6 +61,9 @@
             if (m === 12 && (d === 24 || d === 25)) {
               return { key: y + '-christmas', theme: 'christmas' };
             }
+            if (m === 12 && d >= 26 && d <= 30) {
+              return { key: y + '-lavender', theme: 'lavender' };
+            }
             if ((m === 12 && d === 31) || (m === 1 && d === 1)) {
               var nyYear = m === 12 ? y + 1 : y;
               return { key: nyYear + '-newyears', theme: 'newyears' };
@@ -77,7 +79,6 @@
             if (m === 10 && d >= 1 && d < 30) return { key: y + '-halloween', theme: 'halloween' };
             if (m === 11 && d >= 1 && d < getThanksgivingDay(y)) return { key: y + '-thanksgiving', theme: 'thanksgiving' };
             if (m === 12 && d >= 1 && d < 24) return { key: y + '-christmas', theme: 'christmas' };
-            if (m === 12 && d >= 26 && d < 31) return { key: (y + 1) + '-newyears', theme: 'newyears' };
             return null;
           }
           var storedTheme = localStorage.getItem('gfa.theme');

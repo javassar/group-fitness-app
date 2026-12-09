@@ -179,8 +179,8 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
 
   {
     id: 'valentines',
-    name: 'Sweetheart Lace',
-    description: 'Cherry red, blush tulle & doily hearts',
+    name: `Valentine's Day`,
+    description: 'Reds, pinks, creams, lace & hearts',
     colorScheme: 'light',
     metaThemeColor: '#F8DCE3',
     confettiColors: ['#C93452', '#EE8CA3', '#9E2B44', '#D99B78'],
@@ -210,7 +210,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   },
   {
     id: 'halloween',
-    name: 'Spooky Midnight',
+    name: 'Halloween',
     description: 'Raven plum, cobwebs & jack-o-lantern',
     colorScheme: 'dark',
     metaThemeColor: '#14111A',
@@ -226,16 +226,16 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'thanksgiving',
     name: 'Thanksgiving',
-    description: 'Spiced oat, pumpkin & maple gold',
-    colorScheme: 'light',
-    metaThemeColor: '#EDE0D0',
-    confettiColors: ['#C85A28', '#D49A3A', '#B83232', '#7A442A'],
+    description: 'Roasted chestnut, butter cream & golden acorns',
+    colorScheme: 'dark',
+    metaThemeColor: '#3A1F13',
+    confettiColors: ['#C85A28', '#D49129', '#A62B2B', '#854122'],
     preview: {
-      bg: '#EDE0D0',
-      card: '#FDF9F3',
+      bg: '#3A1F13',
+      card: '#FFFBF3',
       accent: '#C85A28',
-      text: '#362419',
-      status: '#386E48',
+      text: '#2D160A',
+      status: '#3B7347',
     },
   },
 
@@ -406,6 +406,10 @@ export function getHolidayThemeOverride(now: Date = new Date()): HolidayThemeOve
     return { key: `${year}-christmas`, label: 'Christmas', theme: 'christmas' };
   }
 
+  if (month === 12 && day >= 26 && day <= 30) {
+    return { key: `${year}-lavender`, label: 'Winter Snowfall', theme: 'lavender' };
+  }
+
   if ((month === 12 && day === 31) || (month === 1 && day === 1)) {
     // Keep Dec 31 and Jan 1 under the same occurrence key (named after New Year's Day).
     const newYearsYear = month === 12 ? year + 1 : year;
@@ -417,7 +421,7 @@ export function getHolidayThemeOverride(now: Date = new Date()): HolidayThemeOve
 
 /**
  * Returns an upcoming holiday early opt-in offer from the start of its month
- * (or Dec 26 for New Year's after Christmas) until the day auto-takeover begins.
+ * until the day auto-takeover begins.
  */
 export function getUpcomingHolidayOffer(now: Date = new Date()): HolidayOffer | null {
   const year = now.getFullYear();
@@ -466,15 +470,6 @@ export function getUpcomingHolidayOffer(now: Date = new Date()): HolidayOffer | 
       label: 'Christmas',
       endLabel: 'Christmas Day',
       theme: 'christmas',
-    };
-  }
-
-  if (month === 12 && day >= 26 && day < 31) {
-    return {
-      key: `${year + 1}-newyears`,
-      label: "New Year's",
-      endLabel: "New Year's Day",
-      theme: 'newyears',
     };
   }
 

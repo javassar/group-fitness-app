@@ -1,4 +1,5 @@
 export const SPARKLE_SIZES_PX = [18, 14, 19, 15, 14, 14, 12, 13] as const;
+export const LEAF_SIZES_PX = [19, 23, 18, 22, 20, 24, 17, 21] as const;
 export const SPARKLE_DURATION_MS = 1800;
 const SPARKLE_CENTER_GLEAM_COLOR = '#FFF8F2';
 const SPARKLE_CENTER_GLEAM_OPACITY = 0.8;
@@ -6,7 +7,24 @@ const FRAME_MS = 1000 / 40;
 const VELOCITY_DECAY = 0.9;
 const GRAVITY_PX_PER_FRAME = 0.8;
 
-export type FlatBurstShape = 'sparkle' | 'snowflake';
+export type FlatBurstShape =
+  | 'sparkle'
+  | 'snowflake'
+  | 'mapleLeaf'
+  | 'oakLeaf'
+  | 'acorn'
+  | 'pieSlice';
+export type FlatBurstMode = FlatBurstShape | 'leaves' | 'harvest';
+const HARVEST_SHAPE_SEQUENCE: readonly FlatBurstShape[] = [
+  'mapleLeaf',
+  'oakLeaf',
+  'acorn',
+  'pieSlice',
+  'mapleLeaf',
+  'oakLeaf',
+  'acorn',
+  'mapleLeaf',
+];
 
 export interface SparkleOrigin {
   x: number;
@@ -62,7 +80,7 @@ export function createSparkleParticles(
   bornAt: number,
   random: () => number = Math.random,
   origin?: SparkleOrigin,
-  shape: FlatBurstShape = 'sparkle',
+  shape: FlatBurstMode = 'sparkle',
 ): SparkleParticle[] {
   const palette = colors.length > 0 ? colors : ['#D4B483'];
   const originX = origin ? origin.x : viewportWidth * 0.5;
@@ -71,6 +89,14 @@ export function createSparkleParticles(
     { count: 28, spreadDeg: 90, baseVelocity: 38 },
     { count: 20, spreadDeg: 70, baseVelocity: 46 },
   ];
+  const isHarvest =
+    shape === 'harvest' ||
+    shape === 'leaves' ||
+    shape === 'mapleLeaf' ||
+    shape === 'oakLeaf' ||
+    shape === 'acorn' ||
+    shape === 'pieSlice';
+  const sizePool = isHarvest ? LEAF_SIZES_PX : SPARKLE_SIZES_PX;
 
   const particles: SparkleParticle[] = [];
   let index = 0;
@@ -81,18 +107,29 @@ export function createSparkleParticles(
       const launchAngle = -Math.PI / 2 + (random() * 2 - 1) * halfSpreadRad;
       const velocity = wave.baseVelocity * (0.35 + random() * 0.75);
       const clockwise = index % 2 === 0;
+      const spinRange = isHarvest ? 160 + random() * 90 : 310 + random() * 80;
       const spinMagnitude = clockwise
-        ? 320 + random() * 90
-        : -(310 + random() * 80);
+        ? isHarvest
+          ? spinRange
+          : 320 + random() * 90
+        : -spinRange;
+      const resolvedShape: FlatBurstShape =
+        shape === 'harvest'
+          ? HARVEST_SHAPE_SEQUENCE[index % HARVEST_SHAPE_SEQUENCE.length]
+          : shape === 'leaves'
+            ? index % 2 === 0
+              ? 'mapleLeaf'
+              : 'oakLeaf'
+            : shape;
 
       particles.push({
         x: originX,
         y: originY,
         vx: Math.cos(launchAngle) * velocity,
         vy: Math.sin(launchAngle) * velocity,
-        size: SPARKLE_SIZES_PX[index % SPARKLE_SIZES_PX.length],
+        size: sizePool[index % sizePool.length],
         color: palette[Math.floor(random() * palette.length)],
-        shape,
+        shape: resolvedShape,
         startAngleDeg: random() * 360,
         spinDeg: spinMagnitude,
         bornAt,
@@ -156,7 +193,109 @@ function drawSnowflakeShape(ctx: CanvasRenderingContext2D, color: string, opacit
   }
 }
 
-/** Renders the Little Hours 24x24 particle (sparkle or 6-point snowflake) with flat 2D Z-axis spin only. */
+function drawMapleLeafShape(ctx: CanvasRenderingContext2D, color: string, opacity: number): void {
+  ctx.beginPath();
+  ctx.moveTo(0, -11.04);
+  ctx.lineTo(1.44, -5.76);
+  ctx.lineTo(4.32, -6.72);
+  ctx.lineTo(3.12, -2.88);
+  ctx.lineTo(8.64, -4.8);
+  ctx.lineTo(6.72, -1.44);
+  ctx.lineTo(10.56, 0);
+  ctx.lineTo(5.76, 2.4);
+  ctx.lineTo(6.72, 4.8);
+  ctx.lineTo(1.2, 3.84);
+  ctx.lineTo(0.72, 11.04);
+  ctx.lineTo(-0.72, 11.04);
+  ctx.lineTo(-1.2, 3.84);
+  ctx.lineTo(-6.72, 4.8);
+  ctx.lineTo(-5.76, 2.4);
+  ctx.lineTo(-10.56, 0);
+  ctx.lineTo(-6.72, -1.44);
+  ctx.lineTo(-8.64, -4.8);
+  ctx.lineTo(-3.12, -2.88);
+  ctx.lineTo(-4.32, -6.72);
+  ctx.lineTo(-1.44, -5.76);
+  ctx.closePath();
+  ctx.globalAlpha = opacity;
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function drawOakLeafShape(ctx: CanvasRenderingContext2D, color: string, opacity: number): void {
+  ctx.beginPath();
+  ctx.moveTo(0, -11.04);
+  ctx.bezierCurveTo(1.44, -11.04, 2.88, -9.12, 2.4, -7.2);
+  ctx.bezierCurveTo(4.32, -7.68, 6.24, -6.24, 5.28, -3.84);
+  ctx.bezierCurveTo(7.68, -3.36, 8.64, -0.96, 6.24, 0.96);
+  ctx.bezierCurveTo(7.68, 2.88, 6.24, 5.76, 3.36, 5.28);
+  ctx.bezierCurveTo(2.88, 6.72, 1.44, 7.2, 0.72, 6.72);
+  ctx.lineTo(0.72, 11.04);
+  ctx.lineTo(-0.72, 11.04);
+  ctx.lineTo(-0.72, 6.72);
+  ctx.bezierCurveTo(-1.44, 7.2, -2.88, 6.72, -3.36, 5.28);
+  ctx.bezierCurveTo(-6.24, 5.76, -7.68, 2.88, -6.24, 0.96);
+  ctx.bezierCurveTo(-8.64, -0.96, -7.68, -3.36, -5.28, -3.84);
+  ctx.bezierCurveTo(-6.24, -6.24, -4.32, -7.68, -2.4, -7.2);
+  ctx.bezierCurveTo(-2.88, -9.12, -1.44, -11.04, 0, -11.04);
+  ctx.closePath();
+  ctx.globalAlpha = opacity;
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function drawAcornShape(ctx: CanvasRenderingContext2D, color: string, opacity: number): void {
+  ctx.globalAlpha = opacity;
+  ctx.beginPath();
+  ctx.moveTo(-6, -3);
+  ctx.bezierCurveTo(-6.2, 4.5, -2.5, 9, 0, 10.8);
+  ctx.bezierCurveTo(2.5, 9, 6.2, 4.5, 6, -3);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  // Textured chestnut cap and stem
+  ctx.beginPath();
+  ctx.moveTo(-0.8, -11.4);
+  ctx.lineTo(0.8, -11.4);
+  ctx.lineTo(1.1, -8.2);
+  ctx.bezierCurveTo(5.6, -7.8, 7.6, -5.2, 7.4, -2.6);
+  ctx.lineTo(-7.4, -2.6);
+  ctx.bezierCurveTo(-7.6, -5.2, -5.6, -7.8, -1.1, -8.2);
+  ctx.closePath();
+  ctx.fillStyle = '#5E2E14';
+  ctx.fill();
+}
+
+function drawPieSliceShape(ctx: CanvasRenderingContext2D, color: string, opacity: number): void {
+  ctx.globalAlpha = opacity;
+  // Golden fluted pie crust back ridge
+  ctx.beginPath();
+  ctx.moveTo(-9.5, -6.2);
+  ctx.bezierCurveTo(-4, -9.6, 4, -9.6, 9.5, -6.2);
+  ctx.lineTo(8.2, -3.5);
+  ctx.bezierCurveTo(3.5, -5.8, -3.5, -5.8, -8.2, -3.5);
+  ctx.closePath();
+  ctx.fillStyle = '#D49129';
+  ctx.fill();
+
+  // Spiced pie wedge filling
+  ctx.beginPath();
+  ctx.moveTo(-8.2, -4.2);
+  ctx.bezierCurveTo(-3.2, -6.2, 3.2, -6.2, 8.2, -4.2);
+  ctx.lineTo(0, 10.6);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+
+  // Tiny whipped cream dollop
+  ctx.beginPath();
+  ctx.arc(0, -1.2, 2.1, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFFDF8';
+  ctx.fill();
+}
+
+/** Renders the Little Hours 24x24 particle (sparkle, snowflake, autumn leaf, acorn, or pie slice) with flat 2D Z-axis spin only. */
 export function drawSparkleParticle(
   ctx: CanvasRenderingContext2D,
   particle: SparkleParticle,
@@ -176,6 +315,14 @@ export function drawSparkleParticle(
 
   if (particle.shape === 'snowflake') {
     drawSnowflakeShape(ctx, particle.color, opacity);
+  } else if (particle.shape === 'mapleLeaf') {
+    drawMapleLeafShape(ctx, particle.color, opacity);
+  } else if (particle.shape === 'oakLeaf') {
+    drawOakLeafShape(ctx, particle.color, opacity);
+  } else if (particle.shape === 'acorn') {
+    drawAcornShape(ctx, particle.color, opacity);
+  } else if (particle.shape === 'pieSlice') {
+    drawPieSliceShape(ctx, particle.color, opacity);
   } else {
     drawSparkleShape(ctx, particle.color, opacity);
   }
@@ -218,11 +365,11 @@ function cleanupOverlay(): void {
   }
 }
 
-/** Launches a flat 2D burst (sparkles or snowflakes) on a self-cleaning canvas overlay. */
+/** Launches a flat 2D burst (sparkles, snowflakes, or autumn leaves) on a self-cleaning canvas overlay. */
 export function fireSparkleBurst(
   colors: readonly string[],
   origin?: SparkleOrigin,
-  shape: FlatBurstShape = 'sparkle',
+  shape: FlatBurstMode = 'sparkle',
 ): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;

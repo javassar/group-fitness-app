@@ -53,7 +53,7 @@ describe('themes metadata and helpers', () => {
     expect(getThemeOption('lavender').colorScheme).toBe('light');
     expect(getThemeOption('paper').colorScheme).toBe('light');
     expect(getThemeOption('ghibli').colorScheme).toBe('light');
-    expect(getThemeOption('thanksgiving').colorScheme).toBe('light');
+    expect(getThemeOption('thanksgiving').colorScheme).toBe('dark');
     expect(getThemeOption('americana').colorScheme).toBe('light');
     expect(getThemeOption('default').colorScheme).toBe('dark');
     expect(getThemeOption('volt').colorScheme).toBe('dark');
@@ -83,7 +83,7 @@ describe('themes metadata and helpers', () => {
     expect(getThemeOption('valentines').colorScheme).toBe('light');
     expect(getThemeOption('christmas').colorScheme).toBe('dark');
     expect(getThemeOption('halloween').colorScheme).toBe('dark');
-    expect(getThemeOption('thanksgiving').colorScheme).toBe('light');
+    expect(getThemeOption('thanksgiving').colorScheme).toBe('dark');
     expect(getThemeOption('americana').colorScheme).toBe('light');
     expect(getThemeOption('newyears').colorScheme).toBe('dark');
 
@@ -97,7 +97,7 @@ describe('themes metadata and helpers', () => {
     expect(getThemeConfettiColors('valentines')).toEqual(['#C93452', '#EE8CA3', '#9E2B44', '#D99B78']);
     expect(getThemeConfettiColors('christmas')).toEqual(['#D4A84F', '#B8293D', '#1E6B43', '#FAF6EE']);
     expect(getThemeConfettiColors('halloween')).toEqual(['#E86F2C', '#B5A6DB', '#E0A43B', '#49B87E']);
-    expect(getThemeConfettiColors('thanksgiving')).toEqual(['#C85A28', '#D49A3A', '#B83232', '#7A442A']);
+    expect(getThemeConfettiColors('thanksgiving')).toEqual(['#C85A28', '#D49129', '#A62B2B', '#854122']);
     expect(getThemeConfettiColors('americana')).toEqual(['#C93B42', '#1E3668', '#5A82C8', '#D9A441']);
     expect(getThemeConfettiColors('newyears')).toEqual(['#DFB864', '#F5E2B3', '#D4D0C8', '#B89346']);
   });
@@ -272,8 +272,8 @@ describe('theme storage and DOM application', () => {
 
     applyTheme('thanksgiving');
     expect(mockDataset.theme).toBe('thanksgiving');
-    expect(mockStyle.colorScheme).toBe('light');
-    expect(mockMetaContent).toBe('#EDE0D0');
+    expect(mockStyle.colorScheme).toBe('dark');
+    expect(mockMetaContent).toBe('#3A1F13');
     expect(getActiveThemeId()).toBe('thanksgiving');
 
     applyTheme('americana');
@@ -358,10 +358,20 @@ describe('theme storage and DOM application', () => {
       label: 'Christmas',
       theme: 'christmas',
     });
-    expect(getHolidayThemeOverride(new Date(2026, 11, 26))).toBeNull();
+
+    // Winter Snowfall triggers Dec 26-30 between Christmas and New Year's.
+    expect(getHolidayThemeOverride(new Date(2026, 11, 26))).toEqual({
+      key: '2026-lavender',
+      label: 'Winter Snowfall',
+      theme: 'lavender',
+    });
+    expect(getHolidayThemeOverride(new Date(2026, 11, 30))).toEqual({
+      key: '2026-lavender',
+      label: 'Winter Snowfall',
+      theme: 'lavender',
+    });
 
     // New Year's Eve and New Year's Day share one occurrence key across Dec 31 -> Jan 1.
-    expect(getHolidayThemeOverride(new Date(2026, 11, 30))).toBeNull();
     expect(getHolidayThemeOverride(new Date(2026, 11, 31))).toEqual({
       key: '2027-newyears',
       label: "New Year's",
@@ -377,12 +387,17 @@ describe('theme storage and DOM application', () => {
     setStoredTheme('rose');
     expect(resolveEffectiveTheme(new Date(2026, 11, 24))).toBe('christmas');
     expect(resolveEffectiveTheme(new Date(2026, 11, 25))).toBe('christmas');
-    expect(resolveEffectiveTheme(new Date(2026, 11, 26))).toBe('rose');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 26))).toBe('lavender');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 30))).toBe('lavender');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 31))).toBe('newyears');
+    expect(resolveEffectiveTheme(new Date(2027, 0, 1))).toBe('newyears');
+    expect(resolveEffectiveTheme(new Date(2027, 0, 2))).toBe('rose');
 
     // Manual opt-out persists through both Christmas days without blocking next year.
     expect(saveUserThemeChoice('ghibli', new Date(2026, 11, 24))).toBe('ghibli');
     expect(resolveEffectiveTheme(new Date(2026, 11, 24))).toBe('ghibli');
     expect(resolveEffectiveTheme(new Date(2026, 11, 25))).toBe('ghibli');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 26))).toBe('lavender');
     expect(resolveEffectiveTheme(new Date(2027, 11, 24))).toBe('christmas');
 
     // Re-selecting the active holiday theme clears dismissal while keeping saved preference.
@@ -390,7 +405,7 @@ describe('theme storage and DOM application', () => {
     expect(saveUserThemeChoice('ghibli', new Date(2026, 11, 24))).toBe('ghibli');
     expect(saveUserThemeChoice('christmas', new Date(2026, 11, 24))).toBe('christmas');
     expect(resolveEffectiveTheme(new Date(2026, 11, 24))).toBe('christmas');
-    expect(resolveEffectiveTheme(new Date(2026, 11, 26))).toBe('ghibli');
+    expect(resolveEffectiveTheme(new Date(2027, 0, 2))).toBe('ghibli');
   });
 
   it('offers monthly early opt-in that stays active until the holiday ends while keeping auto-takeover on dismissal', () => {
@@ -443,18 +458,15 @@ describe('theme storage and DOM application', () => {
     expect(resolveEffectiveTheme(new Date(2026, 10, 27))).toBe('rose');
     expect(resolveEffectiveTheme(new Date(2026, 10, 30))).toBe('rose');
 
-    // Christmas early opt-in lasts Dec 1-25, then Dec 26 offers New Year's while restoring base theme.
+    // Christmas early opt-in lasts Dec 1-25, then Dec 26 switches to Winter Snowfall (no New Year's popup).
     const dec1 = new Date(2026, 11, 1);
     const decOffer = getActiveHolidayOfferPrompt(dec1);
     expect(decOffer).toMatchObject({ key: '2026-christmas', theme: 'christmas' });
     setEarlyHolidayOptIn(decOffer!.key, true);
     expect(resolveEffectiveTheme(dec1)).toBe('christmas');
     expect(resolveEffectiveTheme(new Date(2026, 11, 25))).toBe('christmas');
-    expect(resolveEffectiveTheme(new Date(2026, 11, 26))).toBe('rose');
-    expect(getActiveHolidayOfferPrompt(new Date(2026, 11, 26))).toMatchObject({
-      key: '2027-newyears',
-      theme: 'newyears',
-    });
+    expect(resolveEffectiveTheme(new Date(2026, 11, 26))).toBe('lavender');
+    expect(getActiveHolidayOfferPrompt(new Date(2026, 11, 26))).toBeNull();
 
     // Dismissing the early prompt keeps the regular theme now, but still auto-activates on the holiday.
     const oct1 = new Date(2026, 9, 1);

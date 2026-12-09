@@ -153,6 +153,112 @@ describe('sparkleBurst', () => {
     expect(arc).not.toHaveBeenCalled();
   });
 
+  it('creates alternating maple and oak leaves that rotate flat in 2D without glow or gleam dots', () => {
+    const scaleCalls: Array<[number, number]> = [];
+    const fills: string[] = [];
+    const arc = vi.fn();
+    let currentFillStyle = '';
+
+    const fakeCtx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      scale: (x: number, y: number) => scaleCalls.push([x, y]),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      bezierCurveTo: vi.fn(),
+      closePath: vi.fn(),
+      arc,
+      fill: () => fills.push(currentFillStyle),
+      set globalAlpha(_value: number) {},
+      set fillStyle(value: string) {
+        currentFillStyle = value;
+      },
+      get fillStyle() {
+        return currentFillStyle;
+      },
+    } as unknown as CanvasRenderingContext2D;
+
+    const particles = createSparkleParticles(
+      400,
+      800,
+      ['#C85A28', '#D49A3A'],
+      0,
+      () => 0.25,
+      { x: 145, y: 310 },
+      'leaves',
+    );
+    expect(particles.some((p) => p.shape === 'mapleLeaf')).toBe(true);
+    expect(particles.some((p) => p.shape === 'oakLeaf')).toBe(true);
+    expect(particles.every((p) => p.size >= 17 && p.size <= 24)).toBe(true);
+
+    drawSparkleParticle(fakeCtx, particles[0], 0.22);
+    drawSparkleParticle(fakeCtx, particles[1], 0.22);
+    expect(scaleCalls).toHaveLength(2);
+    expect(scaleCalls[0][0]).toBeCloseTo(scaleCalls[0][1], 6);
+    expect(scaleCalls[1][0]).toBeCloseTo(scaleCalls[1][1], 6);
+    expect(fills).toHaveLength(2);
+    expect(arc).not.toHaveBeenCalled();
+  });
+
+  it('creates alternating harvest leaves, acorns, and mini pie slices that rotate flat in 2D without glow or gleam dots', () => {
+    const scaleCalls: Array<[number, number]> = [];
+    const fills: string[] = [];
+    const arc = vi.fn();
+    let currentFillStyle = '';
+
+    const fakeCtx = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      scale: (x: number, y: number) => scaleCalls.push([x, y]),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      bezierCurveTo: vi.fn(),
+      closePath: vi.fn(),
+      arc,
+      fill: () => fills.push(currentFillStyle),
+      set globalAlpha(_value: number) {},
+      set fillStyle(value: string) {
+        currentFillStyle = value;
+      },
+      get fillStyle() {
+        return currentFillStyle;
+      },
+    } as unknown as CanvasRenderingContext2D;
+
+    const particles = createSparkleParticles(
+      400,
+      800,
+      ['#C85A28', '#D49129', '#A62B2B', '#854122'],
+      0,
+      () => 0.25,
+      { x: 145, y: 310 },
+      'harvest',
+    );
+    expect(particles.some((p) => p.shape === 'mapleLeaf')).toBe(true);
+    expect(particles.some((p) => p.shape === 'oakLeaf')).toBe(true);
+    expect(particles.some((p) => p.shape === 'acorn')).toBe(true);
+    expect(particles.some((p) => p.shape === 'pieSlice')).toBe(true);
+
+    // Draw mapleLeaf (0), oakLeaf (1), acorn (2), and pieSlice (3)
+    drawSparkleParticle(fakeCtx, particles[0], 0.22);
+    drawSparkleParticle(fakeCtx, particles[1], 0.22);
+    drawSparkleParticle(fakeCtx, particles[2], 0.22);
+    drawSparkleParticle(fakeCtx, particles[3], 0.22);
+
+    expect(scaleCalls).toHaveLength(4);
+    for (const [sx, sy] of scaleCalls) {
+      expect(sx).toBeCloseTo(sy, 6);
+    }
+    expect(fills.length).toBeGreaterThanOrEqual(4);
+    expect(arc).toHaveBeenCalledTimes(1); // Only the pie slice whipped cream dollop
+  });
+
   it('skips creating a canvas when prefers-reduced-motion: reduce is active', () => {
     const createElement = vi.fn();
     vi.stubGlobal('window', {
