@@ -2,7 +2,14 @@
 // All storage calls are wrapped in try/catch blocks so the app does not crash
 // if localStorage is blocked by private browsing mode or storage quotas.
 
-import { DEFAULT_THEME, isValidThemeId, type ThemeId } from './themes';
+import {
+  DEFAULT_THEME,
+  getHolidayThemeOverride,
+  getUpcomingHolidayOffer,
+  isValidThemeId,
+  type HolidayOffer,
+  type ThemeId,
+} from './themes';
 
 const KEY_PASSCODE = 'gfa.passcode';
 const KEY_MEMBER_ID = 'gfa.memberId';
@@ -10,6 +17,9 @@ const KEY_DEMO_MODE = 'gfa.demoMode';
 const KEY_DEMO_MEMBER_ID = 'gfa.demoMemberId';
 const KEY_INSTALL_HINT_DISMISSED = 'gfa.installHintDismissed';
 const KEY_THEME = 'gfa.theme';
+const KEY_HOLIDAY_DISMISSED = 'gfa.holidayThemeDismissed';
+const KEY_HOLIDAY_EARLY_OPT_IN = 'gfa.holidayEarlyOptIn';
+const KEY_HOLIDAY_PROMPT_DISMISSED = 'gfa.holidayPromptDismissed';
 
 export function getStoredPasscode(): string | null {
   try {
@@ -143,4 +153,135 @@ export function setStoredTheme(theme: ThemeId): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+export function getDismissedHolidayKey(): string | null {
+  try {
+    return localStorage.getItem(KEY_HOLIDAY_DISMISSED);
+  } catch {
+    return null;
+  }
+}
+
+export function setDismissedHolidayKey(key: string): void {
+  try {
+    localStorage.setItem(KEY_HOLIDAY_DISMISSED, key);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearDismissedHolidayKey(): void {
+  try {
+    localStorage.removeItem(KEY_HOLIDAY_DISMISSED);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getEarlyHolidayOptInKey(): string | null {
+  try {
+    return localStorage.getItem(KEY_HOLIDAY_EARLY_OPT_IN);
+  } catch {
+    return null;
+  }
+}
+
+export function getHolidayPromptDismissedKey(): string | null {
+  try {
+    return localStorage.getItem(KEY_HOLIDAY_PROMPT_DISMISSED);
+  } catch {
+    return null;
+  }
+}
+
+function setStorageValue(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function removeStorageValue(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/**
+ * Resolves the theme to display right now: active holiday takeover (unless dismissed
+ * for this holiday occurrence), else active early holiday opt-in through that holiday,
+ * otherwise the user's saved theme.
+ */
+export function resolveEffectiveTheme(now: Date = new Date()): ThemeId {
+  const override = getHolidayThemeOverride(now);
+  if (override && getDismissedHolidayKey() !== override.key) {
+    return override.theme;
+  }
+
+  const offer = getUpcomingHolidayOffer(now);
+  if (offer && getEarlyHolidayOptInKey() === offer.key) {
+    return offer.theme;
+  }
+
+  return getStoredTheme();
+}
+
+/**
+ * Returns the monthly early holiday opt-in offer if the user hasn't already dismissed
+ * or opted into it (and isn't already using that holiday theme).
+ */
+export function getActiveHolidayOfferPrompt(now: Date = new Date()): HolidayOffer | null {
+  const offer = getUpcomingHolidayOffer(now);
+  if (!offer) return null;
+  if (getHolidayPromptDismissedKey() === offer.key) return null;
+  if (getEarlyHolidayOptInKey() === offer.key) return null;
+  if (getStoredTheme() === offer.theme) return null;
+  return offer;
+}
+
+/** Toggles early seasonal theme activation without overwriting the user's base theme. */
+export function setEarlyHolidayOptIn(offerKey: string, enabled: boolean): void {
+  if (enabled) {
+    setStorageValue(KEY_HOLIDAY_EARLY_OPT_IN, offerKey);
+    return;
+  }
+  if (getEarlyHolidayOptInKey() === offerKey) {
+    removeStorageValue(KEY_HOLIDAY_EARLY_OPT_IN);
+  }
+}
+
+/** Marks the monthly early-offer pop-up dismissed without affecting holiday-day auto-takeover. */
+export function dismissHolidayOfferPrompt(offerKey: string): void {
+  setStorageValue(KEY_HOLIDAY_PROMPT_DISMISSED, offerKey);
+}
+
+/**
+ * Applies a manual Settings theme selection without erasing the user's regular theme
+ * when opting back into an active holiday takeover.
+ */
+export function saveUserThemeChoice(nextTheme: ThemeId, now: Date = new Date()): ThemeId {
+  const override = getHolidayThemeOverride(now);
+  if (override) {
+    if (nextTheme === override.theme) {
+      clearDismissedHolidayKey();
+      return override.theme;
+    }
+    setDismissedHolidayKey(override.key);
+    if (getEarlyHolidayOptInKey() === override.key) {
+      removeStorageValue(KEY_HOLIDAY_EARLY_OPT_IN);
+    }
+  }
+
+  const offer = getUpcomingHolidayOffer(now);
+  if (offer && getEarlyHolidayOptInKey() === offer.key && nextTheme !== offer.theme) {
+    removeStorageValue(KEY_HOLIDAY_EARLY_OPT_IN);
+    setStorageValue(KEY_HOLIDAY_PROMPT_DISMISSED, offer.key);
+  }
+
+  setStoredTheme(nextTheme);
+  return nextTheme;
 }

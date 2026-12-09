@@ -8,6 +8,7 @@ import {
   getThemeConfettiColors,
 } from '../lib/themes';
 import { fireSparkleBurst } from '../lib/sparkleBurst';
+import { fireGhostBurst } from '../lib/ghostBurst';
 
 const SPARKLE_STAR_PATH =
   'M50 0 Q59 41 100 50 Q59 59 50 100 Q41 59 0 50 Q41 41 50 0 Z';
@@ -300,12 +301,16 @@ export function TodayCard({
       const activeTheme = getActiveThemeId();
       const colors = getThemeConfettiColors(activeTheme);
       const style = getThemeCelebrationStyle(activeTheme);
-      if (style === 'sparkles' || style === 'snowflakes') {
+      if (style === 'sparkles' || style === 'snowflakes' || style === 'halloween') {
         const rect = workoutCircleRef.current?.getBoundingClientRect();
         const origin = rect
           ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
           : undefined;
-        fireSparkleBurst(colors, origin, style === 'snowflakes' ? 'snowflake' : 'sparkle');
+        if (style === 'halloween') {
+          fireGhostBurst(origin);
+        } else {
+          fireSparkleBurst(colors, origin, style === 'snowflakes' ? 'snowflake' : 'sparkle');
+        }
       } else if (style !== 'confetti') {
         fireGlowCelebration(style, colors);
       } else {
@@ -451,7 +456,7 @@ export function TodayCard({
             dotClass = 'is-future';
             statusText = 'Upcoming';
           } else if (dayStatus === 'no_workout') {
-            dotClass = 'is-missed';
+            dotClass = 'is-rest';
             statusText = 'Rest day';
           }
 

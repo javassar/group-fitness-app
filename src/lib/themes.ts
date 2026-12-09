@@ -9,6 +9,7 @@ export type ThemeId =
   | 'paper'
   | 'countryclub'
   | 'americana'
+  | 'halloween'
   | 'thanksgiving'
   | 'christmas'
   |  'lavender'
@@ -114,6 +115,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   },
 
   {
+    
     id: 'espresso',
     name: 'Espresso & Clay',
     description: 'Roasted mocha and desert terracotta',
@@ -187,6 +189,21 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
       accent: '#1E3668',
       text: '#1B2D52',
       status: '#1F7347',
+    },
+  },
+  {
+    id: 'halloween',
+    name: 'Spooky Midnight',
+    description: 'Raven plum, cobwebs & jack-o-lantern',
+    colorScheme: 'dark',
+    metaThemeColor: '#14111A',
+    confettiColors: ['#E86F2C', '#B5A6DB', '#E0A43B', '#49B87E'],
+    preview: {
+      bg: '#14111A',
+      card: '#211C2B',
+      accent: '#E86F2C',
+      text: '#F5F0E6',
+      status: '#49B87E',
     },
   },
   {
@@ -264,6 +281,7 @@ export function isValidThemeId(value: unknown): value is ThemeId {
     value === 'paper' ||
     value === 'countryclub' ||
     value === 'americana' ||
+    value === 'halloween' ||
     value === 'thanksgiving' ||
     value === 'lavender' ||
     value === 'christmas' ||
@@ -271,8 +289,28 @@ export function isValidThemeId(value: unknown): value is ThemeId {
   );
 }
 
+export const SEASONAL_THEME_IDS: readonly ThemeId[] = [
+  'americana',
+  'halloween',
+  'thanksgiving',
+  'lavender',
+  'christmas',
+  'newyears',
+];
+
 export function getThemeOption(theme: ThemeId): ThemeOption {
   return THEME_OPTIONS.find((option) => option.id === theme) ?? THEME_OPTIONS[0];
+}
+
+export function getGroupedThemeOptions(): {
+  primary: ThemeOption[];
+  seasonal: ThemeOption[];
+} {
+  const seasonalSet = new Set<ThemeId>(SEASONAL_THEME_IDS);
+  return {
+    primary: THEME_OPTIONS.filter((option) => !seasonalSet.has(option.id)),
+    seasonal: SEASONAL_THEME_IDS.map((id) => getThemeOption(id)),
+  };
 }
 
 export function getThemeConfettiColors(theme: ThemeId): string[] {
@@ -285,6 +323,7 @@ export type CelebrationStyle =
   | 'snowflakes'
   | 'moons'
   | 'americana'
+  | 'halloween'
   | 'thanksgiving'
   | 'christmas'
   | 'newyears';
@@ -294,10 +333,118 @@ export function getThemeCelebrationStyle(theme: ThemeId): CelebrationStyle {
   if (theme === 'lavender') return 'snowflakes';
   if (theme === 'celestial') return 'moons';
   if (theme === 'christmas') return 'christmas';
+  if (theme === 'halloween') return 'halloween';
   if (theme === 'thanksgiving') return 'thanksgiving';
   if (theme === 'americana') return 'americana';
   if (theme === 'newyears') return 'newyears';
   return 'confetti';
+}
+
+export interface HolidayThemeOverride {
+  key: string;
+  label: string;
+  theme: ThemeId;
+}
+
+export interface HolidayOffer extends HolidayThemeOverride {
+  endLabel: string;
+}
+
+/** Returns the day-of-month (1-31) for US Thanksgiving (4th Thursday of November). */
+export function getThanksgivingDay(year: number): number {
+  const nov1Weekday = new Date(year, 10, 1).getDay();
+  return 1 + ((4 - nov1Weekday + 7) % 7) + 21;
+}
+
+/**
+ * Returns the seasonal holiday theme override for a given local date,
+ * or null on regular days.
+ */
+export function getHolidayThemeOverride(now: Date = new Date()): HolidayThemeOverride | null {
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+
+  if (month === 7 && day === 4) {
+    return { key: `${year}-americana`, label: 'Fourth of July', theme: 'americana' };
+  }
+
+  if (month === 10 && (day === 30 || day === 31)) {
+    return { key: `${year}-halloween`, label: 'Halloween', theme: 'halloween' };
+  }
+
+  if (month === 11 && day === getThanksgivingDay(year)) {
+    return { key: `${year}-thanksgiving`, label: 'Thanksgiving', theme: 'thanksgiving' };
+  }
+
+  if (month === 12 && (day === 24 || day === 25)) {
+    return { key: `${year}-christmas`, label: 'Christmas', theme: 'christmas' };
+  }
+
+  if ((month === 12 && day === 31) || (month === 1 && day === 1)) {
+    // Keep Dec 31 and Jan 1 under the same occurrence key (named after New Year's Day).
+    const newYearsYear = month === 12 ? year + 1 : year;
+    return { key: `${newYearsYear}-newyears`, label: "New Year's", theme: 'newyears' };
+  }
+
+  return null;
+}
+
+/**
+ * Returns an upcoming holiday early opt-in offer from the start of its month
+ * (or Dec 26 for New Year's after Christmas) until the day auto-takeover begins.
+ */
+export function getUpcomingHolidayOffer(now: Date = new Date()): HolidayOffer | null {
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+
+  if (month === 7 && day >= 1 && day < 4) {
+    return {
+      key: `${year}-americana`,
+      label: 'Fourth of July',
+      endLabel: 'July 4',
+      theme: 'americana',
+    };
+  }
+
+  if (month === 10 && day >= 1 && day < 30) {
+    return {
+      key: `${year}-halloween`,
+      label: 'Halloween',
+      endLabel: 'Oct 31',
+      theme: 'halloween',
+    };
+  }
+
+  if (month === 11 && day >= 1 && day < getThanksgivingDay(year)) {
+    return {
+      key: `${year}-thanksgiving`,
+      label: 'Thanksgiving',
+      endLabel: 'Thanksgiving Day',
+      theme: 'thanksgiving',
+    };
+  }
+
+  if (month === 12 && day >= 1 && day < 24) {
+    return {
+      key: `${year}-christmas`,
+      label: 'Christmas',
+      endLabel: 'Christmas Day',
+      theme: 'christmas',
+    };
+  }
+
+  if (month === 12 && day >= 26 && day < 31) {
+    return {
+      key: `${year + 1}-newyears`,
+      label: "New Year's",
+      endLabel: "New Year's Day",
+      theme: 'newyears',
+    };
+  }
+
+  return null;
 }
 
 export function isSparkleCelebrationTheme(theme: ThemeId): boolean {

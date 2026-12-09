@@ -32,19 +32,23 @@ import {
   clearStoredDemoMemberId,
   clearStoredDemoMode,
   clearStoredMemberId,
+  dismissHolidayOfferPrompt,
+  getActiveHolidayOfferPrompt,
+  getEarlyHolidayOptInKey,
   getStoredDemoMemberId,
   getStoredDemoMode,
   getStoredInstallHintDismissed,
   getStoredMemberId,
   getStoredPasscode,
-  getStoredTheme,
+  resolveEffectiveTheme,
+  saveUserThemeChoice,
+  setEarlyHolidayOptIn,
   setStoredDemoMemberId,
   setStoredDemoMode,
   setStoredInstallHintDismissed,
   setStoredMemberId,
-  setStoredTheme,
 } from './lib/storage';
-import { applyTheme, type ThemeId } from './lib/themes';
+import { applyTheme, type HolidayOffer, type ThemeId } from './lib/themes';
 import { PasscodeScreen } from './screens/PasscodeScreen';
 import { NamePickerScreen } from './screens/NamePickerScreen';
 import { GoalSetupScreen } from './screens/GoalSetupScreen';
@@ -53,6 +57,7 @@ import { TodayScreen } from './screens/TodayScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { PlannerScreen } from './screens/PlannerScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { HolidayOfferModal } from './components/HolidayOfferModal';
 import { TabBar, type TabType } from './components/TabBar';
 
 export function App() {
@@ -117,16 +122,63 @@ export function App() {
   const [installHintDismissed, setInstallHintDismissed] = useState(() =>
     getStoredInstallHintDismissed()
   );
-  const [theme, setTheme] = useState<ThemeId>(() => getStoredTheme());
+  const [theme, setTheme] = useState<ThemeId>(() => resolveEffectiveTheme());
+  const [holidayOfferPrompt, setHolidayOfferPrompt] = useState<HolidayOffer | null>(() =>
+    getActiveHolidayOfferPrompt()
+  );
+  const [holidayPromptEnabled, setHolidayPromptEnabled] = useState<boolean>(() => {
+    const offer = getActiveHolidayOfferPrompt();
+    return offer !== null && getEarlyHolidayOptInKey() === offer.key;
+  });
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
 
+  useEffect(() => {
+    const syncWithClock = () => {
+      setTheme(resolveEffectiveTheme());
+      const nextOffer = getActiveHolidayOfferPrompt();
+      setHolidayOfferPrompt((prev) => {
+        if (prev?.key === nextOffer?.key) return prev;
+        setHolidayPromptEnabled(
+          nextOffer !== null && getEarlyHolidayOptInKey() === nextOffer.key
+        );
+        return nextOffer;
+      });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncWithClock();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', syncWithClock);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', syncWithClock);
+    };
+  }, []);
+
   const handleSelectTheme = (nextTheme: ThemeId) => {
-    setTheme(nextTheme);
-    setStoredTheme(nextTheme);
-    applyTheme(nextTheme);
+    const resolved = saveUserThemeChoice(nextTheme);
+    setTheme(resolved);
+    applyTheme(resolved);
+  };
+
+  const handleToggleHolidayOffer = (enabled: boolean) => {
+    if (!holidayOfferPrompt) return;
+    setEarlyHolidayOptIn(holidayOfferPrompt.key, enabled);
+    setHolidayPromptEnabled(enabled);
+    const resolved = resolveEffectiveTheme();
+    setTheme(resolved);
+    applyTheme(resolved);
+  };
+
+  const handleDismissHolidayOffer = () => {
+    if (!holidayOfferPrompt) return;
+    dismissHolidayOfferPrompt(holidayOfferPrompt.key);
+    setHolidayOfferPrompt(null);
   };
 
   const showInstallHint = isIOS() && !isStandalone() && !installHintDismissed;
@@ -938,6 +990,15 @@ export function App() {
           />
         )}
       </main>
+
+      {holidayOfferPrompt && (
+        <HolidayOfferModal
+          offer={holidayOfferPrompt}
+          enabled={holidayPromptEnabled}
+          onToggle={handleToggleHolidayOffer}
+          onDismiss={handleDismissHolidayOffer}
+        />
+      )}
 
       <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
     </div>

@@ -1,21 +1,32 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getStoredTheme, setStoredTheme } from './storage';
+import {
+  dismissHolidayOfferPrompt,
+  getActiveHolidayOfferPrompt,
+  getStoredTheme,
+  resolveEffectiveTheme,
+  saveUserThemeChoice,
+  setEarlyHolidayOptIn,
+  setStoredTheme,
+} from './storage';
 import {
   applyTheme,
   DEFAULT_THEME,
   getActiveThemeId,
+  getGroupedThemeOptions,
+  getHolidayThemeOverride,
   getThemeCelebrationStyle,
   getThemeConfettiColors,
   getThemeOption,
+  getUpcomingHolidayOffer,
   isSparkleCelebrationTheme,
   isValidThemeId,
   THEME_OPTIONS,
 } from './themes';
 
 describe('themes metadata and helpers', () => {
-  it('defines all fourteen expected themes with valid palettes', () => {
+  it('defines all fifteen expected themes with valid palettes', () => {
     const ids = THEME_OPTIONS.map((t) => t.id);
-    expect(ids).toHaveLength(14);
+    expect(ids).toHaveLength(15);
     expect(new Set(ids)).toEqual(
       new Set([
         'default',
@@ -28,6 +39,7 @@ describe('themes metadata and helpers', () => {
         'lavender',
         'paper',
         'countryclub',
+        'halloween',
         'christmas',
         'thanksgiving',
         'americana',
@@ -66,21 +78,42 @@ describe('themes metadata and helpers', () => {
     expect(getThemeCelebrationStyle('default')).toBe('confetti');
   });
 
-  it('defines the four holiday themes with expected color schemes, palettes, and celebrations', () => {
+  it('defines the five seasonal holiday themes with expected color schemes, palettes, and celebrations', () => {
     expect(getThemeOption('christmas').colorScheme).toBe('dark');
+    expect(getThemeOption('halloween').colorScheme).toBe('dark');
     expect(getThemeOption('thanksgiving').colorScheme).toBe('light');
     expect(getThemeOption('americana').colorScheme).toBe('light');
     expect(getThemeOption('newyears').colorScheme).toBe('dark');
 
     expect(getThemeCelebrationStyle('christmas')).toBe('christmas');
+    expect(getThemeCelebrationStyle('halloween')).toBe('halloween');
     expect(getThemeCelebrationStyle('thanksgiving')).toBe('thanksgiving');
     expect(getThemeCelebrationStyle('americana')).toBe('americana');
     expect(getThemeCelebrationStyle('newyears')).toBe('newyears');
 
     expect(getThemeConfettiColors('christmas')).toEqual(['#D4A84F', '#B8293D', '#1E6B43', '#FAF6EE']);
+    expect(getThemeConfettiColors('halloween')).toEqual(['#E86F2C', '#B5A6DB', '#E0A43B', '#49B87E']);
     expect(getThemeConfettiColors('thanksgiving')).toEqual(['#C85A28', '#D49A3A', '#B83232', '#7A442A']);
     expect(getThemeConfettiColors('americana')).toEqual(['#C93B42', '#1E3668', '#5A82C8', '#D9A441']);
     expect(getThemeConfettiColors('newyears')).toEqual(['#DFB864', '#F5E2B3', '#D4D0C8', '#B89346']);
+  });
+
+  it('groups seasonal themes separately in calendar order', () => {
+    const { primary, seasonal } = getGroupedThemeOptions();
+    expect(seasonal.map((t) => t.id)).toEqual([
+      'americana',
+      'halloween',
+      'thanksgiving',
+      'lavender',
+      'christmas',
+      'newyears',
+    ]);
+    expect(primary).toHaveLength(9);
+    const primaryIds = new Set(primary.map((t) => t.id));
+    for (const s of seasonal) {
+      expect(primaryIds.has(s.id)).toBe(false);
+    }
+    expect(primary.length + seasonal.length).toBe(THEME_OPTIONS.length);
   });
 
   it('validates theme ids strictly', () => {
@@ -97,6 +130,7 @@ describe('themes metadata and helpers', () => {
     expect(isValidThemeId('christmas')).toBe(true);
     expect(isValidThemeId('thanksgiving')).toBe(true);
     expect(isValidThemeId('americana')).toBe(true);
+    expect(isValidThemeId('halloween')).toBe(true);
     expect(isValidThemeId('newyears')).toBe(true);
     expect(isValidThemeId('ghibli2')).toBe(false);
     expect(isValidThemeId('light')).toBe(false);
@@ -247,5 +281,148 @@ describe('theme storage and DOM application', () => {
     expect(mockStyle.colorScheme).toBe('dark');
     expect(mockMetaContent).toBe('#121216');
     expect(getActiveThemeId()).toBe('newyears');
+
+    applyTheme('halloween');
+    expect(mockDataset.theme).toBe('halloween');
+    expect(mockStyle.colorScheme).toBe('dark');
+    expect(mockMetaContent).toBe('#14111A');
+    expect(getActiveThemeId()).toBe('halloween');
+  });
+
+  it('overrides user theme on requested holidays and restores their saved theme afterward', () => {
+    expect(getHolidayThemeOverride(new Date(2026, 6, 3))).toBeNull();
+    expect(getHolidayThemeOverride(new Date(2026, 6, 4))).toEqual({
+      key: '2026-americana',
+      label: 'Fourth of July',
+      theme: 'americana',
+    });
+    expect(getHolidayThemeOverride(new Date(2026, 6, 5))).toBeNull();
+
+    // Oct 30 (day before Halloween) and Oct 31 share one occurrence key.
+    expect(getHolidayThemeOverride(new Date(2026, 9, 29))).toBeNull();
+    expect(getHolidayThemeOverride(new Date(2026, 9, 30))).toEqual({
+      key: '2026-halloween',
+      label: 'Halloween',
+      theme: 'halloween',
+    });
+    expect(getHolidayThemeOverride(new Date(2026, 9, 31))).toEqual({
+      key: '2026-halloween',
+      label: 'Halloween',
+      theme: 'halloween',
+    });
+    expect(getHolidayThemeOverride(new Date(2026, 10, 1))).toBeNull();
+
+    // Thanksgiving is the 4th Thursday in November (Nov 27 in 2025, Nov 26 in 2026).
+    expect(getHolidayThemeOverride(new Date(2025, 10, 27))).toEqual({
+      key: '2025-thanksgiving',
+      label: 'Thanksgiving',
+      theme: 'thanksgiving',
+    });
+    expect(getHolidayThemeOverride(new Date(2026, 10, 25))).toBeNull();
+    expect(getHolidayThemeOverride(new Date(2026, 10, 26))).toEqual({
+      key: '2026-thanksgiving',
+      label: 'Thanksgiving',
+      theme: 'thanksgiving',
+    });
+    expect(getHolidayThemeOverride(new Date(2026, 10, 27))).toBeNull();
+
+    // Christmas Eve and Christmas Day share one occurrence key.
+    expect(getHolidayThemeOverride(new Date(2026, 11, 23))).toBeNull();
+    expect(getHolidayThemeOverride(new Date(2026, 11, 24))).toEqual({
+      key: '2026-christmas',
+      label: 'Christmas',
+      theme: 'christmas',
+    });
+    expect(getHolidayThemeOverride(new Date(2026, 11, 25))).toEqual({
+      key: '2026-christmas',
+      label: 'Christmas',
+      theme: 'christmas',
+    });
+    expect(getHolidayThemeOverride(new Date(2026, 11, 26))).toBeNull();
+
+    // New Year's Eve and New Year's Day share one occurrence key across Dec 31 -> Jan 1.
+    expect(getHolidayThemeOverride(new Date(2026, 11, 30))).toBeNull();
+    expect(getHolidayThemeOverride(new Date(2026, 11, 31))).toEqual({
+      key: '2027-newyears',
+      label: "New Year's",
+      theme: 'newyears',
+    });
+    expect(getHolidayThemeOverride(new Date(2027, 0, 1))).toEqual({
+      key: '2027-newyears',
+      label: "New Year's",
+      theme: 'newyears',
+    });
+    expect(getHolidayThemeOverride(new Date(2027, 0, 2))).toBeNull();
+
+    setStoredTheme('rose');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 24))).toBe('christmas');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 25))).toBe('christmas');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 26))).toBe('rose');
+
+    // Manual opt-out persists through both Christmas days without blocking next year.
+    expect(saveUserThemeChoice('ghibli', new Date(2026, 11, 24))).toBe('ghibli');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 24))).toBe('ghibli');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 25))).toBe('ghibli');
+    expect(resolveEffectiveTheme(new Date(2027, 11, 24))).toBe('christmas');
+
+    // Re-selecting the active holiday theme clears dismissal while keeping saved preference.
+    setStoredTheme('rose');
+    expect(saveUserThemeChoice('ghibli', new Date(2026, 11, 24))).toBe('ghibli');
+    expect(saveUserThemeChoice('christmas', new Date(2026, 11, 24))).toBe('christmas');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 24))).toBe('christmas');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 26))).toBe('ghibli');
+  });
+
+  it('offers monthly early opt-in that stays active until the holiday ends while keeping auto-takeover on dismissal', () => {
+    expect(getUpcomingHolidayOffer(new Date(2026, 5, 30))).toBeNull();
+    expect(getUpcomingHolidayOffer(new Date(2026, 6, 1))).toMatchObject({
+      key: '2026-americana',
+      theme: 'americana',
+    });
+    expect(getUpcomingHolidayOffer(new Date(2026, 6, 4))).toBeNull();
+
+    expect(getUpcomingHolidayOffer(new Date(2026, 9, 1))).toMatchObject({
+      key: '2026-halloween',
+      theme: 'halloween',
+    });
+    expect(getUpcomingHolidayOffer(new Date(2026, 9, 29))).toMatchObject({
+      key: '2026-halloween',
+      theme: 'halloween',
+    });
+    expect(getUpcomingHolidayOffer(new Date(2026, 9, 30))).toBeNull();
+
+    // Thanksgiving offer ends once Thanksgiving finishes (Nov 27 restores base theme, not Nov 30).
+    setStoredTheme('rose');
+    const nov1 = new Date(2026, 10, 1);
+    const novOffer = getActiveHolidayOfferPrompt(nov1);
+    expect(novOffer).toMatchObject({ key: '2026-thanksgiving', theme: 'thanksgiving' });
+    setEarlyHolidayOptIn(novOffer!.key, true);
+    expect(resolveEffectiveTheme(nov1)).toBe('thanksgiving');
+    expect(resolveEffectiveTheme(new Date(2026, 10, 26))).toBe('thanksgiving');
+    expect(resolveEffectiveTheme(new Date(2026, 10, 27))).toBe('rose');
+    expect(resolveEffectiveTheme(new Date(2026, 10, 30))).toBe('rose');
+
+    // Christmas early opt-in lasts Dec 1-25, then Dec 26 offers New Year's while restoring base theme.
+    const dec1 = new Date(2026, 11, 1);
+    const decOffer = getActiveHolidayOfferPrompt(dec1);
+    expect(decOffer).toMatchObject({ key: '2026-christmas', theme: 'christmas' });
+    setEarlyHolidayOptIn(decOffer!.key, true);
+    expect(resolveEffectiveTheme(dec1)).toBe('christmas');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 25))).toBe('christmas');
+    expect(resolveEffectiveTheme(new Date(2026, 11, 26))).toBe('rose');
+    expect(getActiveHolidayOfferPrompt(new Date(2026, 11, 26))).toMatchObject({
+      key: '2027-newyears',
+      theme: 'newyears',
+    });
+
+    // Dismissing the early prompt keeps the regular theme now, but still auto-activates on the holiday.
+    const oct1 = new Date(2026, 9, 1);
+    const octOffer = getActiveHolidayOfferPrompt(oct1);
+    expect(octOffer?.key).toBe('2026-halloween');
+    dismissHolidayOfferPrompt(octOffer!.key);
+    expect(getActiveHolidayOfferPrompt(oct1)).toBeNull();
+    expect(resolveEffectiveTheme(oct1)).toBe('rose');
+    expect(resolveEffectiveTheme(new Date(2026, 9, 30))).toBe('halloween');
+    expect(resolveEffectiveTheme(new Date(2026, 9, 31))).toBe('halloween');
   });
 });

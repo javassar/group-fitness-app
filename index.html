@@ -24,7 +24,8 @@
             christmas: '#14261C',
             thanksgiving: '#EDE0D0',
             americana: '#F3EFE6',
-            newyears: '#121216'
+            newyears: '#121216',
+            halloween: '#14111A'
           };
           var lightThemes = {
             rose: true,
@@ -36,10 +37,57 @@
             thanksgiving: true,
             americana: true
           };
-          var theme = localStorage.getItem('gfa.theme');
-          if (!theme || !Object.prototype.hasOwnProperty.call(metaColors, theme)) {
-            theme = 'default';
+          function getThanksgivingDay(y) {
+            var nov1 = new Date(y, 10, 1).getDay();
+            return 1 + ((4 - nov1 + 7) % 7) + 21;
           }
+          function getHolidayOverride(now) {
+            var y = now.getFullYear();
+            var m = now.getMonth() + 1;
+            var d = now.getDate();
+            if (m === 7 && d === 4) {
+              return { key: y + '-americana', theme: 'americana' };
+            }
+            if (m === 10 && (d === 30 || d === 31)) {
+              return { key: y + '-halloween', theme: 'halloween' };
+            }
+            if (m === 11 && d === getThanksgivingDay(y)) {
+              return { key: y + '-thanksgiving', theme: 'thanksgiving' };
+            }
+            if (m === 12 && (d === 24 || d === 25)) {
+              return { key: y + '-christmas', theme: 'christmas' };
+            }
+            if ((m === 12 && d === 31) || (m === 1 && d === 1)) {
+              var nyYear = m === 12 ? y + 1 : y;
+              return { key: nyYear + '-newyears', theme: 'newyears' };
+            }
+            return null;
+          }
+          function getEarlyOffer(now) {
+            var y = now.getFullYear();
+            var m = now.getMonth() + 1;
+            var d = now.getDate();
+            if (m === 7 && d >= 1 && d < 4) return { key: y + '-americana', theme: 'americana' };
+            if (m === 10 && d >= 1 && d < 30) return { key: y + '-halloween', theme: 'halloween' };
+            if (m === 11 && d >= 1 && d < getThanksgivingDay(y)) return { key: y + '-thanksgiving', theme: 'thanksgiving' };
+            if (m === 12 && d >= 1 && d < 24) return { key: y + '-christmas', theme: 'christmas' };
+            if (m === 12 && d >= 26 && d < 31) return { key: (y + 1) + '-newyears', theme: 'newyears' };
+            return null;
+          }
+          var storedTheme = localStorage.getItem('gfa.theme');
+          if (!storedTheme || !Object.prototype.hasOwnProperty.call(metaColors, storedTheme)) {
+            storedTheme = 'default';
+          }
+          var now = new Date();
+          var holiday = getHolidayOverride(now);
+          var dismissed = localStorage.getItem('gfa.holidayThemeDismissed');
+          var earlyOffer = getEarlyOffer(now);
+          var earlyOptIn = localStorage.getItem('gfa.holidayEarlyOptIn');
+          var theme = holiday && dismissed !== holiday.key
+            ? holiday.theme
+            : earlyOffer && earlyOptIn === earlyOffer.key
+              ? earlyOffer.theme
+              : storedTheme;
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = lightThemes[theme] ? 'light' : 'dark';
           var meta = document.querySelector('meta[name="theme-color"]');
