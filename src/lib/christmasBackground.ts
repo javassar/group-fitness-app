@@ -9,7 +9,7 @@
 //    scroll with the content and repeat/tile at its original size without
 //    resizing or distorting (or false to stay static and not repeat)
 // ============================================================================
-export const CHRISTMAS_BACKGROUND_FILENAME = 'velvet_red_gold_sparkles.png';
+export const CHRISTMAS_BACKGROUND_FILENAME = '';
 export const CHRISTMAS_TRANSPARENT_HEADER = true;
 export const CHRISTMAS_SCROLLING_BACKGROUND = false;
 
