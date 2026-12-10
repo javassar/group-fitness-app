@@ -1,3 +1,9 @@
+import {
+  CHRISTMAS_SCROLLING_BACKGROUND,
+  CHRISTMAS_TRANSPARENT_HEADER,
+  resolveChristmasBackgroundUrl,
+} from './christmasBackground';
+
 export type ThemeId =
   | 'default'
   | 'rose'
@@ -495,6 +501,27 @@ export function applyTheme(theme: ThemeId): void {
   const option = getThemeOption(theme);
   document.documentElement.dataset.theme = option.id;
   document.documentElement.style.colorScheme = option.colorScheme;
+
+  if (option.id === 'christmas' && CHRISTMAS_TRANSPARENT_HEADER) {
+    document.documentElement.dataset.christmasHeader = 'transparent';
+  } else {
+    delete document.documentElement.dataset.christmasHeader;
+  }
+
+  if (option.id === 'christmas' && CHRISTMAS_SCROLLING_BACKGROUND) {
+    document.documentElement.dataset.christmasBgScroll = 'repeat';
+  } else {
+    delete document.documentElement.dataset.christmasBgScroll;
+  }
+
+  if (typeof document.documentElement.style.setProperty === 'function') {
+    const bgUrl = option.id === 'christmas' ? resolveChristmasBackgroundUrl() : 'none';
+    if (bgUrl !== 'none') {
+      document.documentElement.style.setProperty('--christmas-bg-image', bgUrl);
+    } else {
+      document.documentElement.style.removeProperty('--christmas-bg-image');
+    }
+  }
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {

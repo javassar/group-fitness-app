@@ -8,6 +8,7 @@ import {
   setEarlyHolidayOptIn,
   setStoredTheme,
 } from './storage';
+import { resolveChristmasBackgroundUrl } from './christmasBackground';
 import {
   applyTheme,
   DEFAULT_THEME,
@@ -266,6 +267,8 @@ describe('theme storage and DOM application', () => {
 
     applyTheme('christmas');
     expect(mockDataset.theme).toBe('christmas');
+    expect(mockDataset.christmasHeader).toBeUndefined();
+    expect(mockDataset.christmasBgScroll).toBeUndefined();
     expect(mockStyle.colorScheme).toBe('dark');
     expect(mockMetaContent).toBe('#14261C');
     expect(getActiveThemeId()).toBe('christmas');
@@ -477,5 +480,17 @@ describe('theme storage and DOM application', () => {
     expect(resolveEffectiveTheme(oct1)).toBe('rose');
     expect(resolveEffectiveTheme(new Date(2026, 9, 30))).toBe('halloween');
     expect(resolveEffectiveTheme(new Date(2026, 9, 31))).toBe('halloween');
+  });
+
+  it('resolves optional Christmas background filenames from christmas_background folders cleanly', () => {
+    const mockModules = {
+      '../../images/christmas_background/plaid.jpg': { default: '/assets/plaid.jpg' },
+      '../images/christmas_background/Trees.PNG': { default: '/assets/Trees.PNG' },
+    };
+
+    expect(resolveChristmasBackgroundUrl('', mockModules)).toBe('none');
+    expect(resolveChristmasBackgroundUrl('plaid.jpg', mockModules)).toBe('url("/assets/plaid.jpg")');
+    expect(resolveChristmasBackgroundUrl('trees.png', mockModules)).toBe('url("/assets/Trees.PNG")');
+    expect(resolveChristmasBackgroundUrl('missing.jpg', mockModules)).toBe('none');
   });
 });
