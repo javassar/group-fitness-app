@@ -288,7 +288,7 @@ describe('theme storage and DOM application', () => {
     applyTheme('newyears');
     expect(mockDataset.theme).toBe('newyears');
     expect(mockStyle.colorScheme).toBe('dark');
-    expect(mockMetaContent).toBe('#121216');
+    expect(mockMetaContent).toBe('#0B0B0E');
     expect(getActiveThemeId()).toBe('newyears');
 
     applyTheme('halloween');
