@@ -8,6 +8,7 @@ import {
   computeMemberStatusHistory,
   computeStatusHistory,
   countGoalDirections,
+  formatCompactDurationText,
   formatDurationText,
   formatGoalDirectionText,
   isGoalMet,
@@ -377,5 +378,15 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
       return isGoalMet(g.goal, year, accounting);
     }).length;
     expect(metCount).toBeGreaterThanOrEqual(1);
+  });
+
+  it('formatCompactDurationText formats days, weeks, and months with singular/plural units', () => {
+    expect(formatCompactDurationText(1)).toBe('1 day');
+    expect(formatCompactDurationText(13)).toBe('13 days');
+    expect(formatCompactDurationText(14)).toBe('2 wks');
+    expect(formatCompactDurationText(21)).toBe('3 wks');
+    expect(formatCompactDurationText(59)).toBe('8 wks');
+    expect(formatCompactDurationText(60)).toBe('2 mos');
+    expect(formatCompactDurationText(100)).toBe('3 mos');
   });
 });

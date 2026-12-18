@@ -15,12 +15,12 @@ export function VacationPauseCard({
 }: VacationPauseCardProps) {
   return (
     <section className="settings-card" aria-label="Vacation or injury tracking pause">
-      <h2 className="settings-card-title">Vacation / Injury Pause</h2>
+      <h2 className="settings-card-title">Vacation / Ill Pause</h2>
 
       <div className="settings-section-body">
         <p className="settings-explanation">
-          Freeze your tracking while away, sick, or injured. Paused days won't
-          penalize your required weekly pace or count as missed workouts.
+          Freeze your tracking while away, sick, or injured. <strong>Paused days won't count as missed workouts</strong> and are removed from your year entirely, 
+          meaning <strong>they won't affect your % of days exercised or weekly pace</strong> (e.g., if you pause for 7 days, your year will be treated as 358 days instead of 365.)
         </p>
 
         <div className="pause-card-status-block">

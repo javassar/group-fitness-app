@@ -3,13 +3,17 @@ import type { Goal } from '../data/types';
 import { daysInYear } from '../lib/dates';
 import {
   computeWorkoutsTarget,
-  describeGoal,
   formatRequiredWeeklyPace,
   formatWeeklyPace,
-  getGoalCardHeadline,
   type DynamicPaceResult,
   type GoalStatus,
 } from '../lib/goals';
+import {
+  formatCompactDurationText,
+  type MemberStatusHistory,
+} from '../lib/goalStatus';
+import { CheckIcon } from './Icons';
+import { ProgressBar } from './ProgressBar';
 
 interface GoalCardProps {
   goal: Goal;
@@ -20,6 +24,9 @@ interface GoalCardProps {
   dynamicPace?: DynamicPaceResult | null;
   excludedPausedDaysCount?: number;
   effectiveTotalDays?: number;
+  workoutDays?: number;
+  daysCounted?: number;
+  statusHistory?: MemberStatusHistory | null;
 }
 
 export function GoalCard({
@@ -31,6 +38,9 @@ export function GoalCard({
   dynamicPace,
   excludedPausedDaysCount = 0,
   effectiveTotalDays,
+  workoutDays = 0,
+  daysCounted = 0,
+  statusHistory = null,
 }: GoalCardProps) {
   const [isPaceInfoOpen, setIsPaceInfoOpen] = useState(false);
 
@@ -54,17 +64,59 @@ export function GoalCard({
       ? formatRequiredWeeklyPace(effectivePace)
       : formatWeeklyPace(goal, year);
 
-  const fullYearTarget = computeWorkoutsTarget(goal, year, daysInYear(year));
+  const yearDays = daysInYear(year);
+  const fullYearTarget = computeWorkoutsTarget(goal, year, yearDays);
+  const targetDays = dynamicPace
+    ? dynamicPace.workoutsGoal
+    : computeWorkoutsTarget(goal, year, effectiveTotalDays ?? yearDays);
+  const goalPct =
+    goal.type === 'percent'
+      ? goal.value
+      : Math.round((goal.value / yearDays) * 100);
+
   const showPauseAdjustment =
     Boolean(dynamicPace) &&
     excludedPausedDaysCount > 0 &&
     dynamicPace!.workoutsGoal < fullYearTarget;
 
+  let statusContent;
+  if (goalMet) {
+    statusContent = (
+      <span className="goal-card-status is-met">
+        <CheckIcon size={13} className="stats-status-icon" />
+        <span>Goal met</span>
+      </span>
+    );
+  } else if (status.state === 'on_track') {
+    const duration = statusHistory
+      ? ` · ${formatCompactDurationText(statusHistory.runDays)}`
+      : '';
+    statusContent = (
+      <span className="goal-card-status is-ontrack">On track{duration}</span>
+    );
+  } else if (status.state === 'behind') {
+    const duration = statusHistory
+      ? ` · ${formatCompactDurationText(statusHistory.runDays)}`
+      : '';
+    statusContent = (
+      <span className="goal-card-status is-behind">Behind{duration}</span>
+    );
+  } else {
+    statusContent = (
+      <span className="goal-card-status is-pending">No streak yet</span>
+    );
+  }
+
   return (
     <>
       <section className="goal-card" aria-label={`${year} workout goal`}>
         <div className="goal-card-header">
-          <span className="goal-card-title">{year} GOAL</span>
+          <div className="goal-card-heading">
+            <span className="goal-card-title">{year} GOAL</span>
+            <span className="goal-card-target">
+              · {goalPct}% ({targetDays}d)
+            </span>
+          </div>
           <button
             type="button"
             className="goal-pace-badge"
@@ -76,13 +128,19 @@ export function GoalCard({
           </button>
         </div>
 
-        <div className="goal-card-body">
-          <p className="goal-card-desc">
-            {describeGoal(goal, year, effectiveTotalDays)}
-          </p>
-          <p className="goal-card-status">
-            {getGoalCardHeadline({ goalMet, status })}
-          </p>
+        <ProgressBar
+          year={year}
+          workoutDays={workoutDays}
+          daysCounted={daysCounted}
+          goal={goal}
+        />
+
+        <div className="goal-card-footer">
+          <span className="stats-sub-days">
+            <span className="stats-sub-count">{workoutDays}</span>
+            <span className="stats-sub-total"> / {daysCounted} days</span>
+          </span>
+          {statusContent}
         </div>
       </section>
 

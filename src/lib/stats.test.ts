@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { GroupStatsRow } from '../data/types';
-import { computeStats } from './stats';
+import {
+  compareLeaderboardMembers,
+  computeStats,
+  type LeaderboardSortableItem,
+} from './stats';
 
 function makeRow(overrides: Partial<GroupStatsRow>): GroupStatsRow {
   return {
@@ -115,5 +119,115 @@ describe('computeStats', () => {
     expect(stats.daysCounted).toBe(50);
     expect(stats.workoutDays).toBe(30);
     expect(stats.percent).toBe(0.6); // 30 / 50 = 60%
+  });
+});
+
+function makeLeaderboardItem(
+  memberId: string,
+  name: string,
+  percent: number | null,
+  options: {
+    goalMet?: boolean;
+    state?: 'on_track' | 'behind';
+    runDays?: number;
+  } = {}
+): LeaderboardSortableItem {
+  return {
+    row: makeRow({ memberId, name }),
+    stats: {
+      daysCounted: percent === null ? 0 : 100,
+      workoutDays: percent === null ? 0 : Math.round(percent * 100),
+      percent,
+    },
+    goalMet: options.goalMet ?? false,
+    statusHistory: options.state
+      ? { state: options.state, runDays: options.runDays ?? 1 }
+      : null,
+  };
+}
+
+describe('compareLeaderboardMembers', () => {
+  it('ranks everyone including the signed-in member by goal met, then on-track descending, then behind ascending, then unranked at bottom', () => {
+    const items: LeaderboardSortableItem[] = [
+      makeLeaderboardItem('m-no-goal', 'Joie', 0.9),
+      makeLeaderboardItem('m-behind-long', 'Jan', 0.3, { state: 'behind', runDays: 20 }),
+      makeLeaderboardItem('m-behind-short', 'Jack', 0.45, { state: 'behind', runDays: 2 }),
+      makeLeaderboardItem('m-on-short', 'Taylor', 0.8, { state: 'on_track', runDays: 14 }),
+      makeLeaderboardItem('m-on-long', 'Audrey', 0.55, { state: 'on_track', runDays: 45 }),
+      makeLeaderboardItem('m-met', 'Gray', 0.5, {
+        goalMet: true,
+        state: 'on_track',
+        runDays: 10,
+      }),
+      makeLeaderboardItem('m-self', 'Jackie', 0.25, { state: 'behind', runDays: 12 }),
+    ];
+
+    items.sort((a, b) => compareLeaderboardMembers(a, b));
+
+    expect(items.map((i) => i.row.memberId)).toEqual([
+      'm-met',
+      'm-on-long',
+      'm-on-short',
+      'm-behind-short',
+      'm-self',
+      'm-behind-long',
+      'm-no-goal',
+    ]);
+  });
+
+  it('orders shortest on-track streak last when everyone has an on-track streak', () => {
+    const items: LeaderboardSortableItem[] = [
+      makeLeaderboardItem('m-a', 'Alex', 0.6, { state: 'on_track', runDays: 5 }),
+      makeLeaderboardItem('m-b', 'Bri', 0.5, { state: 'on_track', runDays: 30 }),
+      makeLeaderboardItem('m-c', 'Cam', 0.7, { state: 'on_track', runDays: 18 }),
+      makeLeaderboardItem('m-self', 'Jackie', 0.4, { state: 'on_track', runDays: 2 }),
+    ];
+
+    items.sort((a, b) => compareLeaderboardMembers(a, b));
+
+    expect(items.map((i) => i.row.memberId)).toEqual([
+      'm-b',
+      'm-c',
+      'm-a',
+      'm-self',
+    ]);
+  });
+
+  it('breaks ties within the same streak length by workout percentage descending then name', () => {
+    const items: LeaderboardSortableItem[] = [
+      makeLeaderboardItem('m-1', 'Zoe', 0.5, { state: 'on_track', runDays: 20 }),
+      makeLeaderboardItem('m-2', 'Amy', 0.5, { state: 'on_track', runDays: 20 }),
+      makeLeaderboardItem('m-3', 'Maya', 0.75, { state: 'on_track', runDays: 20 }),
+      makeLeaderboardItem('m-4', 'Eli', 0.6, { goalMet: true, state: 'on_track', runDays: 5 }),
+      makeLeaderboardItem('m-5', 'Ben', 0.8, { goalMet: true, state: 'on_track', runDays: 15 }),
+    ];
+
+    items.sort((a, b) => compareLeaderboardMembers(a, b));
+
+    expect(items.map((i) => i.row.memberId)).toEqual([
+      'm-5',
+      'm-4',
+      'm-3',
+      'm-2',
+      'm-1',
+    ]);
+  });
+
+  it('orders unranked members at the bottom by percentage descending (null last) then name', () => {
+    const items: LeaderboardSortableItem[] = [
+      makeLeaderboardItem('m-null-b', 'Zack', null),
+      makeLeaderboardItem('m-null-a', 'Anna', null),
+      makeLeaderboardItem('m-low', 'Chris', 0.3),
+      makeLeaderboardItem('m-high', 'Dana', 0.7),
+    ];
+
+    items.sort((a, b) => compareLeaderboardMembers(a, b));
+
+    expect(items.map((i) => i.row.memberId)).toEqual([
+      'm-high',
+      'm-low',
+      'm-null-a',
+      'm-null-b',
+    ]);
   });
 });

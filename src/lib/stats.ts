@@ -1,5 +1,6 @@
 import type { GroupStatsRow } from '../data/types';
 import { dayOfYear } from './dates';
+import type { MemberStatusHistory } from './goalStatus';
 import { getLastCompletedDay, type MemberYearAccounting } from './pauses';
 
 export interface MemberStats {
@@ -62,14 +63,15 @@ export interface GroupSortableItem {
   stats: MemberStats;
 }
 
-export function compareGroupMembers(
-  a: GroupSortableItem,
-  b: GroupSortableItem,
-  signedInMemberId: string
-): number {
-  if (a.row.memberId === signedInMemberId) return -1;
-  if (b.row.memberId === signedInMemberId) return 1;
+export interface LeaderboardSortableItem extends GroupSortableItem {
+  goalMet?: boolean;
+  statusHistory?: Pick<MemberStatusHistory, 'state' | 'runDays'> | null;
+}
 
+function compareByPercentAndName(
+  a: GroupSortableItem,
+  b: GroupSortableItem
+): number {
   if (a.stats.percent === null && b.stats.percent === null) {
     return a.row.name.localeCompare(b.row.name);
   }
@@ -79,4 +81,57 @@ export function compareGroupMembers(
     return b.stats.percent - a.stats.percent;
   }
   return a.row.name.localeCompare(b.row.name);
+}
+
+export function compareGroupMembers(
+  a: GroupSortableItem,
+  b: GroupSortableItem,
+  signedInMemberId: string
+): number {
+  if (a.row.memberId === signedInMemberId) return -1;
+  if (b.row.memberId === signedInMemberId) return 1;
+  return compareByPercentAndName(a, b);
+}
+
+function getLeaderboardRank(item: LeaderboardSortableItem): {
+  tier: number;
+  streakScore: number;
+} {
+  const status = item.statusHistory ?? null;
+  const streakScore =
+    status === null
+      ? 0
+      : status.state === 'on_track'
+      ? status.runDays
+      : -status.runDays;
+
+  if (item.goalMet) {
+    return { tier: 2, streakScore };
+  }
+  if (status !== null) {
+    return { tier: 1, streakScore };
+  }
+  return { tier: 0, streakScore: 0 };
+}
+
+/**
+ * Sorts group cards as a leaderboard: goal met first, then longest on-track
+ * streak down to longest behind streak, and finally members without a goal or
+ * streak at the bottom. Ties break by workout % descending and then
+ * alphabetically by name.
+ */
+export function compareLeaderboardMembers(
+  a: LeaderboardSortableItem,
+  b: LeaderboardSortableItem
+): number {
+  const rankA = getLeaderboardRank(a);
+  const rankB = getLeaderboardRank(b);
+
+  if (rankA.tier !== rankB.tier) {
+    return rankB.tier - rankA.tier;
+  }
+  if (rankA.streakScore !== rankB.streakScore) {
+    return rankB.streakScore - rankA.streakScore;
+  }
+  return compareByPercentAndName(a, b);
 }

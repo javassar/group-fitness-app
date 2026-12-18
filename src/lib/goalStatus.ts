@@ -64,6 +64,18 @@ export function formatDurationText(runDays: number): string {
   return `${Math.floor(runDays / 30)} months`;
 }
 
+export function formatCompactDurationText(runDays: number): string {
+  if (runDays <= 13) {
+    return `${runDays} ${runDays === 1 ? 'day' : 'days'}`;
+  }
+  if (runDays <= 59) {
+    const weeks = Math.floor(runDays / 7);
+    return `${weeks} ${weeks === 1 ? 'wk' : 'wks'}`;
+  }
+  const months = Math.floor(runDays / 30);
+  return `${months} ${months === 1 ? 'mo' : 'mos'}`;
+}
+
 function clampDateToYear(dateStr: string, yearStart: string, yearEnd: string): string {
   if (dateStr < yearStart) return yearStart;
   if (dateStr > yearEnd) return yearEnd;

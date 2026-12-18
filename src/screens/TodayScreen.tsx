@@ -292,6 +292,9 @@ export function TodayScreen({
           dynamicPace={dynamicPace}
           excludedPausedDaysCount={signedInAccounting.excludedPausedDaysCount}
           effectiveTotalDays={signedInAccounting.effectiveTotalDays}
+          workoutDays={signedInAccounting.workoutDays}
+          daysCounted={signedInAccounting.daysCounted}
+          statusHistory={signedInStatusHistory}
         />
       )}
 

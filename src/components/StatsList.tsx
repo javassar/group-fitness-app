@@ -6,18 +6,19 @@ import type {
   MemberPause,
   MemberWorkedOutDate,
 } from '../data/types';
-import { daysInYear } from '../lib/dates';
 import { describeGoalShort, GOALS_START_YEAR } from '../lib/goals';
 import {
   computeStatusHistory,
   countGoalDirections,
   formatGoalDirectionText,
   isGoalMet,
+  type MemberStatusHistory,
 } from '../lib/goalStatus';
 import { computeMemberYearAccounting } from '../lib/pauses';
-import { compareGroupMembers, computeStats } from '../lib/stats';
+import { compareLeaderboardMembers, computeStats } from '../lib/stats';
 import { computeWeekDots, describeWeekDots } from '../lib/weekDots';
 import { CheckIcon } from './Icons';
+import { ProgressBar } from './ProgressBar';
 
 interface StatsListProps {
   rows: GroupStatsRow[];
@@ -54,7 +55,7 @@ export function StatsList({
   }, [isDotsInfoOpen]);
 
   const showGoals = currentYear >= GOALS_START_YEAR;
-  const statusHistoryMap = showGoals
+  const statusHistoryMap: Map<string, MemberStatusHistory> = showGoals
     ? computeStatusHistory({
         year: currentYear,
         rows,
@@ -63,8 +64,6 @@ export function StatsList({
         memberPauses: memberPauses ?? [],
       })
     : new Map();
-
-  const yearDays = daysInYear(currentYear);
 
   const workedOutByMember = new Map<string, Set<string>>();
   for (const item of workedOutDates ?? []) {
@@ -76,7 +75,7 @@ export function StatsList({
     set.add(item.logDate);
   }
 
-  // Compute stats for each row and sort: percent descending (null last, ties by name)
+  // Compute stats for each row and sort as a streak leaderboard
   const items = rows.map((row) => {
     const memberWorkedOut = workedOutByMember.get(row.memberId) ?? [];
     const accounting = computeMemberYearAccounting({
@@ -121,10 +120,18 @@ export function StatsList({
     };
   });
 
-  items.sort((a, b) => compareGroupMembers(a, b, signedInMemberId));
+  items.sort((a, b) => compareLeaderboardMembers(a, b));
 
   return (
     <div className="stats-list" role="region" aria-label="Group workout statistics">
+      {items.length > 0 && (
+        <div className="stats-list-header">
+          <span className="stats-list-title">LEADERBOARD</span>
+          <span className="stats-list-subtitle">
+            {showGoals ? 'By on-track streak' : 'By workout %'}
+          </span>
+        </div>
+      )}
       {items.map(
         ({
           row,
@@ -138,24 +145,6 @@ export function StatsList({
           directionText,
         }) => {
           const isCurrentMember = row.memberId === signedInMemberId;
-          const progressWidth =
-            stats.percent !== null
-              ? stats.workoutDays > 0
-                ? Math.min(100, Math.max(Math.round(stats.percent * 100), 2))
-                : 0
-              : 0;
-
-          const tickFraction =
-            showGoals && goal
-              ? Math.min(
-                  1,
-                  Math.max(
-                    0,
-                    goal.goal.value / (goal.goal.type === 'days' ? yearDays : 100)
-                  )
-                )
-              : null;
-          const tickPercent = tickFraction !== null ? tickFraction * 100 : null;
 
           let statusAriaLabel = '';
           if (showGoals && goal) {
@@ -259,24 +248,12 @@ export function StatsList({
                 )}
               </div>
 
-              <div className="progress-bar-wrapper">
-                <div className="progress-bar-track" aria-hidden="true">
-                  <div
-                    className="progress-bar-fill"
-                    style={{ width: `${progressWidth}%` }}
-                  />
-                </div>
-                {tickPercent !== null && goal && (
-                  <span
-                    className="progress-bar-goal-tick"
-                    style={{
-                      left: `clamp(0px, calc(${tickPercent}% - 1px), calc(100% - 2px))`,
-                    }}
-                    role="img"
-                    aria-label={`Goal: ${describeGoalShort(goal.goal)}`}
-                  />
-                )}
-              </div>
+              <ProgressBar
+                year={currentYear}
+                workoutDays={stats.workoutDays}
+                daysCounted={stats.daysCounted}
+                goal={showGoals && goal ? goal.goal : null}
+              />
 
               <div className="stats-row-sub">
                 <span className="stats-sub-days">
