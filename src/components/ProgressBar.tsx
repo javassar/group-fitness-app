@@ -7,6 +7,8 @@ interface ProgressBarProps {
   workoutDays: number;
   daysCounted: number;
   goal?: Goal | null;
+  isCelebrating?: boolean;
+  isGoalMet?: boolean;
 }
 
 /**
@@ -18,6 +20,8 @@ export function ProgressBar({
   workoutDays,
   daysCounted,
   goal = null,
+  isCelebrating = false,
+  isGoalMet = false,
 }: ProgressBarProps) {
   const yearDays = daysInYear(year);
   const percent =
@@ -39,9 +43,12 @@ export function ProgressBar({
     <div className="progress-bar-wrapper">
       <div className="progress-bar-track" aria-hidden="true">
         <div
-          className="progress-bar-fill"
+          className={`progress-bar-fill${isGoalMet ? ' is-goal-met' : ''}`}
           style={{ width: `${progressWidth}%` }}
         />
+        {isCelebrating && (
+          <span className="progress-bar-shimmer" aria-hidden="true" />
+        )}
       </div>
       {tickPercent !== null && goal && (
         <span

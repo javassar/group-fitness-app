@@ -28,6 +28,7 @@ interface StatsListProps {
   memberPauses?: MemberPause[];
   workedOutDates?: MemberWorkedOutDate[];
   goalHistory?: GoalHistoryEntry[];
+  celebrationTriggerKey?: number;
   onSelectMember: (memberId: string) => void;
 }
 
@@ -39,6 +40,7 @@ export function StatsList({
   memberPauses,
   workedOutDates,
   goalHistory,
+  celebrationTriggerKey = 0,
   onSelectMember,
 }: StatsListProps) {
   const [isDotsInfoOpen, setIsDotsInfoOpen] = useState(false);
@@ -159,12 +161,21 @@ export function StatsList({
             }
           }
 
+          const isSelfCelebrating =
+            isCurrentMember && goalMet && celebrationTriggerKey > 0;
+
           return (
             <div
-              key={row.memberId}
+              key={
+                isSelfCelebrating
+                  ? `${row.memberId}-celebrate-${celebrationTriggerKey}`
+                  : row.memberId
+              }
               role="button"
               tabIndex={0}
-              className={`stats-row ${isCurrentMember ? 'is-self' : ''}`}
+              className={`stats-row ${isCurrentMember ? 'is-self' : ''}${
+                isSelfCelebrating ? ' is-goal-celebrating' : ''
+              }`}
               onClick={() => onSelectMember(row.memberId)}
               onKeyDown={(e) => {
                 if (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type {
   DayLog,
   DayStatus,
@@ -15,15 +15,17 @@ import { GoalCard } from '../components/GoalCard';
 import { GoalChangesList } from '../components/GoalChangesList';
 import { InstallHint } from '../components/InstallHint';
 import { StatsList } from '../components/StatsList';
-import { TodayCard } from '../components/TodayCard';
+import { TodayCard, type TodayCardCelebrationHandle } from '../components/TodayCard';
 import { UnfeasibleGoalModal } from '../components/UnfeasibleGoalModal';
 import { addDays } from '../lib/dates';
 import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
+  getWorkoutCelebrationInfo,
   GOALS_START_YEAR,
   isGoalMet,
   type GoalStatus,
+  type WorkoutCelebrationInfo,
 } from '../lib/goals';
 import { computeMemberStatusHistory } from '../lib/goalStatus';
 import { computeMemberYearAccounting } from '../lib/pauses';
@@ -93,6 +95,8 @@ export function TodayScreen({
   const alertDismissed = isAlertDismissed ?? localDismissed;
   const [selectedDate, setSelectedDate] = useState(todayDate);
   const [prevTodayDate, setPrevTodayDate] = useState(todayDate);
+  const [goalCompletionBurstKey, setGoalCompletionBurstKey] = useState(0);
+  const todayCardCelebrationRef = useRef<TodayCardCelebrationHandle | null>(null);
 
   // Advance selectedDate on midnight rollover if the user was viewing today
   if (todayDate !== prevTodayDate) {
@@ -226,6 +230,55 @@ export function TodayScreen({
     ? isGoalMet(signedInGoal.goal, currentYear, signedInAccounting)
     : false;
 
+  const effectiveMemberToday = signedInRow?.memberToday ?? todayDate;
+  const effectiveTodayStatus = signedInRow
+    ? signedInRow.todayStatus
+    : (todayLog?.status ?? null);
+  const effectiveWorkedOutDates = signedInRow
+    ? signedInWorkedOutDates
+    : memberLogs.filter((l) => l.status === 'worked_out').map((l) => l.date);
+  const postWorkoutSet = new Set(effectiveWorkedOutDates);
+  postWorkoutSet.add(selectedDate);
+  const postWorkoutAccounting = signedInGoal
+    ? computeMemberYearAccounting({
+        year: currentYear,
+        memberId: signedInMemberId,
+        memberToday: effectiveMemberToday,
+        todayStatus:
+          selectedDate === effectiveMemberToday
+            ? 'worked_out'
+            : effectiveTodayStatus,
+        workedOutDates: postWorkoutSet,
+        memberPauses: memberPauses ?? [],
+      })
+    : null;
+  const postWorkoutPace =
+    signedInGoal && postWorkoutAccounting
+      ? computeRequiredWeeklyPace(signedInGoal.goal, currentYear, postWorkoutAccounting)
+      : null;
+  const celebrationInfo = getWorkoutCelebrationInfo({
+    todayDate,
+    year: currentYear,
+    beforePace: dynamicPace,
+    afterPace: postWorkoutPace,
+  });
+
+  const goalReplayInfo: WorkoutCelebrationInfo | null =
+    signedInGoal && signedInGoalMet && dynamicPace
+      ? (() => {
+          const goalCount = dynamicPace.workoutsGoal;
+          const unitWord = goalCount === 1 ? 'workout' : 'workouts';
+          return {
+            message: `${currentYear} Goal Complete!`,
+            subtitle: `${goalCount} / ${goalCount} ${unitWord}`,
+            goalTargetCount: goalCount,
+            goalUnitWord: unitWord,
+            isGoalCompletion: true,
+            isFinalCountdown: false,
+          };
+        })()
+      : null;
+
   return (
     <div className="screen-content">
       {showInstallHint && <InstallHint onDismiss={onDismissInstallHint} />}
@@ -276,6 +329,11 @@ export function TodayScreen({
         currentStatus={selectedLog?.status ?? null}
         savedNote={selectedLog?.note ?? null}
         dayPlan={selectedPlan}
+        celebrationInfo={celebrationInfo}
+        goalMet={signedInGoalMet}
+        celebrationHandleRef={todayCardCelebrationRef}
+        onGoalCompleted={() => setGoalCompletionBurstKey((k) => k + 1)}
+        onCelebrationCancelled={() => setGoalCompletionBurstKey(0)}
         memberLogs={memberLogs}
         isSaving={isSaving}
         onSave={(status, note) => onSaveDayLog(selectedDate, status, note)}
@@ -295,6 +353,12 @@ export function TodayScreen({
           workoutDays={signedInAccounting.workoutDays}
           daysCounted={signedInAccounting.daysCounted}
           statusHistory={signedInStatusHistory}
+          celebrationTriggerKey={goalCompletionBurstKey}
+          onReplayGoalCelebration={
+            goalReplayInfo
+              ? () => todayCardCelebrationRef.current?.replayGoalCelebration(goalReplayInfo)
+              : undefined
+          }
         />
       )}
 
@@ -317,6 +381,7 @@ export function TodayScreen({
         memberPauses={memberPauses}
         workedOutDates={workedOutDates}
         goalHistory={goalHistory}
+        celebrationTriggerKey={goalCompletionBurstKey}
         onSelectMember={onSelectMember}
       />
 

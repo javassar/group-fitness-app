@@ -210,3 +210,33 @@ export function ChevronRightIcon({ className = '', size = 18 }: IconProps) {
     </svg>
   );
 }
+
+export function StarCrestIcon({ className = '', size = 28 }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 2L14.4 8.6L21 9.2L15.9 13.7L17.4 20.5L12 16.9L6.6 20.5L8.1 13.7L3 9.2L9.6 8.6L12 2Z" />
+    </svg>
+  );
+}
+
+export function SparkleStarIcon({ className = '', size = 16 }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M12 1 Q14 10 23 12 Q14 14 12 23 Q10 14 1 12 Q10 10 12 1 Z" />
+    </svg>
+  );
+}

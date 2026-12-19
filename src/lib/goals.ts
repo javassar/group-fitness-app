@@ -272,3 +272,113 @@ export function getGoalCardHeadline({
   }
   return goalStatusText(status);
 }
+
+export function isLastTwoWeeksOfYear(todayDate: string, year: number): boolean {
+  return todayDate >= `${year}-12-18` && todayDate <= `${year}-12-31`;
+}
+
+export interface WorkoutCelebrationInfo {
+  message: string | null;
+  subtitle: string | null;
+  goalTargetCount: number | null;
+  goalUnitWord: string | null;
+  isGoalCompletion: boolean;
+  isFinalCountdown: boolean;
+}
+
+/**
+ * Returns celebratory overlay details when logging a workout:
+ * - "{year} Goal Complete!" + "{goal} / {goal} workouts" when finishing the goal
+ * - "{N} workout(s) left for {year}" during Dec 18-31 when reachable and not yet met
+ * - empty info if already met previously, unreachable, or outside Dec 18-31
+ */
+export function getWorkoutCelebrationInfo({
+  todayDate,
+  year,
+  beforePace,
+  afterPace,
+}: {
+  todayDate: string;
+  year: number;
+  beforePace: Pick<DynamicPaceResult, 'workoutsNeeded'> | null;
+  afterPace: Pick<DynamicPaceResult, 'workoutsNeeded' | 'workoutsGoal' | 'isUnfeasible'> | null;
+}): WorkoutCelebrationInfo {
+  if (year < GOALS_START_YEAR || !beforePace || !afterPace) {
+    return {
+      message: null,
+      subtitle: null,
+      goalTargetCount: null,
+      goalUnitWord: null,
+      isGoalCompletion: false,
+      isFinalCountdown: false,
+    };
+  }
+
+  if (beforePace.workoutsNeeded === 0) {
+    return {
+      message: null,
+      subtitle: null,
+      goalTargetCount: null,
+      goalUnitWord: null,
+      isGoalCompletion: false,
+      isFinalCountdown: false,
+    };
+  }
+
+  if (afterPace.workoutsNeeded === 0) {
+    const goalCount = afterPace.workoutsGoal;
+    const goalWord = goalCount === 1 ? 'workout' : 'workouts';
+    return {
+      message: `${year} Goal Complete!`,
+      subtitle: `${goalCount} / ${goalCount} ${goalWord}`,
+      goalTargetCount: goalCount,
+      goalUnitWord: goalWord,
+      isGoalCompletion: true,
+      isFinalCountdown: false,
+    };
+  }
+
+  if (afterPace.isUnfeasible || !isLastTwoWeeksOfYear(todayDate, year)) {
+    return {
+      message: null,
+      subtitle: null,
+      goalTargetCount: null,
+      goalUnitWord: null,
+      isGoalCompletion: false,
+      isFinalCountdown: false,
+    };
+  }
+
+  const remaining = afterPace.workoutsNeeded;
+  const word = remaining === 1 ? 'workout' : 'workouts';
+  return {
+    message: `${remaining} ${word} left for ${year}`,
+    subtitle: null,
+    goalTargetCount: null,
+    goalUnitWord: null,
+    isGoalCompletion: false,
+    isFinalCountdown: remaining === 1,
+  };
+}
+
+/**
+ * Returns celebratory overlay text when logging a workout.
+ */
+export function getWorkoutCelebrationMessage({
+  todayDate,
+  year,
+  beforePace,
+  afterPace,
+}: {
+  todayDate: string;
+  year: number;
+  beforePace: Pick<DynamicPaceResult, 'workoutsNeeded'> | null;
+  afterPace: Pick<DynamicPaceResult, 'workoutsNeeded' | 'isUnfeasible'> | null;
+}): string | null {
+  return getWorkoutCelebrationInfo({
+    todayDate,
+    year,
+    beforePace,
+    afterPace: afterPace ? { ...afterPace, workoutsGoal: 0 } : null,
+  }).message;
+}

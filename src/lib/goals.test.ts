@@ -12,7 +12,10 @@ import {
   formatWeeklyDays,
   formatWeeklyPace,
   getGoalCardHeadline,
+  getWorkoutCelebrationInfo,
+  getWorkoutCelebrationMessage,
   goalStatusText,
+  isLastTwoWeeksOfYear,
   validateGoalAttainability,
   validateGoalInput,
   type GoalPaceAccounting,
@@ -468,5 +471,108 @@ describe('MockDataClient goal storage and behavior', () => {
 
     const goals = await client.getGoals(2026);
     expect(goals.find((g) => g.memberId === 'm-joie')).toBeUndefined();
+  });
+});
+
+describe('isLastTwoWeeksOfYear and getWorkoutCelebrationMessage', () => {
+  it('identifies Dec 18 through Dec 31 as the last two weeks of the year', () => {
+    expect(isLastTwoWeeksOfYear('2026-12-17', 2026)).toBe(false);
+    expect(isLastTwoWeeksOfYear('2026-12-18', 2026)).toBe(true);
+    expect(isLastTwoWeeksOfYear('2026-12-31', 2026)).toBe(true);
+    expect(isLastTwoWeeksOfYear('2027-01-01', 2026)).toBe(false);
+  });
+
+  it('celebrates goal completion at any time of the year on the completing workout', () => {
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-06-15',
+        year: 2026,
+        beforePace: { workoutsNeeded: 1 },
+        afterPace: { workoutsNeeded: 0, isUnfeasible: false },
+      })
+    ).toBe('2026 Goal Complete!');
+
+    expect(
+      getWorkoutCelebrationInfo({
+        todayDate: '2026-06-15',
+        year: 2026,
+        beforePace: { workoutsNeeded: 1 },
+        afterPace: { workoutsNeeded: 0, workoutsGoal: 109, isUnfeasible: false },
+      })
+    ).toEqual({
+      message: '2026 Goal Complete!',
+      subtitle: '109 / 109 workouts',
+      goalTargetCount: 109,
+      goalUnitWord: 'workouts',
+      isGoalCompletion: true,
+      isFinalCountdown: false,
+    });
+  });
+
+  it('skips both messages when the goal was already met before this workout', () => {
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-12-20',
+        year: 2026,
+        beforePace: { workoutsNeeded: 0 },
+        afterPace: { workoutsNeeded: 0, isUnfeasible: false },
+      })
+    ).toBeNull();
+  });
+
+  it('shows remaining workouts countdown during Dec 18-31 when reachable', () => {
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-12-18',
+        year: 2026,
+        beforePace: { workoutsNeeded: 4 },
+        afterPace: { workoutsNeeded: 3, isUnfeasible: false },
+      })
+    ).toBe('3 workouts left for 2026');
+
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-12-30',
+        year: 2026,
+        beforePace: { workoutsNeeded: 2 },
+        afterPace: { workoutsNeeded: 1, isUnfeasible: false },
+      })
+    ).toBe('1 workout left for 2026');
+
+    expect(
+      getWorkoutCelebrationInfo({
+        todayDate: '2026-12-30',
+        year: 2026,
+        beforePace: { workoutsNeeded: 2 },
+        afterPace: { workoutsNeeded: 1, workoutsGoal: 109, isUnfeasible: false },
+      })
+    ).toEqual({
+      message: '1 workout left for 2026',
+      subtitle: null,
+      goalTargetCount: null,
+      goalUnitWord: null,
+      isGoalCompletion: false,
+      isFinalCountdown: true,
+    });
+  });
+
+  it('skips countdown before Dec 18 or when goal is unreachable', () => {
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-12-17',
+        year: 2026,
+        beforePace: { workoutsNeeded: 4 },
+        afterPace: { workoutsNeeded: 3, isUnfeasible: false },
+      })
+    ).toBeNull();
+
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-12-28',
+        year: 2026,
+        beforePace: { workoutsNeeded: 10 },
+        afterPace: { workoutsNeeded: 9, isUnfeasible: true },
+      })
+    ).toBeNull();
   });
 });

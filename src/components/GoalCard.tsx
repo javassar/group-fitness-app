@@ -12,7 +12,7 @@ import {
   formatCompactDurationText,
   type MemberStatusHistory,
 } from '../lib/goalStatus';
-import { CheckIcon } from './Icons';
+import { CheckIcon, SparkleStarIcon } from './Icons';
 import { ProgressBar } from './ProgressBar';
 
 interface GoalCardProps {
@@ -27,6 +27,8 @@ interface GoalCardProps {
   workoutDays?: number;
   daysCounted?: number;
   statusHistory?: MemberStatusHistory | null;
+  celebrationTriggerKey?: number;
+  onReplayGoalCelebration?: () => void;
 }
 
 export function GoalCard({
@@ -41,6 +43,8 @@ export function GoalCard({
   workoutDays = 0,
   daysCounted = 0,
   statusHistory = null,
+  celebrationTriggerKey = 0,
+  onReplayGoalCelebration,
 }: GoalCardProps) {
   const [isPaceInfoOpen, setIsPaceInfoOpen] = useState(false);
 
@@ -107,9 +111,17 @@ export function GoalCard({
     );
   }
 
+  const isCelebrating = celebrationTriggerKey > 0;
+
   return (
     <>
-      <section className="goal-card" aria-label={`${year} workout goal`}>
+      <section
+        key={isCelebrating ? `goal-card-celebrate-${celebrationTriggerKey}` : 'goal-card'}
+        className={`goal-card${goalMet ? ' is-goal-met' : ''}${
+          isCelebrating ? ' is-goal-celebrating' : ''
+        }`}
+        aria-label={`${year} workout goal`}
+      >
         <div className="goal-card-header">
           <div className="goal-card-heading">
             <span className="goal-card-title">{year} GOAL</span>
@@ -133,6 +145,8 @@ export function GoalCard({
           workoutDays={workoutDays}
           daysCounted={daysCounted}
           goal={goal}
+          isCelebrating={isCelebrating}
+          isGoalMet={goalMet}
         />
 
         <div className="goal-card-footer">
@@ -140,7 +154,20 @@ export function GoalCard({
             <span className="stats-sub-count">{workoutDays}</span>
             <span className="stats-sub-total"> / {daysCounted} days</span>
           </span>
-          {statusContent}
+          <div className="goal-card-footer-right">
+            {goalMet && onReplayGoalCelebration && (
+              <button
+                type="button"
+                className="goal-replay-btn"
+                onClick={onReplayGoalCelebration}
+                aria-label={`Replay ${year} goal celebration`}
+              >
+                <SparkleStarIcon size={11} className="goal-replay-icon" />
+                <span>Replay</span>
+              </button>
+            )}
+            {statusContent}
+          </div>
         </div>
       </section>
 
