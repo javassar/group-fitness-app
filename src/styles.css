@@ -2924,12 +2924,11 @@ select {
 
 .stats-list-title {
   font-family: var(--font-display);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: var(--text-muted);
-  opacity: 0.78;
+  color: var(--text-main);
 }
 
 .stats-list-subtitle {
@@ -2937,7 +2936,7 @@ select {
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--text-muted);
-  opacity: 0.65;
+  opacity: 0.75;
   white-space: nowrap;
 }
 
@@ -4214,11 +4213,11 @@ select {
 
 .goal-card-title {
   font-family: var(--font-display);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: var(--text-eyebrow);
+  color: var(--text-main);
 }
 
 .goal-card-target {
@@ -5919,9 +5918,13 @@ select {
   color: #DFBA62;
 }
 
-[data-theme="christmas"] .stats-list-title,
-[data-theme="christmas"] .stats-list-subtitle {
+[data-theme="christmas"] .stats-list-title {
   color: #FAF6EE;
+}
+
+[data-theme="christmas"] .stats-list-subtitle {
+  color: #D6C299;
+  opacity: 0.88;
 }
 
 [data-theme="christmas"][data-christmas-header="transparent"] .stats-list-title,
@@ -6348,9 +6351,13 @@ select {
   color: #E6AD4C;
 }
 
-[data-theme="thanksgiving"] .stats-list-title,
-[data-theme="thanksgiving"] .stats-list-subtitle {
+[data-theme="thanksgiving"] .stats-list-title {
   color: #FFFBF3;
+}
+
+[data-theme="thanksgiving"] .stats-list-subtitle {
+  color: #DFC4A2;
+  opacity: 0.88;
 }
 
 [data-theme="thanksgiving"] .btn-back:hover {

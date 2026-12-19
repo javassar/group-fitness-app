@@ -278,7 +278,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     id: 'newyears',
     name: 'New Years Art Deco',
-    description: 'Velvet obsidian & champagne gold',
+    description: 'Dancing with the Stars Glam',
     colorScheme: 'dark',
     metaThemeColor: '#0B0B0E',
     confettiColors: ['#DFB864', '#F5E2B3', '#D4D0C8', '#B89346'],
