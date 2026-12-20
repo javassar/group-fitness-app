@@ -7672,15 +7672,9 @@ select {
     display: none;
   }
 
-  .celebration-ribbon {
-    animation-name: ribbonFadeReduced;
-    -webkit-clip-path: none;
-    clip-path: none;
-  }
-
-  .celebration-ribbon-content,
-  .celebration-ribbon.is-fullscreen .celebration-ribbon-title-row,
-  .celebration-ribbon.is-fullscreen .celebration-ribbon-subtitle,
+  .celebration-text-hero,
+  .celebration-text-hero .celebration-ribbon-title-row,
+  .celebration-text-hero .celebration-ribbon-subtitle,
   .celebration-scrim {
     animation-name: ribbonFadeReduced;
   }
@@ -7689,8 +7683,8 @@ select {
   .celebration-ribbon-halo,
   .celebration-corner-sparkle,
   .celebration-crest,
-  .celebration-ribbon-sheen,
   .celebration-count-num.is-landed,
+  .celebration-text-hero:not(.is-countdown) .celebration-ribbon-title,
   .celebration-sweep-layer,
   .celebration-sweep-sparkle,
   .goal-card.is-goal-celebrating .progress-bar-track,
@@ -7698,6 +7692,12 @@ select {
   .stats-row.is-self.is-goal-celebrating .stats-status-met .stats-status-primary,
   .progress-bar-shimmer {
     animation: none;
+  }
+
+  .celebration-text-hero:not(.is-countdown) .celebration-ribbon-title {
+    background: none;
+    color: #FAF8F4;
+    -webkit-text-fill-color: #FAF8F4;
   }
 
   .celebration-corner-sparkle,
@@ -7727,234 +7727,104 @@ select {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(94vw, 680px);
+  width: min(94vw, 720px);
   max-width: calc(100% - 4px);
   pointer-events: none;
   animation: ribbonFloatBreathe 4.3s ease-in-out 0.6s 1 both;
   will-change: transform;
 }
 
+.celebration-fullscreen-stage.is-countdown {
+  animation: ribbonFloatBreathe 2.2s ease-in-out 0.2s 1 both;
+}
+
 .celebration-ribbon-halo {
   position: absolute;
-  inset: -28px -14px;
+  inset: -24px -12px;
   background: radial-gradient(
     ellipse at center,
     var(--accent-color) 0%,
-    var(--status-met) 45%,
+    rgba(245, 208, 97, 0.35) 45%,
     transparent 74%
   );
-  opacity: 0.28;
-  filter: blur(22px);
+  opacity: 0.24;
+  filter: blur(26px);
   pointer-events: none;
   z-index: 0;
   animation: ribbonHaloPulse 6s ease-out forwards;
 }
 
+.celebration-ribbon-halo.is-countdown {
+  animation-duration: 2.4s;
+}
+
 .celebration-corner-sparkle {
   position: absolute;
-  color: var(--status-met);
+  color: #F5D061;
   pointer-events: none;
   z-index: 2;
   opacity: 0;
-  filter: drop-shadow(0 0 6px var(--status-met));
+  filter: drop-shadow(0 0 8px rgba(245, 208, 97, 0.72));
   animation: cornerSparkleTwinkle 2s ease-in-out 2 both;
   will-change: transform, opacity;
 }
 
 .celebration-corner-sparkle.is-tl {
-  top: -12px;
-  left: 16px;
+  top: -16px;
+  left: 10px;
   animation-delay: 0.3s;
 }
 
 .celebration-corner-sparkle.is-tr {
-  top: -10px;
-  right: 18px;
+  top: -14px;
+  right: 12px;
   animation-delay: 0.6s;
 }
 
 .celebration-corner-sparkle.is-bl {
-  bottom: -10px;
-  left: 22px;
+  bottom: -14px;
+  left: 14px;
   animation-delay: 0.75s;
 }
 
 .celebration-corner-sparkle.is-br {
-  bottom: -12px;
-  right: 14px;
+  bottom: -16px;
+  right: 10px;
   animation-delay: 0.45s;
 }
 
 .celebration-scrim {
   position: fixed;
   inset: 0;
-  background-color: rgba(0, 0, 0, 0.34);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background-color: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   pointer-events: none;
   z-index: 190;
   animation: ribbonScrimFade 6s ease-out forwards;
 }
 
-.today-card > .celebration-ribbon-layer {
-  position: absolute;
-  top: 52px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 16px);
-  max-width: 360px;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 25;
+.celebration-scrim.is-countdown {
+  animation-duration: 2.4s;
 }
 
-.celebration-ribbon {
+.celebration-text-hero {
   position: relative;
-  display: inline-flex;
-  align-items: stretch;
-  max-width: 100%;
-  pointer-events: none;
-  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.24));
-  animation: ribbonUnroll 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: clip-path, opacity, transform;
-}
-
-.celebration-ribbon.is-fullscreen {
   z-index: 1;
   width: 100%;
-  filter:
-    drop-shadow(0 18px 36px rgba(0, 0, 0, 0.38))
-    drop-shadow(0 4px 12px rgba(0, 0, 0, 0.24));
-  animation: ribbonUnrollFullscreen 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.celebration-ribbon-tail {
-  width: 16px;
-  height: auto;
-  flex-shrink: 0;
-  display: block;
-}
-
-.celebration-ribbon.is-fullscreen .celebration-ribbon-tail {
-  position: relative;
-  z-index: 1;
-  width: clamp(28px, 6.8vw, 44px);
-  margin-top: 8px;
-  margin-bottom: 0;
-}
-
-.celebration-ribbon-tail.is-left {
-  margin-right: -1px;
-}
-
-.celebration-ribbon-tail.is-right {
-  margin-left: -1px;
-}
-
-.celebration-ribbon.is-fullscreen .celebration-ribbon-tail.is-left {
-  margin-right: calc(-1 * clamp(10px, 2.5vw, 16px));
-}
-
-.celebration-ribbon.is-fullscreen .celebration-ribbon-tail.is-right {
-  margin-left: calc(-1 * clamp(10px, 2.5vw, 16px));
-}
-
-.celebration-ribbon-tail-fill {
-  fill: var(--bg-card-muted);
-}
-
-.celebration-ribbon-tail-stroke {
-  stroke: var(--accent-border);
-}
-
-.celebration-ribbon-tail-fold {
-  fill: rgba(0, 0, 0, 0.42);
-}
-
-.celebration-ribbon-body {
-  position: relative;
-  overflow: hidden;
-  min-width: 0;
-  background-color: var(--bg-card);
-  border-top: 1.5px solid var(--accent-border);
-  border-bottom: 1.5px solid var(--accent-border);
-  padding: 8px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow:
-    inset 0 1px 0 var(--bg-card-hover),
-    inset 0 -1px 0 var(--bg-card-hover);
-}
-
-.celebration-ribbon.is-fullscreen .celebration-ribbon-body {
-  position: relative;
-  z-index: 2;
-  flex: 1;
-  margin-bottom: 8px;
-  border-top-width: 2px;
-  border-bottom-width: 2px;
-  padding: clamp(13px, 3vw, 20px) clamp(14px, 3.6vw, 32px);
-  background-color: var(--bg-card);
-  background-image: linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.11) 0%,
-    rgba(255, 255, 255, 0.08) 28%,
-    rgba(255, 255, 255, 0.16) 50%,
-    rgba(255, 255, 255, 0.08) 72%,
-    rgba(0, 0, 0, 0.11) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.14),
-    -4px 2px 10px rgba(0, 0, 0, 0.24),
-    4px 2px 10px rgba(0, 0, 0, 0.24);
-}
-
-.celebration-ribbon.is-fullscreen .celebration-ribbon-body::before {
-  content: '';
-  position: absolute;
-  inset: 6px 8px;
-  border-top: 1px solid var(--accent-border);
-  border-bottom: 1px solid var(--accent-border);
-  opacity: 0.6;
-  pointer-events: none;
-}
-
-.celebration-ribbon-sheen {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 0%,
-    transparent 34%,
-    rgba(255, 255, 255, 0.22) 47%,
-    rgba(255, 255, 255, 0.38) 52%,
-    transparent 66%,
-    transparent 100%
-  );
-  transform: translateX(-115%);
-  animation: ribbonSheenSweep 0.95s cubic-bezier(0.4, 0, 0.2, 1) 2.85s 1 both;
-  pointer-events: none;
-}
-
-.celebration-ribbon-content {
-  position: relative;
-  z-index: 1;
+  padding: 12px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  min-width: 0;
+  gap: clamp(8px, 2vw, 14px);
   text-align: center;
-  animation: ribbonTextReveal 2.4s ease-out forwards;
-  will-change: opacity, transform;
+  pointer-events: none;
+  animation: goalHeroReveal 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
 
-.celebration-ribbon.is-fullscreen .celebration-ribbon-content {
-  gap: 4px;
-  animation: none;
+.celebration-text-hero.is-countdown {
+  animation-duration: 2.4s;
 }
 
 .celebration-ribbon-title-row {
@@ -7965,10 +7835,14 @@ select {
   max-width: 100%;
 }
 
-.celebration-ribbon.is-fullscreen .celebration-ribbon-title-row {
-  gap: clamp(5px, 1.4vw, 10px);
+.celebration-text-hero .celebration-ribbon-title-row {
+  gap: clamp(8px, 2.2vw, 14px);
   animation: ribbonHeadlinePop 6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
+}
+
+.celebration-text-hero.is-countdown .celebration-ribbon-title-row {
+  animation-duration: 2.4s;
 }
 
 .celebration-crest {
@@ -7977,9 +7851,11 @@ select {
   animation: celebrationCrestPop 0.65s cubic-bezier(0.22, 1.28, 0.36, 1) 0.24s both;
 }
 
-.celebration-ribbon.is-fullscreen .celebration-crest {
-  width: clamp(13px, 3.2vw, 20px);
-  height: clamp(13px, 3.2vw, 20px);
+.celebration-text-hero .celebration-crest {
+  width: clamp(18px, 4.8vw, 28px);
+  height: clamp(18px, 4.8vw, 28px);
+  color: #F5D061;
+  filter: drop-shadow(0 0 8px rgba(245, 208, 97, 0.65)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
 }
 
 .celebration-ribbon-title {
@@ -7992,15 +7868,50 @@ select {
   color: var(--text-main);
 }
 
-.celebration-ribbon.is-fullscreen .celebration-ribbon-title {
-  font-size: clamp(0.84rem, 3.75vw, 1.9rem);
-  letter-spacing: clamp(0.03em, 0.2vw, 0.08em);
+.celebration-text-hero .celebration-ribbon-title {
+  font-size: clamp(1.65rem, 7.2vw, 3.1rem);
+  letter-spacing: 0.07em;
   line-height: 1.1;
-  white-space: nowrap;
+  color: #FAF8F4;
+  text-wrap: balance;
+  text-shadow:
+    0 2px 16px rgba(0, 0, 0, 0.72),
+    0 1px 4px rgba(0, 0, 0, 0.85);
 }
 
-.celebration-ribbon.is-final-countdown .celebration-ribbon-title {
-  color: var(--status-met);
+.celebration-text-hero:not(.is-countdown) .celebration-ribbon-title {
+  background: linear-gradient(
+    110deg,
+    #FAF8F4 0%,
+    #FAF8F4 36%,
+    #FFE89A 46%,
+    #FFFFFF 50%,
+    #F5D061 54%,
+    #FAF8F4 64%,
+    #FAF8F4 100%
+  );
+  background-size: 260% 100%;
+  background-position: 100% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.8));
+  animation:
+    goalTitleTextReveal 6s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    goalTitleShimmer 1.25s ease-in-out 3.45s 1;
+  will-change: transform, background-position, filter;
+}
+
+.celebration-text-hero.is-countdown .celebration-ribbon-title {
+  font-size: clamp(1.5rem, 6.6vw, 2.75rem);
+}
+
+.celebration-text-hero.is-final-countdown .celebration-ribbon-title {
+  color: #F5D061;
+  text-shadow:
+    0 0 18px rgba(245, 208, 97, 0.48),
+    0 2px 14px rgba(0, 0, 0, 0.75);
 }
 
 .celebration-ribbon-subtitle {
@@ -8012,10 +7923,14 @@ select {
   color: var(--text-muted);
 }
 
-.celebration-ribbon.is-fullscreen .celebration-ribbon-subtitle {
-  font-size: clamp(0.875rem, 2.9vw, 1.18rem);
+.celebration-text-hero .celebration-ribbon-subtitle {
+  font-size: clamp(1.2rem, 4.4vw, 1.75rem);
   font-weight: 700;
   letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow:
+    0 2px 12px rgba(0, 0, 0, 0.7),
+    0 1px 3px rgba(0, 0, 0, 0.82);
   animation: ribbonSubtitleReveal 6s ease-out forwards;
   will-change: transform, opacity;
 }
@@ -8024,7 +7939,7 @@ select {
   display: inline-block;
   font-variant-numeric: tabular-nums;
   font-weight: 800;
-  color: var(--text-main);
+  color: #FFFFFF;
 }
 
 .celebration-count-num.is-landed {
@@ -8037,9 +7952,9 @@ select {
     filter: brightness(1);
   }
   42% {
-    transform: scale(1.15);
-    color: var(--status-met);
-    filter: brightness(1.25) drop-shadow(0 0 8px var(--status-met));
+    transform: scale(1.16);
+    color: #F5D061;
+    filter: brightness(1.2) drop-shadow(0 0 10px rgba(245, 208, 97, 0.8));
   }
   100% {
     transform: scale(1);
@@ -8107,15 +8022,6 @@ select {
   95%,
   100% {
     opacity: 0;
-  }
-}
-
-@keyframes ribbonSheenSweep {
-  0% {
-    transform: translateX(-115%);
-  }
-  100% {
-    transform: translateX(120%);
   }
 }
 
@@ -8207,39 +8113,65 @@ select {
   }
 }
 
-@keyframes ribbonUnrollFullscreen {
+@keyframes goalHeroReveal {
   0% {
-    opacity: 0.65;
-    -webkit-clip-path: inset(0 50% 0 50%);
-    clip-path: inset(0 50% 0 50%);
-    transform: scale(0.94);
+    opacity: 0;
+    transform: scale(0.88);
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
   9% {
     opacity: 1;
-    -webkit-clip-path: inset(0 0 0 0);
-    clip-path: inset(0 0 0 0);
-    transform: scale(1.02);
+    transform: scale(1.03);
   }
   13% {
     opacity: 1;
-    -webkit-clip-path: inset(0 0 0 0);
-    clip-path: inset(0 0 0 0);
     transform: scale(1);
   }
   85% {
     opacity: 1;
-    -webkit-clip-path: inset(0 0 0 0);
-    clip-path: inset(0 0 0 0);
     transform: scale(1);
     animation-timing-function: ease-in;
   }
   96%,
   100% {
     opacity: 0;
-    -webkit-clip-path: inset(0 46% 0 46%);
-    clip-path: inset(0 46% 0 46%);
-    transform: scale(0.96);
+    transform: scale(0.95);
+  }
+}
+
+@keyframes goalTitleTextReveal {
+  0% {
+    letter-spacing: 0.13em;
+    transform: scale(0.92);
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.8));
+  }
+  10%,
+  57% {
+    letter-spacing: 0.07em;
+    transform: scale(1);
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.8));
+  }
+  63% {
+    letter-spacing: 0.07em;
+    transform: scale(1.045);
+    filter:
+      drop-shadow(0 2px 12px rgba(0, 0, 0, 0.82))
+      drop-shadow(0 0 22px rgba(245, 208, 97, 0.72));
+  }
+  76%,
+  100% {
+    letter-spacing: 0.07em;
+    transform: scale(1);
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.8));
+  }
+}
+
+@keyframes goalTitleShimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
   }
 }
 
@@ -8301,55 +8233,6 @@ select {
   100% {
     opacity: 1;
     transform: scale(1) rotate(0deg);
-  }
-}
-
-@keyframes ribbonUnroll {
-  0% {
-    opacity: 0.75;
-    -webkit-clip-path: inset(0 50% 0 50%);
-    clip-path: inset(0 50% 0 50%);
-    transform: scaleY(0.92);
-    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  22% {
-    opacity: 1;
-    -webkit-clip-path: inset(0 0 0 0);
-    clip-path: inset(0 0 0 0);
-    transform: scaleY(1);
-  }
-  84% {
-    opacity: 1;
-    -webkit-clip-path: inset(0 0 0 0);
-    clip-path: inset(0 0 0 0);
-    transform: translateY(0) scale(1);
-    animation-timing-function: ease-in;
-  }
-  100% {
-    opacity: 0;
-    -webkit-clip-path: inset(0 45% 0 45%);
-    clip-path: inset(0 45% 0 45%);
-    transform: translateY(-3px) scale(0.97);
-  }
-}
-
-@keyframes ribbonTextReveal {
-  0%,
-  8% {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-  26% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  84% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(0.97);
   }
 }
 

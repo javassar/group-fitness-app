@@ -489,7 +489,7 @@ export function PlannerScreen({
                   onClick={() => handleViewModeChange('week')}
                 >
                   <span className="planner-mode-option-text">
-                    <span className="planner-mode-option-title">Week</span>
+                    <span className="planner-mode-option-title">Weekly</span>
                     <span className="planner-mode-option-desc">
                       Fixed Sunday–Saturday grid
                     </span>

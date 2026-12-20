@@ -110,10 +110,73 @@ const CELEBRATION_PRESETS: Record<CustomCelebrationKey, CelebrationPreset> = {
   },
 };
 
+interface OverlayCanvasState {
+  fireCount: number;
+  canvas: HTMLCanvasElement | null;
+  cannon: confetti.CreateTypes | null;
+}
+
+const customOverlayState: OverlayCanvasState = {
+  fireCount: 0,
+  canvas: null,
+  cannon: null,
+};
+
+const goalOverlayState: OverlayCanvasState = {
+  fireCount: 0,
+  canvas: null,
+  cannon: null,
+};
+
+function fireOnOverlayCanvas(
+  state: OverlayCanvasState,
+  burstOptionsList: ReadonlyArray<confetti.Options>,
+  filter = ''
+): void {
+  if (typeof document === 'undefined' || burstOptionsList.length === 0) return;
+
+  if (!state.canvas || !state.cannon) {
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.position = 'fixed';
+    canvas.style.inset = '0';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    canvas.style.pointerEvents = 'none';
+    canvas.style.zIndex = '220';
+    state.canvas = canvas;
+    state.cannon = confetti.create(canvas, {
+      resize: true,
+      useWorker: false,
+    });
+  }
+
+  state.canvas.style.filter = filter;
+
+  if (!document.body.contains(state.canvas)) {
+    document.body.appendChild(state.canvas);
+  }
+
+  state.fireCount += burstOptionsList.length;
+  const cleanup = () => {
+    state.fireCount = Math.max(0, state.fireCount - 1);
+    if (
+      state.fireCount === 0 &&
+      state.canvas &&
+      document.body.contains(state.canvas)
+    ) {
+      document.body.removeChild(state.canvas);
+    }
+  };
+
+  for (const options of burstOptionsList) {
+    const promise = state.cannon(options);
+    if (promise) promise.then(cleanup, cleanup);
+    else cleanup();
+  }
+}
+
 const cachedCustomShapes: Partial<Record<CustomCelebrationKey, confetti.Shape[]>> = {};
-let customFireCount = 0;
-let customOverlayCanvas: HTMLCanvasElement | null = null;
-let customOverlayCannon: confetti.CreateTypes | null = null;
 
 function getCustomShapes(style: CustomCelebrationKey): confetti.Shape[] {
   const existing = cachedCustomShapes[style];
@@ -136,31 +199,7 @@ function fireGlowCelebration(
   colors: string[],
   customBursts?: ReadonlyArray<Partial<BurstConfig>>
 ): void {
-  if (typeof document === 'undefined') return;
-
-  if (!customOverlayCanvas || !customOverlayCannon) {
-    const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-hidden', 'true');
-    canvas.style.position = 'fixed';
-    canvas.style.inset = '0';
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.pointerEvents = 'none';
-    canvas.style.zIndex = '220';
-    customOverlayCanvas = canvas;
-    customOverlayCannon = confetti.create(canvas, {
-      resize: true,
-      useWorker: false,
-    });
-  }
-
   const preset = CELEBRATION_PRESETS[style];
-  customOverlayCanvas.style.filter = preset.filter;
-
-  if (!document.body.contains(customOverlayCanvas)) {
-    document.body.appendChild(customOverlayCanvas);
-  }
-
   const shapes = getCustomShapes(style);
   const burstsToFire: ReadonlyArray<BurstConfig> = customBursts
     ? customBursts.map((override) => ({
@@ -168,25 +207,18 @@ function fireGlowCelebration(
         ...override,
       }))
     : preset.bursts;
-  customFireCount += burstsToFire.length;
-  const cleanup = () => {
-    customFireCount = Math.max(0, customFireCount - 1);
-    if (customFireCount === 0 && customOverlayCanvas && document.body.contains(customOverlayCanvas)) {
-      document.body.removeChild(customOverlayCanvas);
-    }
-  };
 
-  for (const burst of burstsToFire) {
-    const promise = customOverlayCannon({
+  fireOnOverlayCanvas(
+    customOverlayState,
+    burstsToFire.map((burst) => ({
       origin: { y: 0.65 },
       ...burst,
       colors,
       shapes,
       disableForReducedMotion: true,
-    });
-    if (promise) promise.then(cleanup, cleanup);
-    else cleanup();
-  }
+    })),
+    preset.filter
+  );
 }
 import {
   CheckIcon,
@@ -429,6 +461,7 @@ export function TodayCard({
   ) => {
     const isGoalCompletion = Boolean(info?.isGoalCompletion);
     const isFinalCountdown = Boolean(info?.isFinalCountdown);
+    const hasOverlayMessage = Boolean(info?.message);
 
     clearPendingCelebrationTimers();
 
@@ -521,37 +554,49 @@ export function TodayCard({
         }
 
         if (wave === 'climax') {
-          confetti({
-            particleCount: 38,
-            angle: 55,
-            spread: 64,
-            origin: { x: 0.1, y: 0.66 },
-            colors,
-            scalar: 1,
-            ticks: 210,
-            zIndex: 195,
-            disableForReducedMotion: true,
-          });
-          confetti({
-            particleCount: 38,
-            angle: 125,
-            spread: 64,
-            origin: { x: 0.9, y: 0.66 },
-            colors,
-            scalar: 1,
-            ticks: 210,
-            zIndex: 195,
-            disableForReducedMotion: true,
-          });
+          fireOnOverlayCanvas(goalOverlayState, [
+            {
+              particleCount: 38,
+              angle: 55,
+              spread: 64,
+              origin: { x: 0.1, y: 0.66 },
+              colors,
+              scalar: 1,
+              ticks: 210,
+              disableForReducedMotion: true,
+            },
+            {
+              particleCount: 38,
+              angle: 125,
+              spread: 64,
+              origin: { x: 0.9, y: 0.66 },
+              colors,
+              scalar: 1,
+              ticks: 210,
+              disableForReducedMotion: true,
+            },
+          ]);
+        } else if (isGoalCompletion || hasOverlayMessage) {
+          fireOnOverlayCanvas(goalOverlayState, [
+            {
+              particleCount: isGoalCompletion ? 65 : 50,
+              spread: isGoalCompletion ? 85 : 70,
+              origin: { y: 0.65 },
+              colors,
+              scalar: isGoalCompletion ? 1 : 0.9,
+              ticks: isGoalCompletion ? 220 : 200,
+              disableForReducedMotion: true,
+            },
+          ]);
         } else {
           confetti({
-            particleCount: isGoalCompletion ? 65 : 50,
-            spread: isGoalCompletion ? 85 : 70,
+            particleCount: 50,
+            spread: 70,
             origin: { y: 0.65 },
             colors,
-            scalar: isGoalCompletion ? 1 : 0.9,
-            ticks: isGoalCompletion ? 220 : 200,
-            zIndex: isGoalCompletion ? 195 : 100,
+            scalar: 0.9,
+            ticks: 200,
+            zIndex: 100,
             disableForReducedMotion: true,
           });
         }
@@ -886,178 +931,94 @@ export function TodayCard({
         </div>
       )}
 
-      {activeCelebration && !activeCelebration.isGoalCompletion && (
-        <div
-          key={activeCelebration.id}
-          className="celebration-ribbon-layer"
-          aria-live="polite"
-        >
-          <div
-            className={`celebration-ribbon${
-              activeCelebration.isFinalCountdown ? ' is-final-countdown' : ''
-            }`}
-          >
-            <svg
-              className="celebration-ribbon-tail is-left"
-              viewBox="0 0 18 48"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <polygon
-                className="celebration-ribbon-tail-fill"
-                points="18,0 0,0 10,24 0,48 18,48"
-              />
-              <polyline
-                className="celebration-ribbon-tail-stroke"
-                points="18,0.75 1,0.75 10,24 1,47.25 18,47.25"
-                fill="none"
-                strokeWidth="1.5"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-
-            <div className="celebration-ribbon-body">
-              <div className="celebration-ribbon-content">
-                <div className="celebration-ribbon-title-row">
-                  <span className="celebration-ribbon-title">
-                    {activeCelebration.text}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <svg
-              className="celebration-ribbon-tail is-right"
-              viewBox="0 0 18 48"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <polygon
-                className="celebration-ribbon-tail-fill"
-                points="0,0 18,0 8,24 18,48 0,48"
-              />
-              <polyline
-                className="celebration-ribbon-tail-stroke"
-                points="0,0.75 17,0.75 8,24 17,47.25 0,47.25"
-                fill="none"
-                strokeWidth="1.5"
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-          </div>
-        </div>
-      )}
-
       {activeCelebration &&
-        activeCelebration.isGoalCompletion &&
         typeof document !== 'undefined' &&
         createPortal(
           <div key={activeCelebration.id} aria-live="polite">
-            <div className="celebration-scrim" aria-hidden="true" />
+            <div
+              className={`celebration-scrim${
+                activeCelebration.isGoalCompletion ? '' : ' is-countdown'
+              }`}
+              aria-hidden="true"
+            />
             <div className="celebration-fullscreen-layer">
-              <div className="celebration-fullscreen-stage">
-                <div className="celebration-ribbon-halo" aria-hidden="true" />
-                <SparkleStarIcon
-                  className="celebration-corner-sparkle is-tl"
-                  size={15}
+              <div
+                className={`celebration-fullscreen-stage${
+                  activeCelebration.isGoalCompletion ? '' : ' is-countdown'
+                }`}
+              >
+                <div
+                  className={`celebration-ribbon-halo${
+                    activeCelebration.isGoalCompletion ? '' : ' is-countdown'
+                  }`}
+                  aria-hidden="true"
                 />
-                <SparkleStarIcon
-                  className="celebration-corner-sparkle is-tr"
-                  size={13}
-                />
-                <SparkleStarIcon
-                  className="celebration-corner-sparkle is-bl"
-                  size={12}
-                />
-                <SparkleStarIcon
-                  className="celebration-corner-sparkle is-br"
-                  size={16}
-                />
+                {activeCelebration.isGoalCompletion && (
+                  <>
+                    <SparkleStarIcon
+                      className="celebration-corner-sparkle is-tl"
+                      size={15}
+                    />
+                    <SparkleStarIcon
+                      className="celebration-corner-sparkle is-tr"
+                      size={13}
+                    />
+                    <SparkleStarIcon
+                      className="celebration-corner-sparkle is-bl"
+                      size={12}
+                    />
+                    <SparkleStarIcon
+                      className="celebration-corner-sparkle is-br"
+                      size={16}
+                    />
+                  </>
+                )}
 
-                <div className="celebration-ribbon is-fullscreen">
-                  <svg
-                    className="celebration-ribbon-tail is-left"
-                    viewBox="0 0 42 64"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    <polygon
-                      className="celebration-ribbon-tail-fill"
-                      points="42,0 0,0 13,32 0,64 42,64"
-                    />
-                    <polyline
-                      className="celebration-ribbon-tail-stroke"
-                      points="42,1 1.5,1 13,32 1.5,63 42,63"
-                      fill="none"
-                      strokeWidth="1.75"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    <polygon
-                      className="celebration-ribbon-tail-fold"
-                      points="23,55 42,55 42,64"
-                    />
-                  </svg>
-
-                  <div className="celebration-ribbon-body">
-                    <span className="celebration-ribbon-sheen" aria-hidden="true" />
-                    <div className="celebration-ribbon-content">
-                      <div className="celebration-ribbon-title-row">
-                        <StarCrestIcon className="celebration-crest" size={22} />
-                        <span className="celebration-ribbon-title">
-                          {activeCelebration.text}
-                        </span>
-                        <StarCrestIcon className="celebration-crest" size={22} />
-                      </div>
-                      {activeCelebration.goalTargetCount !== null &&
-                      activeCelebration.goalUnitWord ? (
-                        <RibbonCounter
-                          target={activeCelebration.goalTargetCount}
-                          unitWord={activeCelebration.goalUnitWord}
-                        />
-                      ) : (
-                        activeCelebration.subtitle && (
-                          <span className="celebration-ribbon-subtitle">
-                            {activeCelebration.subtitle}
-                          </span>
-                        )
-                      )}
-                    </div>
+                <div
+                  className={`celebration-text-hero${
+                    activeCelebration.isGoalCompletion ? '' : ' is-countdown'
+                  }${
+                    activeCelebration.isFinalCountdown ? ' is-final-countdown' : ''
+                  }`}
+                >
+                  <div className="celebration-ribbon-title-row">
+                    {activeCelebration.isGoalCompletion && (
+                      <StarCrestIcon className="celebration-crest" size={26} />
+                    )}
+                    <span className="celebration-ribbon-title">
+                      {activeCelebration.text}
+                    </span>
+                    {activeCelebration.isGoalCompletion && (
+                      <StarCrestIcon className="celebration-crest" size={26} />
+                    )}
                   </div>
-
-                  <svg
-                    className="celebration-ribbon-tail is-right"
-                    viewBox="0 0 42 64"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                  >
-                    <polygon
-                      className="celebration-ribbon-tail-fill"
-                      points="0,0 42,0 29,32 42,64 0,64"
+                  {activeCelebration.goalTargetCount !== null &&
+                  activeCelebration.goalUnitWord ? (
+                    <RibbonCounter
+                      target={activeCelebration.goalTargetCount}
+                      unitWord={activeCelebration.goalUnitWord}
                     />
-                    <polyline
-                      className="celebration-ribbon-tail-stroke"
-                      points="0,1 40.5,1 29,32 40.5,63 0,63"
-                      fill="none"
-                      strokeWidth="1.75"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    <polygon
-                      className="celebration-ribbon-tail-fold"
-                      points="19,55 0,55 0,64"
-                    />
-                  </svg>
+                  ) : (
+                    activeCelebration.subtitle && (
+                      <span className="celebration-ribbon-subtitle">
+                        {activeCelebration.subtitle}
+                      </span>
+                    )
+                  )}
                 </div>
               </div>
             </div>
-            <div className="celebration-sweep-layer" aria-hidden="true">
-              <SparkleStarIcon className="celebration-sweep-sparkle is-s1" size={11} />
-              <SparkleStarIcon className="celebration-sweep-sparkle is-s2" size={14} />
-              <SparkleStarIcon className="celebration-sweep-sparkle is-s3" size={10} />
-              <SparkleStarIcon className="celebration-sweep-sparkle is-s4" size={15} />
-              <SparkleStarIcon className="celebration-sweep-sparkle is-s5" size={12} />
-              <SparkleStarIcon className="celebration-sweep-sparkle is-s6" size={13} />
-              <SparkleStarIcon className="celebration-sweep-sparkle is-s7" size={10} />
-            </div>
+            {activeCelebration.isGoalCompletion && (
+              <div className="celebration-sweep-layer" aria-hidden="true">
+                <SparkleStarIcon className="celebration-sweep-sparkle is-s1" size={11} />
+                <SparkleStarIcon className="celebration-sweep-sparkle is-s2" size={14} />
+                <SparkleStarIcon className="celebration-sweep-sparkle is-s3" size={10} />
+                <SparkleStarIcon className="celebration-sweep-sparkle is-s4" size={15} />
+                <SparkleStarIcon className="celebration-sweep-sparkle is-s5" size={12} />
+                <SparkleStarIcon className="celebration-sweep-sparkle is-s6" size={13} />
+                <SparkleStarIcon className="celebration-sweep-sparkle is-s7" size={10} />
+              </div>
+            )}
           </div>,
           document.body
         )}
