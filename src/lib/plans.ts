@@ -1,4 +1,10 @@
-import { addDays, getCurrentWeekDates, parseDateParts, type WeekDayInfo } from './dates';
+import {
+  addDays,
+  getCurrentWeekDates,
+  getDateRangeAscending,
+  parseDateParts,
+  type WeekDayInfo,
+} from './dates';
 export { addDays };
 import type {
   MonthlyOrdinal,
@@ -9,6 +15,56 @@ import type {
 } from '../data/types';
 
 export type PlannerWeekChoice = 'this' | 'next';
+export type PlannerViewMode = 'week' | 'rolling';
+
+const PLANNER_VIEW_STORAGE_KEY = 'group-fitness-planner-view';
+export const DEFAULT_ROLLING_FORWARD_DAYS = 60;
+export const ROLLING_PAST_DAYS = 14;
+export const ROLLING_LOAD_STEP_DAYS = 30;
+
+export function readPlannerViewMode(): PlannerViewMode {
+  if (typeof window === 'undefined') return 'week';
+  try {
+    const raw = window.localStorage.getItem(PLANNER_VIEW_STORAGE_KEY);
+    return raw === 'rolling' ? 'rolling' : 'week';
+  } catch {
+    return 'week';
+  }
+}
+
+export function savePlannerViewMode(mode: PlannerViewMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PLANNER_VIEW_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage failures (e.g. Safari private browsing)
+  }
+}
+
+export function getRollingPlannerDates(
+  todayDate: string,
+  forwardDays = DEFAULT_ROLLING_FORWARD_DAYS,
+  pastDays = 0
+): string[] {
+  const safeForward = Math.max(1, forwardDays);
+  const safePast = Math.max(0, pastDays);
+  const startDate = safePast > 0 ? addDays(todayDate, -safePast) : todayDate;
+  const endDate = addDays(todayDate, safeForward - 1);
+  return getDateRangeAscending(startDate, endDate);
+}
+
+export function getRollingPlannerFetchRange(
+  todayDate: string,
+  forwardDays = DEFAULT_ROLLING_FORWARD_DAYS,
+  pastDays = ROLLING_PAST_DAYS
+): { startDate: string; endDate: string } {
+  const safeForward = Math.max(1, forwardDays);
+  const safePast = Math.max(0, pastDays);
+  return {
+    startDate: addDays(todayDate, -(safePast + 1)),
+    endDate: addDays(todayDate, safeForward),
+  };
+}
 
 const DAY_MS = 86400000;
 const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -383,4 +439,44 @@ export function computeCopyLastWeekUpdates({
   }
 
   return updates;
+}
+
+export type PlanSaveAction =
+  | { kind: 'noop' }
+  | { kind: 'save'; text: string; isSkip: boolean };
+
+/**
+ * Resolves how a draft plan input should be persisted relative to any underlying
+ * repeating routine (creating a skip, custom override, routine reset, or plain save).
+ */
+export function computePlanSaveAction(
+  draftValue: string,
+  resolved: Pick<ResolvedDatePlan, 'routineText' | 'source' | 'text'>
+): PlanSaveAction {
+  const cleanedDraft = draftValue.trim().slice(0, 200);
+
+  if (resolved.routineText !== null) {
+    if (cleanedDraft === '') {
+      if (resolved.source === 'skip') {
+        return { kind: 'noop' };
+      }
+      return { kind: 'save', text: '', isSkip: true };
+    }
+    if (cleanedDraft === resolved.routineText) {
+      if (resolved.source === 'override' || resolved.source === 'skip') {
+        return { kind: 'save', text: '', isSkip: false };
+      }
+      return { kind: 'noop' };
+    }
+    if (resolved.source === 'override' && resolved.text === cleanedDraft) {
+      return { kind: 'noop' };
+    }
+    return { kind: 'save', text: cleanedDraft, isSkip: false };
+  }
+
+  const currentText = resolved.text ?? '';
+  if (cleanedDraft === currentText) {
+    return { kind: 'noop' };
+  }
+  return { kind: 'save', text: cleanedDraft, isSkip: false };
 }

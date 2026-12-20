@@ -6,14 +6,19 @@ import {
   addDays,
   buildRoutinesFromWeek,
   computeCopyLastWeekUpdates,
+  computePlanSaveAction,
   formatPlannerWeekHeading,
   formatRoutineScheduleSummary,
   getEffectiveRoutineStartDate,
   getPlannerFetchRange,
   getPlannerWeekDates,
   getPlannerWeekDatesByOffset,
+  getRollingPlannerDates,
+  getRollingPlannerFetchRange,
+  readPlannerViewMode,
   resolvePlanForDate,
   routineMatchesDate,
+  savePlannerViewMode,
 } from './plans';
 
 describe('Planner date helpers', () => {
@@ -91,6 +96,101 @@ describe('Planner date helpers', () => {
       { date: '2026-11-25', text: 'pilates' },
       { date: '2026-11-28', text: '5k' },
     ]);
+  });
+
+  it('builds rolling planner date windows chronologically with optional past days', () => {
+    const forward = getRollingPlannerDates('2026-12-19', 5, 0);
+    expect(forward).toEqual([
+      '2026-12-19',
+      '2026-12-20',
+      '2026-12-21',
+      '2026-12-22',
+      '2026-12-23',
+    ]);
+
+    const withPast = getRollingPlannerDates('2026-12-19', 3, 2);
+    expect(withPast).toEqual([
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+      '2026-12-21',
+    ]);
+
+    expect(getRollingPlannerFetchRange('2026-12-19', 60, 14)).toEqual({
+      startDate: '2026-12-04',
+      endDate: '2027-02-17',
+    });
+  });
+
+  it('persists and reads planner view mode safely from localStorage', () => {
+    const store = new Map<string, string>();
+    const originalWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        localStorage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => {
+            store.set(k, v);
+          },
+        },
+      },
+    });
+    try {
+      expect(readPlannerViewMode()).toBe('week');
+      savePlannerViewMode('rolling');
+      expect(readPlannerViewMode()).toBe('rolling');
+      savePlannerViewMode('week');
+      expect(readPlannerViewMode()).toBe('week');
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: originalWindow,
+      });
+    }
+  });
+
+  it('computes plan save actions identically for routines, overrides, skips, and plain entries', () => {
+    expect(
+      computePlanSaveAction('Yoga', {
+        routineText: 'Yoga',
+        source: 'routine',
+        text: 'Yoga',
+      })
+    ).toEqual({ kind: 'noop' });
+
+    expect(
+      computePlanSaveAction('', {
+        routineText: 'Yoga',
+        source: 'routine',
+        text: 'Yoga',
+      })
+    ).toEqual({ kind: 'save', text: '', isSkip: true });
+
+    expect(
+      computePlanSaveAction('Yoga', {
+        routineText: 'Yoga',
+        source: 'override',
+        text: '5k run',
+      })
+    ).toEqual({ kind: 'save', text: '', isSkip: false });
+
+    expect(
+      computePlanSaveAction('Pilates', {
+        routineText: null,
+        source: 'none',
+        text: null,
+      })
+    ).toEqual({ kind: 'save', text: 'Pilates', isSkip: false });
+
+    expect(
+      computePlanSaveAction('', {
+        routineText: null,
+        source: 'none',
+        text: null,
+      })
+    ).toEqual({ kind: 'noop' });
   });
 });
 

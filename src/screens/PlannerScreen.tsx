@@ -9,17 +9,32 @@ import type {
 } from '../data/types';
 import { computeMemberYearAccounting } from '../lib/pauses';
 import {
+  DEFAULT_ROLLING_FORWARD_DAYS,
+  ROLLING_LOAD_STEP_DAYS,
+  ROLLING_PAST_DAYS,
   computeCopyLastWeekUpdates,
+  computePlanSaveAction,
   formatPlanMonthDay,
   formatPlannerWeekHeading,
   formatRoutineSourceCaption,
   getPlannerFetchRange,
   getPlannerWeekDatesByOffset,
+  getRollingPlannerDates,
+  getRollingPlannerFetchRange,
+  readPlannerViewMode,
   resolvePlanForDate,
+  savePlannerViewMode,
+  type PlannerViewMode,
 } from '../lib/plans';
 import { compareGroupMembers, computeStats } from '../lib/stats';
-import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from '../components/Icons';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+} from '../components/Icons';
 import { RoutinesModal, WeekAsRoutineModal } from '../components/PlannerModals';
+import { RollingPlannerList } from '../components/RollingPlannerList';
 
 type PlannerScope = 'mine' | 'everyone';
 
@@ -61,7 +76,13 @@ export function PlannerScreen({
   onReplaceMemberRoutines,
 }: PlannerScreenProps) {
   const [scope, setScope] = useState<PlannerScope>('mine');
+  const [viewMode, setViewMode] = useState<PlannerViewMode>(() => readPlannerViewMode());
+  const [isModeMenuOpen, setIsModeMenuOpen] = useState(false);
   const [weekOffset, setWeekOffset] = useState<number>(0);
+  const [rollingForwardDays, setRollingForwardDays] = useState<number>(
+    DEFAULT_ROLLING_FORWARD_DAYS
+  );
+  const [showPastDays, setShowPastDays] = useState<boolean>(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [isCopying, setIsCopying] = useState(false);
@@ -86,12 +107,31 @@ export function PlannerScreen({
   const dirtyDatesRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const modeDropdownRef = useRef<HTMLDivElement | null>(null);
 
   // Load adjacent/distant weeks lazily whenever user navigates past the initial window
   useEffect(() => {
     const { startDate, endDate } = getPlannerFetchRange(todayDate, weekOffset);
     void onEnsurePlanRange(startDate, endDate);
   }, [todayDate, weekOffset, onEnsurePlanRange]);
+
+  // Ensure plans are loaded across the rolling horizon when Rolling mode is active
+  useEffect(() => {
+    if (scope !== 'mine' || viewMode !== 'rolling') return;
+    const { startDate, endDate } = getRollingPlannerFetchRange(
+      todayDate,
+      rollingForwardDays,
+      showPastDays ? ROLLING_PAST_DAYS : 0
+    );
+    void onEnsurePlanRange(startDate, endDate);
+  }, [
+    scope,
+    viewMode,
+    todayDate,
+    rollingForwardDays,
+    showPastDays,
+    onEnsurePlanRange,
+  ]);
 
   const flushDate = useCallback(async (date: string) => {
     const existingTimer = timersRef.current.get(date);
@@ -110,7 +150,6 @@ export function PlannerScreen({
       return;
     }
 
-    const cleanedDraft = draftVal.trim().slice(0, 200);
     const resolved = resolvePlanForDate(
       date,
       myPlanEntriesRef.current,
@@ -129,44 +168,15 @@ export function PlannerScreen({
       }
     };
 
-    let targetText = cleanedDraft;
-    let targetSkip = false;
-    let isNoOp = false;
-
-    if (resolved.routineText !== null) {
-      if (cleanedDraft === '') {
-        if (resolved.source === 'skip') {
-          isNoOp = true;
-        } else {
-          targetText = '';
-          targetSkip = true;
-        }
-      } else if (cleanedDraft === resolved.routineText) {
-        if (resolved.source === 'override' || resolved.source === 'skip') {
-          // Matching the underlying routine reverts any custom override/skip
-          targetText = '';
-          targetSkip = false;
-        } else {
-          isNoOp = true;
-        }
-      } else if (resolved.source === 'override' && resolved.text === cleanedDraft) {
-        isNoOp = true;
-      }
-    } else {
-      const currentText = resolved.text ?? '';
-      if (cleanedDraft === currentText) {
-        isNoOp = true;
-      }
-    }
-
-    if (isNoOp) {
+    const action = computePlanSaveAction(draftVal, resolved);
+    if (action.kind === 'noop') {
       clearDraftIfUnchanged();
       return;
     }
 
     setSaveNotice('Saving...');
     try {
-      await onSavePlanRef.current(date, targetText, targetSkip);
+      await onSavePlanRef.current(date, action.text, action.isSkip);
       clearDraftIfUnchanged();
       setSaveNotice('Saved');
     } catch {
@@ -217,9 +227,45 @@ export function PlannerScreen({
     };
   }, []);
 
+  useEffect(() => {
+    if (!isModeMenuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        modeDropdownRef.current &&
+        !modeDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsModeMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsModeMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isModeMenuOpen]);
+
   const handleScopeChange = (nextScope: PlannerScope) => {
     flushAllPending();
+    setIsModeMenuOpen(false);
     setScope(nextScope);
+  };
+
+  const handleViewModeChange = (nextMode: PlannerViewMode) => {
+    setIsModeMenuOpen(false);
+    if (nextMode === viewMode) return;
+    flushAllPending();
+    setViewMode(nextMode);
+    savePlannerViewMode(nextMode);
+    setSaveNotice(null);
   };
 
   const handleStepWeek = (nextOffset: number) => {
@@ -227,6 +273,15 @@ export function PlannerScreen({
     setWeekOffset(nextOffset);
     setSaveNotice(null);
   };
+
+  const rollingDates =
+    scope === 'mine' && viewMode === 'rolling'
+      ? getRollingPlannerDates(
+          todayDate,
+          rollingForwardDays,
+          showPastDays ? ROLLING_PAST_DAYS : 0
+        )
+      : [];
 
   const weekDays = getPlannerWeekDatesByOffset(todayDate, weekOffset);
   const weekHeading = formatPlannerWeekHeading(weekDays, weekOffset, todayDate);
@@ -391,13 +446,81 @@ export function PlannerScreen({
     .sort((a, b) => compareGroupMembers(a, b, signedInMemberId));
 
   return (
-    <div className="screen-content">
+    <div className="screen-content planner-screen">
       <div className="planner-header">
-        <h1 className="planner-title">Planner</h1>
-        {scope === 'mine' && saveNotice && (
-          <span className="planner-save-status" role="status" aria-live="polite">
-            {saveNotice}
-          </span>
+        <div className="planner-header-left">
+          <h1 className="planner-title">Planner</h1>
+          {scope === 'mine' && saveNotice && (
+            <span className="planner-save-status" role="status" aria-live="polite">
+              {saveNotice}
+            </span>
+          )}
+        </div>
+
+        {scope === 'mine' && (
+          <div className="planner-mode-dropdown" ref={modeDropdownRef}>
+            <button
+              type="button"
+              className={`planner-mode-trigger${isModeMenuOpen ? ' is-open' : ''}`}
+              onClick={() => setIsModeMenuOpen((prev) => !prev)}
+              aria-haspopup="menu"
+              aria-expanded={isModeMenuOpen}
+              aria-label={`Planner view: ${
+                viewMode === 'week' ? 'Week' : 'Rolling'
+              }. Change view`}
+            >
+              <span>{viewMode === 'week' ? 'Week' : 'Rolling'}</span>
+              <ChevronDownIcon size={14} className="planner-mode-chevron" />
+            </button>
+
+            {isModeMenuOpen && (
+              <div
+                className="planner-mode-popover"
+                role="menu"
+                aria-label="Planner view options"
+              >
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={viewMode === 'week'}
+                  className={`planner-mode-option${
+                    viewMode === 'week' ? ' is-selected' : ''
+                  }`}
+                  onClick={() => handleViewModeChange('week')}
+                >
+                  <span className="planner-mode-option-text">
+                    <span className="planner-mode-option-title">Week</span>
+                    <span className="planner-mode-option-desc">
+                      Fixed Sunday–Saturday grid
+                    </span>
+                  </span>
+                  {viewMode === 'week' && (
+                    <CheckIcon size={15} className="planner-mode-check" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={viewMode === 'rolling'}
+                  className={`planner-mode-option${
+                    viewMode === 'rolling' ? ' is-selected' : ''
+                  }`}
+                  onClick={() => handleViewModeChange('rolling')}
+                >
+                  <span className="planner-mode-option-text">
+                    <span className="planner-mode-option-title">Rolling</span>
+                    <span className="planner-mode-option-desc">
+                      Upcoming days starting today
+                    </span>
+                  </span>
+                  {viewMode === 'rolling' && (
+                    <CheckIcon size={15} className="planner-mode-check" />
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
@@ -419,43 +542,82 @@ export function PlannerScreen({
           </button>
         </div>
 
-        <div className="planner-week-nav" aria-label="Week navigation">
-          <button
-            type="button"
-            className="planner-week-arrow"
-            aria-label="Previous week"
-            onClick={() => handleStepWeek(weekOffset - 1)}
-          >
-            <ChevronLeftIcon size={18} />
-          </button>
-
-          <div className="planner-week-center">
-            <span className="planner-week-title">{weekHeading.title}</span>
-            <span className="planner-week-range">{weekHeading.range}</span>
-          </div>
-
-          {weekOffset !== 0 && (
+        {scope === 'mine' && viewMode === 'rolling' ? (
+          <div className="planner-rolling-toolbar">
             <button
               type="button"
-              className="planner-today-jump"
-              onClick={() => handleStepWeek(0)}
+              className="btn-secondary planner-action-btn"
+              onClick={() => {
+                flushAllPending();
+                setShowRoutinesModal(true);
+              }}
             >
-              Today
+              {myRoutines.length > 0 ? `Routines (${myRoutines.length})` : 'Routines'}
             </button>
-          )}
 
-          <button
-            type="button"
-            className="planner-week-arrow"
-            aria-label="Next week"
-            onClick={() => handleStepWeek(weekOffset + 1)}
-          >
-            <ChevronRightIcon size={18} />
-          </button>
-        </div>
+            <button
+              type="button"
+              className={`filter-pill-btn ${showPastDays ? 'is-active' : ''}`}
+              onClick={() => setShowPastDays((prev) => !prev)}
+              aria-pressed={showPastDays}
+            >
+              <span>Past {ROLLING_PAST_DAYS} days</span>
+            </button>
+          </div>
+        ) : (
+          <div className="planner-week-nav" aria-label="Week navigation">
+            <button
+              type="button"
+              className="planner-week-arrow"
+              aria-label="Previous week"
+              onClick={() => handleStepWeek(weekOffset - 1)}
+            >
+              <ChevronLeftIcon size={18} />
+            </button>
+
+            <div className="planner-week-center">
+              <span className="planner-week-title">{weekHeading.title}</span>
+              <span className="planner-week-range">{weekHeading.range}</span>
+            </div>
+
+            {weekOffset !== 0 && (
+              <button
+                type="button"
+                className="planner-today-jump"
+                onClick={() => handleStepWeek(0)}
+              >
+                Today
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="planner-week-arrow"
+              aria-label="Next week"
+              onClick={() => handleStepWeek(weekOffset + 1)}
+            >
+              <ChevronRightIcon size={18} />
+            </button>
+          </div>
+        )}
       </div>
 
-      {scope === 'mine' ? (
+      {scope === 'mine' && viewMode === 'rolling' ? (
+        <RollingPlannerList
+          todayDate={todayDate}
+          rollingDates={rollingDates}
+          myPlanEntries={myPlanEntries}
+          myRoutines={myRoutines}
+          myWorkedOutSet={myWorkedOutSet}
+          myPausedSet={myPausedSet}
+          onSavePlan={onSavePlan}
+          onResetDay={handleResetDay}
+          onSaveStatusChange={setSaveNotice}
+          onLoadMoreDays={() =>
+            setRollingForwardDays((prev) => prev + ROLLING_LOAD_STEP_DAYS)
+          }
+        />
+      ) : scope === 'mine' ? (
         <>
           <div className="planner-mine-list" role="list" aria-label="My weekly plan">
             {weekDays.map((day) => {

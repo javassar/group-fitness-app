@@ -66,6 +66,27 @@ export function getDateRangeDescending(startDate: string, endDate: string): stri
   return dates;
 }
 
+export function getDateRangeAscending(startDate: string, endDate: string): string[] {
+  if (startDate > endDate) {
+    return [];
+  }
+  const { year: sYear, month: sMonth, day: sDay } = parseDateParts(startDate);
+  const { year: eYear, month: eMonth, day: eDay } = parseDateParts(endDate);
+  let currentUtc = Date.UTC(sYear, sMonth - 1, sDay);
+  const endUtc = Date.UTC(eYear, eMonth - 1, eDay);
+
+  const dates: string[] = [];
+  while (currentUtc <= endUtc) {
+    const d = new Date(currentUtc);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    dates.push(`${y}-${m}-${day}`);
+    currentUtc += 86400000;
+  }
+  return dates;
+}
+
 export function getUnloggedDates(
   year: number,
   memberToday: string,

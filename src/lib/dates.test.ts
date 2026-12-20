@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dayOfYear, getCurrentWeekDates, getDateRangeDescending, getUnloggedDates } from './dates';
+import {
+  addDays,
+  dayOfYear,
+  getCurrentWeekDates,
+  getDateRangeAscending,
+  getDateRangeDescending,
+  getUnloggedDates,
+} from './dates';
 
 describe('dates helper functions', () => {
   describe('addDays', () => {
@@ -40,6 +47,24 @@ describe('dates helper functions', () => {
       for (let i = 0; i < range.length - 1; i++) {
         expect(range[i] > range[i + 1]).toBe(true);
       }
+    });
+  });
+
+  describe('getDateRangeAscending', () => {
+    it('returns consecutive ascending dates across year and DST boundaries', () => {
+      const range = getDateRangeAscending('2026-12-30', '2027-01-03');
+      expect(range).toEqual([
+        '2026-12-30',
+        '2026-12-31',
+        '2027-01-01',
+        '2027-01-02',
+        '2027-01-03',
+      ]);
+
+      const dstRange = getDateRangeAscending('2027-01-01', '2027-03-01');
+      expect(dstRange.length).toBe(60);
+      expect(new Set(dstRange).size).toBe(60);
+      expect(getDateRangeAscending('2027-02-01', '2027-01-31')).toEqual([]);
     });
   });
 
