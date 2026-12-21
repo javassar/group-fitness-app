@@ -323,3 +323,18 @@ export function LightningIcon({ className = '', size = 24 }: IconProps) {
     </svg>
   );
 }
+
+export function CrownIcon({ className = '', size = 18 }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M3 18h18v2H3v-2Zm0-2L2 7l5.5 4L12 4l4.5 7L22 7l-1 9H3Z" />
+    </svg>
+  );
+}

@@ -22,6 +22,8 @@ const KEY_HOLIDAY_EARLY_OPT_IN = 'gfa.holidayEarlyOptIn';
 const KEY_HOLIDAY_PROMPT_DISMISSED = 'gfa.holidayPromptDismissed';
 const KEY_UNFEASIBLE_DISMISSAL_PREFIX = 'gfa.unfeasibleDismissal';
 const KEY_EARLY_GOAL_CONFIRMED_PREFIX = 'gfa.earlyGoalConfirmed';
+const KEY_WRAPPED_DISMISSED_PREFIX = 'gfa.wrappedDismissedToday';
+const KEY_WRAPPED_SEEN_PREFIX = 'gfa.wrappedAutoOpened';
 
 export type UnfeasibleDismissal =
   | { mode: 'year' }
@@ -381,4 +383,78 @@ export function setEarlyGoalConfirmed(
   isDemo = false
 ): void {
   setStorageValue(earlyGoalConfirmedKey(memberId, year, isDemo), '1');
+}
+
+function wrappedScopedKey(
+  prefix: string,
+  memberId: string,
+  wrappedYear: number,
+  isDemo: boolean
+): string {
+  return `${prefix}.${isDemo ? 'demo' : 'live'}.${wrappedYear}.${memberId}`;
+}
+
+export function getWrappedDismissedFromToday(
+  memberId: string,
+  wrappedYear: number,
+  isDemo = false
+): boolean {
+  try {
+    return (
+      localStorage.getItem(
+        wrappedScopedKey(KEY_WRAPPED_DISMISSED_PREFIX, memberId, wrappedYear, isDemo)
+      ) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function setWrappedDismissedFromToday(
+  memberId: string,
+  wrappedYear: number,
+  isDemo = false
+): void {
+  setStorageValue(
+    wrappedScopedKey(KEY_WRAPPED_DISMISSED_PREFIX, memberId, wrappedYear, isDemo),
+    '1'
+  );
+}
+
+export function getWrappedAutoOpened(
+  memberId: string,
+  wrappedYear: number,
+  isDemo = false
+): boolean {
+  try {
+    return (
+      localStorage.getItem(
+        wrappedScopedKey(KEY_WRAPPED_SEEN_PREFIX, memberId, wrappedYear, isDemo)
+      ) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function setWrappedAutoOpened(
+  memberId: string,
+  wrappedYear: number,
+  isDemo = false
+): void {
+  setStorageValue(
+    wrappedScopedKey(KEY_WRAPPED_SEEN_PREFIX, memberId, wrappedYear, isDemo),
+    '1'
+  );
+}
+
+export function isWrappedPreviewQueryParam(
+  search: string = typeof window !== 'undefined' ? window.location.search : ''
+): boolean {
+  try {
+    const params = new URLSearchParams(search);
+    return params.get('wrappedPreview') === '1';
+  } catch {
+    return false;
+  }
 }

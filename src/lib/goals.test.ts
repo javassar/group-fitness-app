@@ -532,8 +532,16 @@ describe('MockDataClient goal storage and behavior', () => {
     expect(historyAfterConfirm).toHaveLength(1);
     expect(historyAfterConfirm[0].effectiveDate).toBe('2027-01-01');
 
-    // A later change after Jan 1 confirmation DOES count as a goal change
-    vi.setSystemTime(new Date('2027-02-01T12:00:00Z'));
+    // Another change later on Jan 1 is still penalty-free until 12:00am Jan 2
+    vi.setSystemTime(new Date('2027-01-01T23:30:00Z'));
+    await client.setGoal('m-jackie', 2027, { type: 'days', value: 160 });
+    expect(
+      (await client.getGoals(2027)).find((g) => g.memberId === 'm-jackie')?.changeCount
+    ).toBe(0);
+    expect(await client.getGoalChanges(2027)).toEqual([]);
+
+    // A later change on Jan 2 or onward DOES count as a goal change
+    vi.setSystemTime(new Date('2027-01-02T12:00:00Z'));
     await client.setGoal('m-jackie', 2027, { type: 'days', value: 140 });
     expect(
       (await client.getGoals(2027)).find((g) => g.memberId === 'm-jackie')?.changeCount

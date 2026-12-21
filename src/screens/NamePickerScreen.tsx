@@ -3,9 +3,14 @@ import type { Member } from '../data/types';
 interface NamePickerScreenProps {
   members: Member[];
   onSelectMember: (memberId: string) => void;
+  onLogOutGroup?: () => void;
 }
 
-export function NamePickerScreen({ members, onSelectMember }: NamePickerScreenProps) {
+export function NamePickerScreen({
+  members,
+  onSelectMember,
+  onLogOutGroup,
+}: NamePickerScreenProps) {
   return (
     <div className="screen-center">
       <div className="screen-card">
@@ -22,6 +27,17 @@ export function NamePickerScreen({ members, onSelectMember }: NamePickerScreenPr
             </button>
           ))}
         </div>
+        {onLogOutGroup && (
+          <div className="name-picker-footer">
+            <button
+              type="button"
+              className="btn-text-link name-picker-logout-btn"
+              onClick={onLogOutGroup}
+            >
+              Log out of group
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

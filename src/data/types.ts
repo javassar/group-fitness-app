@@ -39,6 +39,17 @@ export interface MemberWorkedOutDate {
   logDate: string; // YYYY-MM-DD
 }
 
+export interface GroupYearLogEntry {
+  memberId: string;
+  logDate: string; // YYYY-MM-DD
+  status: DayStatus;
+}
+
+export interface WrappedNoteStatus {
+  incomingNote: string | null;
+  hasNextYearNote: boolean;
+}
+
 export interface GoalHistoryEntry {
   memberId: string;
   oldGoal: Goal | null;
@@ -118,4 +129,7 @@ export interface DataClient {
     replaceExisting: boolean,
     redundantDates?: string[]
   ): Promise<void>;
+  getGroupYearLogs(year: number): Promise<GroupYearLogEntry[]>;
+  getWrappedNoteStatus(memberId: string, wrappedYear: number): Promise<WrappedNoteStatus>;
+  setWrappedNote(memberId: string, targetWrappedYear: number, note: string | null): Promise<void>;
 }

@@ -34,6 +34,11 @@ interface SettingsScreenProps {
   onToggleMemberPause?: () => Promise<void>;
   onChangeGoal?: () => void;
   onConfigureNextYearGoal?: () => void;
+  wrappedEntry?: {
+    year: number;
+    isPreview: boolean;
+  } | null;
+  onOpenWrapped?: () => void;
 }
 
 export function SettingsScreen({
@@ -52,6 +57,8 @@ export function SettingsScreen({
   onToggleMemberPause,
   onChangeGoal,
   onConfigureNextYearGoal,
+  wrappedEntry = null,
+  onOpenWrapped,
 }: SettingsScreenProps) {
   const isDemo = isDemoProp ?? isMockMode();
   const [reminderState, setReminderState] = useState<ReminderUiState>('off');
@@ -273,6 +280,32 @@ export function SettingsScreen({
                 </div>
               </div>
             )}
+          </div>
+        </section>
+      )}
+
+      {wrappedEntry && onOpenWrapped && (
+        <section className="settings-card" aria-label="Year Wrapped">
+          <h2 className="settings-card-title">
+            {wrappedEntry.year} Wrapped{wrappedEntry.isPreview ? ' (Preview)' : ''}
+          </h2>
+          <div className="settings-section-body">
+            <p className="settings-explanation">
+              {wrappedEntry.isPreview
+                ? `Test your ${wrappedEntry.year} Wrapped experience and inspect the full personality & award breakdown.`
+                : `Revisit your ${wrappedEntry.year} stats, group awards, and year in dots anytime.`}
+            </p>
+            <div className="settings-btn-row">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={onOpenWrapped}
+              >
+                {wrappedEntry.isPreview
+                  ? `Preview ${wrappedEntry.year} Wrapped`
+                  : `Open ${wrappedEntry.year} Wrapped`}
+              </button>
+            </div>
           </div>
         </section>
       )}

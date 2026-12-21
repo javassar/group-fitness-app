@@ -15,6 +15,7 @@ import type {
 import { GoalCard } from '../components/GoalCard';
 import { GoalChangesList } from '../components/GoalChangesList';
 import { InstallHint } from '../components/InstallHint';
+import { SparkleStarIcon } from '../components/Icons';
 import { StatsList } from '../components/StatsList';
 import { TodayCard, type TodayCardCelebrationHandle } from '../components/TodayCard';
 import { UnfeasibleGoalModal } from '../components/UnfeasibleGoalModal';
@@ -58,6 +59,13 @@ interface TodayScreenProps {
   nextYearGoal?: Goal | null;
   showNextYearGoalPrompt?: boolean;
   onConfigureNextYearGoal?: () => void;
+  wrappedBanner?: {
+    year: number;
+    totalWorkouts: number;
+    personalityTitle: string;
+  } | null;
+  onOpenWrapped?: () => void;
+  onDismissWrapped?: () => void;
   onGoToSettings?: () => void;
   onDismissInstallHint: () => void;
   onReviewUnlogged: () => void;
@@ -92,6 +100,9 @@ export function TodayScreen({
   nextYearGoal = null,
   showNextYearGoalPrompt = false,
   onConfigureNextYearGoal,
+  wrappedBanner = null,
+  onOpenWrapped,
+  onDismissWrapped,
   onGoToSettings,
   onDismissInstallHint,
   onReviewUnlogged,
@@ -337,6 +348,41 @@ export function TodayScreen({
                 onClick={onGoToSettings}
               >
                 Resume in Settings &rarr;
+              </button>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {wrappedBanner && onOpenWrapped && (
+        <aside className="wrapped-today-card" aria-label={`${wrappedBanner.year} Wrapped notice`}>
+          <div className="wrapped-today-info">
+            <div className="wrapped-today-title-row">
+              <SparkleStarIcon size={15} className="wrapped-today-icon" />
+              <span className="wrapped-today-title">
+                Your {wrappedBanner.year} Wrapped is ready
+              </span>
+            </div>
+            <span className="wrapped-today-sub">
+              {wrappedBanner.totalWorkouts} workouts · {wrappedBanner.personalityTitle}
+            </span>
+          </div>
+          <div className="wrapped-today-actions">
+            <button
+              type="button"
+              className="btn-primary wrapped-today-open-btn"
+              onClick={onOpenWrapped}
+            >
+              Open
+            </button>
+            {onDismissWrapped && (
+              <button
+                type="button"
+                className="btn-text-link wrapped-today-dismiss-btn"
+                onClick={onDismissWrapped}
+                title="Hide from Today (still available in Settings)"
+              >
+                Dismiss
               </button>
             )}
           </div>

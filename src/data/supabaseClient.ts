@@ -8,6 +8,7 @@ import type {
   GoalHistoryEntry,
   GoalType,
   GroupStatsRow,
+  GroupYearLogEntry,
   Member,
   MemberGoal,
   MemberPause,
@@ -17,6 +18,7 @@ import type {
   PlanRoutine,
   PlanRoutineInput,
   RoutineFrequency,
+  WrappedNoteStatus,
 } from './types';
 
 interface MemberRow {
@@ -501,6 +503,68 @@ export class SupabaseDataClient implements DataClient {
       p_routines: payload,
       p_replace_existing: replaceExisting,
       p_redundant_dates: redundantDates,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async getGroupYearLogs(year: number): Promise<GroupYearLogEntry[]> {
+    const { data, error } = await this.client.rpc('get_group_year_logs', {
+      p_passcode: this.passcode,
+      p_year: year,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    interface GroupYearLogDbRow {
+      member_id: string;
+      log_date: string;
+      status: DayStatus;
+    }
+    return ((data as GroupYearLogDbRow[]) || []).map((row) => ({
+      memberId: row.member_id,
+      logDate: row.log_date,
+      status: row.status,
+    }));
+  }
+
+  async getWrappedNoteStatus(
+    memberId: string,
+    wrappedYear: number
+  ): Promise<WrappedNoteStatus> {
+    const { data, error } = await this.client.rpc('get_wrapped_note_status', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_wrapped_year: wrappedYear,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    interface NoteStatusRow {
+      incoming_note: string | null;
+      has_next_year_note: boolean;
+    }
+    const row = Array.isArray(data)
+      ? (data[0] as NoteStatusRow | undefined)
+      : (data as NoteStatusRow | undefined);
+    return {
+      incomingNote: row?.incoming_note ?? null,
+      hasNextYearNote: Boolean(row?.has_next_year_note),
+    };
+  }
+
+  async setWrappedNote(
+    memberId: string,
+    targetWrappedYear: number,
+    note: string | null
+  ): Promise<void> {
+    const trimmed = note ? note.trim().slice(0, 500) : null;
+    const { error } = await this.client.rpc('set_wrapped_note', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_target_wrapped_year: targetWrappedYear,
+      p_note: trimmed && trimmed.length > 0 ? trimmed : null,
     });
     if (error) {
       throw new Error(error.message);

@@ -96,6 +96,7 @@ begin
   if found then
     v_is_pre_year_goal :=
       (p_year > v_current_year)
+      or (v_today = make_date(p_year, 1, 1))
       or ((v_old.set_at at time zone v_time_zone)::date < make_date(p_year, 1, 1));
 
     if v_is_pre_year_goal then

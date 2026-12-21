@@ -108,12 +108,12 @@ Awards:
 - Goal Shapeshifter: most goal changes (at least 3).
 - Special Guest Appearance: for anyone with 1-19 workouts.
 
-Assign Fresh Start first, then give each remaining person the unused award where they rank highest. Require 20 workouts for Most Consistent.
+Require 20 workouts for Most Consistent.
 
 Suggested minimums for the awards list: Most Consistent, weekly standard deviation of 1.5 or less; Best Comeback, a break of 10+ days then 5+ workouts; Solo Adventurer, 5 missions; Goal Crusher, 110% of goal; On the Rise, up 10 points; Weekend Champion, 40% of workouts on weekends. For that last one, use the share of workouts, so it doesn't just go to whoever works out most. The idea behind suggested minimums is to ensure that someone isn't assigned something like "Weekend Warrior" just because all the other awards are taken, but if these minimums are unrealistic, they can be adjusted. 
 
 Allocation procedure:
-1. Give Fresh Start to anyone with no workouts.
+1. Give Special Guest Appearance to anyone with 1-19 workouts; this is an exception to the rule that nobody gets the same award twice.
 2. Go down the list. Each award goes to the group's actual leader in that category, so "most" is always true.
 3. Skip it if the leader misses the minimum or already has an award. On a tie, pick whoever has no award, then whoever has the lower workout percentage.
 4. Anyone left gets a personal backup, which doesn't require leading the group: Goal Getter (met their goal), then [Weekday] Specialist (their power day), then [Month] MVP (their best month).

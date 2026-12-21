@@ -7,6 +7,7 @@ import type {
   GoalChange,
   GoalHistoryEntry,
   GroupStatsRow,
+  GroupYearLogEntry,
   Member,
   MemberGoal,
   MemberPause,
@@ -14,6 +15,7 @@ import type {
   Plan,
   PlanRoutine,
   PlanRoutineInput,
+  WrappedNoteStatus,
 } from './data/types';
 import { createDataClient, isDemoQueryParam, isMockMode } from './data';
 import { DEMO_DEFAULT_MEMBER_ID } from './data/mockClient';
@@ -49,7 +51,10 @@ import {
   getStoredMemberId,
   getStoredPasscode,
   getUnfeasibleGoalDismissal,
+  getWrappedAutoOpened,
+  getWrappedDismissedFromToday,
   isUnfeasibleGoalDismissedOnDate,
+  isWrappedPreviewQueryParam,
   resolveEffectiveTheme,
   saveUserThemeChoice,
   setEarlyGoalConfirmed,
@@ -59,9 +64,13 @@ import {
   setStoredInstallHintDismissed,
   setStoredMemberId,
   setUnfeasibleGoalDismissal,
+  setWrappedAutoOpened,
+  setWrappedDismissedFromToday,
   type UnfeasibleDismissal,
 } from './lib/storage';
+import { computeYearWrapped } from './lib/wrapped';
 import { applyTheme, type HolidayOffer, type ThemeId } from './lib/themes';
+import { WrappedModal } from './components/WrappedModal';
 import { PasscodeScreen } from './screens/PasscodeScreen';
 import { NamePickerScreen } from './screens/NamePickerScreen';
 import { GoalSetupScreen } from './screens/GoalSetupScreen';
@@ -126,6 +135,21 @@ export function App() {
   const [skipFrictionPassage, setSkipFrictionPassage] = useState(false);
   const [isPenaltyFreeGoalChange, setIsPenaltyFreeGoalChange] = useState(false);
   const [sessionConfirmedEarlyGoalKey, setSessionConfirmedEarlyGoalKey] = useState<string | null>(
+    null
+  );
+  const [wrappedDataset, setWrappedDataset] = useState<{
+    year: number;
+    logs: GroupYearLogEntry[];
+    goals: MemberGoal[];
+    goalHistory: GoalHistoryEntry[];
+    pauses: MemberPause[];
+  } | null>(null);
+  const [wrappedNoteStatus, setWrappedNoteStatus] = useState<WrappedNoteStatus>({
+    incomingNote: null,
+    hasNextYearNote: false,
+  });
+  const [isWrappedOpen, setIsWrappedOpen] = useState(false);
+  const [sessionWrappedDismissedKey, setSessionWrappedDismissedKey] = useState<string | null>(
     null
   );
   const [sessionUnfeasibleDismissal, setSessionUnfeasibleDismissal] = useState<{
@@ -231,6 +255,9 @@ export function App() {
     setSkipFrictionPassage(false);
     setIsPenaltyFreeGoalChange(false);
     setSessionConfirmedEarlyGoalKey(null);
+    setWrappedDataset(null);
+    setIsWrappedOpen(false);
+    setSessionWrappedDismissedKey(null);
     setSessionUnfeasibleDismissal(null);
     setGoalErrorMessage(null);
     setViewingMemberLogs([]);
@@ -243,16 +270,8 @@ export function App() {
     setClient(createDataClient(newPasscode));
   };
 
-  // Enter public demo mode without touching real group auth or Supabase
-  const handleEnterDemoMode = () => {
-    setStoredDemoMode();
-    setStoredDemoMemberId(DEMO_DEFAULT_MEMBER_ID);
-    loadedPlanRangesRef.current = [];
-    pendingPlanRangesRef.current.clear();
-    setMembers([]);
-    setStatsRows([]);
-    setMemberLogs([]);
-    setViewingMemberLogs([]);
+  const resetSessionUiState = () => {
+    setHistoryViewingMemberId(null);
     setMemberGoals([]);
     setNextYearGoals([]);
     setGoalChanges([]);
@@ -261,19 +280,38 @@ export function App() {
     setGroupWorkedOutDates([]);
     setGoalHistory([]);
     setPlans([]);
-    setPlanRoutines([]);
-    setHistoryViewingMemberId(null);
     setIsChangingGoal(false);
     setEditingNextYearGoal(false);
     setSkipFrictionPassage(false);
     setIsPenaltyFreeGoalChange(false);
     setSessionConfirmedEarlyGoalKey(null);
+    setWrappedDataset(null);
+    setIsWrappedOpen(false);
+    setSessionWrappedDismissedKey(null);
     setSessionUnfeasibleDismissal(null);
+    setHasLoadedInitial(false);
+    setActiveTab('today');
+  };
+
+  const resetLoadedGroupData = () => {
+    loadedPlanRangesRef.current = [];
+    pendingPlanRangesRef.current.clear();
+    setMembers([]);
+    setStatsRows([]);
+    setMemberLogs([]);
+    setViewingMemberLogs([]);
+    setPlanRoutines([]);
+    resetSessionUiState();
     setErrorMessage(null);
     setGoalErrorMessage(null);
-    setHasLoadedInitial(false);
+  };
+
+  // Enter public demo mode without touching real group auth or Supabase
+  const handleEnterDemoMode = () => {
+    setStoredDemoMode();
+    setStoredDemoMemberId(DEMO_DEFAULT_MEMBER_ID);
+    resetLoadedGroupData();
     setIsLoading(true);
-    setActiveTab('today');
     setDemoMode(true);
     setDemoMemberId(DEMO_DEFAULT_MEMBER_ID);
     setClient(createDataClient('test', { forceDemo: true }));
@@ -288,32 +326,7 @@ export function App() {
       url.searchParams.delete('demo');
       window.history.replaceState({}, '', url.toString());
     }
-    loadedPlanRangesRef.current = [];
-    pendingPlanRangesRef.current.clear();
-    setMembers([]);
-    setStatsRows([]);
-    setMemberLogs([]);
-    setViewingMemberLogs([]);
-    setMemberGoals([]);
-    setNextYearGoals([]);
-    setGoalChanges([]);
-    setMemberPauses([]);
-    setPrevYearPauses([]);
-    setGroupWorkedOutDates([]);
-    setGoalHistory([]);
-    setPlans([]);
-    setPlanRoutines([]);
-    setHistoryViewingMemberId(null);
-    setIsChangingGoal(false);
-    setEditingNextYearGoal(false);
-    setSkipFrictionPassage(false);
-    setIsPenaltyFreeGoalChange(false);
-    setSessionConfirmedEarlyGoalKey(null);
-    setSessionUnfeasibleDismissal(null);
-    setErrorMessage(null);
-    setGoalErrorMessage(null);
-    setHasLoadedInitial(false);
-    setActiveTab('today');
+    resetLoadedGroupData();
     setDemoMode(false);
     setDemoMemberId(null);
     setClient(createDataClient(passcode ?? ''));
@@ -429,6 +442,43 @@ export function App() {
       const nextYearGoalsPromise = showNextYearGoalPrompt
         ? client.getGoals(currentYear + 1)
         : Promise.resolve<MemberGoal[]>([]);
+
+      const currentMonth = currentDate.slice(5, 7);
+      const isJanWindow =
+        currentMonth === '01' && currentYear - 1 >= GOALS_START_YEAR;
+      const isQ1Window =
+        (currentMonth === '01' || currentMonth === '02' || currentMonth === '03') &&
+        currentYear - 1 >= GOALS_START_YEAR;
+      const isPreviewRequested = isDemo || isWrappedPreviewQueryParam();
+      const targetWrappedYear = isQ1Window
+        ? currentYear - 1
+        : isPreviewRequested
+        ? currentYear
+        : null;
+
+      const wrappedLogsPromise =
+        targetWrappedYear !== null
+          ? client.getGroupYearLogs(targetWrappedYear).catch(() => [] as GroupYearLogEntry[])
+          : Promise.resolve<GroupYearLogEntry[]>([]);
+      const wrappedNotePromise =
+        targetWrappedYear !== null
+          ? client
+              .getWrappedNoteStatus(effectiveMemberId, targetWrappedYear)
+              .catch(() => ({ incomingNote: null, hasNextYearNote: false }))
+          : Promise.resolve<WrappedNoteStatus>({ incomingNote: null, hasNextYearNote: false });
+      const wrappedPastGoalsPromise =
+        targetWrappedYear !== null && targetWrappedYear < currentYear
+          ? client.getGoals(targetWrappedYear)
+          : Promise.resolve<MemberGoal[]>([]);
+      const wrappedPastHistoryPromise =
+        targetWrappedYear !== null && targetWrappedYear < currentYear
+          ? client.getGoalHistory(targetWrappedYear)
+          : Promise.resolve<GoalHistoryEntry[]>([]);
+      const wrappedPastPausesPromise =
+        targetWrappedYear !== null && targetWrappedYear < currentYear
+          ? client.getMemberPauses(targetWrappedYear)
+          : Promise.resolve<MemberPause[]>([]);
+
       if (currentYear >= GOALS_START_YEAR) {
         const [
           goals,
@@ -440,6 +490,11 @@ export function App() {
           history,
           loadedPlans,
           loadedRoutines,
+          wLogs,
+          wNoteStatus,
+          wPastGoals,
+          wPastHistory,
+          wPastPauses,
         ] = await Promise.all([
           client.getGoals(currentYear),
           nextYearGoalsPromise,
@@ -450,6 +505,11 @@ export function App() {
           client.getGoalHistory(currentYear),
           plansPromise,
           routinesPromise,
+          wrappedLogsPromise,
+          wrappedNotePromise,
+          wrappedPastGoalsPromise,
+          wrappedPastHistoryPromise,
+          wrappedPastPausesPromise,
         ]);
         if (requestSeq !== loadSeqRef.current) return;
         setMemberGoals(goals);
@@ -462,11 +522,35 @@ export function App() {
         setPlans(loadedPlans);
         setPlanRoutines(loadedRoutines);
         loadedPlanRangesRef.current = [{ startDate: planStart, endDate: planEnd }];
+        setWrappedNoteStatus(wNoteStatus);
+        if (targetWrappedYear !== null) {
+          setWrappedDataset({
+            year: targetWrappedYear,
+            logs: wLogs,
+            goals: targetWrappedYear === currentYear ? goals : wPastGoals,
+            goalHistory: targetWrappedYear === currentYear ? history : wPastHistory,
+            pauses: targetWrappedYear === currentYear ? pauses : wPastPauses,
+          });
+          const hasWorkouts = wLogs.some(
+            (l) => l.memberId === effectiveMemberId && l.status === 'worked_out'
+          );
+          if (
+            hasWorkouts &&
+            (isJanWindow || isWrappedPreviewQueryParam()) &&
+            !getWrappedAutoOpened(effectiveMemberId, targetWrappedYear, isDemo)
+          ) {
+            setWrappedAutoOpened(effectiveMemberId, targetWrappedYear, isDemo);
+            setIsWrappedOpen(true);
+          }
+        } else {
+          setWrappedDataset(null);
+        }
       } else {
         setMemberGoals([]);
         setNextYearGoals([]);
         setGoalChanges([]);
         setGoalHistory([]);
+        setWrappedDataset(null);
         const [pauses, loadedPrevPauses, workedOutDates, loadedPlans, loadedRoutines] =
           await Promise.all([
             pausesPromise,
@@ -508,6 +592,7 @@ export function App() {
     effectivePasscode,
     effectiveMemberId,
     demoMode,
+    isDemo,
     client,
     currentYear,
     currentDate,
@@ -571,23 +656,7 @@ export function App() {
       clearStoredMemberId();
       setMemberId(null);
     }
-    setHistoryViewingMemberId(null);
-    setMemberGoals([]);
-    setNextYearGoals([]);
-    setGoalChanges([]);
-    setMemberPauses([]);
-    setPrevYearPauses([]);
-    setGroupWorkedOutDates([]);
-    setGoalHistory([]);
-    setPlans([]);
-    setIsChangingGoal(false);
-    setEditingNextYearGoal(false);
-    setSkipFrictionPassage(false);
-    setIsPenaltyFreeGoalChange(false);
-    setSessionConfirmedEarlyGoalKey(null);
-    setSessionUnfeasibleDismissal(null);
-    setHasLoadedInitial(false);
-    setActiveTab('today');
+    resetSessionUiState();
 
     if (isDemo) {
       return;
@@ -602,6 +671,15 @@ export function App() {
     } catch {
       // Continue even if unsubscribe fails
     }
+  };
+
+  // Log out of the current group passcode completely and return to the Passcode screen
+  const handleLogOutGroup = () => {
+    clearAllAuth();
+    resetLoadedGroupData();
+    setPasscode(null);
+    setMemberId(null);
+    setClient(createDataClient(''));
   };
 
   // Open a specific member's History tab
@@ -869,6 +947,7 @@ export function App() {
               setMemberId(selectedId);
             }
           }}
+          onLogOutGroup={demoMode ? undefined : handleLogOutGroup}
         />
       </div>
     );
@@ -925,7 +1004,42 @@ export function App() {
     memberPauses,
   });
 
-  if (isGoalRequired) {
+  const showNextYearGoalPrompt =
+    currentYear >= GOALS_START_YEAR && isLastTwoWeeksOfYear(currentDate, currentYear);
+  const nextYear = currentYear + 1;
+  const signedInNextYearGoal =
+    nextYearGoals.find((g) => g.memberId === effectiveMemberId) ?? null;
+
+  const currentMonth = currentDate.slice(5, 7);
+  const isJanuaryWindow =
+    currentMonth === '01' && currentYear - 1 >= GOALS_START_YEAR;
+  const isQ1WrappedWindow =
+    (currentMonth === '01' || currentMonth === '02' || currentMonth === '03') &&
+    currentYear - 1 >= GOALS_START_YEAR;
+  const isWrappedPreview = isDemo || isWrappedPreviewQueryParam();
+  const wrappedSummary =
+    wrappedDataset && members.length > 0
+      ? computeYearWrapped({
+          year: wrappedDataset.year,
+          signedInMemberId: signedInMember.id,
+          members,
+          yearLogs: wrappedDataset.logs,
+          memberGoals: wrappedDataset.goals,
+          goalHistory: wrappedDataset.goalHistory,
+          memberPauses: wrappedDataset.pauses,
+          referenceDate:
+            wrappedDataset.year === currentYear ? currentDate : undefined,
+          existingNextYearGoal:
+            wrappedDataset.year === currentYear
+              ? (signedInNextYearGoal?.goal ?? null)
+              : (signedInGoal?.goal ?? null),
+        })
+      : null;
+
+  const isJan1 = currentDate === `${currentYear}-01-01`;
+  const suppressJan1GoalPrompts = isJan1 && wrappedSummary !== null;
+
+  if (isGoalRequired && !suppressJan1GoalPrompts) {
     return (
       <div className="app-layout">
         {demoBanner}
@@ -943,12 +1057,6 @@ export function App() {
       </div>
     );
   }
-
-  const showNextYearGoalPrompt =
-    currentYear >= GOALS_START_YEAR && isLastTwoWeeksOfYear(currentDate, currentYear);
-  const nextYear = currentYear + 1;
-  const signedInNextYearGoal =
-    nextYearGoals.find((g) => g.memberId === effectiveMemberId) ?? null;
 
   if (editingNextYearGoal && showNextYearGoalPrompt) {
     const nextYearAccounting = {
@@ -1073,11 +1181,29 @@ export function App() {
   );
   const needsEarlyGoalConfirm =
     currentYear >= GOALS_START_YEAR &&
+    !suppressJan1GoalPrompts &&
     Boolean(signedInGoal) &&
     signedInGoal!.changeCount === 0 &&
     !isEarlyGoalConfirmed &&
     signedInInitialGoalEntry !== undefined &&
     signedInInitialGoalEntry.effectiveDate < `${currentYear}-01-01`;
+
+  const wrappedScopeKey = wrappedSummary
+    ? `${isDemo ? 'demo' : 'live'}:${wrappedSummary.year}:${signedInMember.id}`
+    : null;
+  const isWrappedDismissedFromToday =
+    wrappedSummary !== null &&
+    (sessionWrappedDismissedKey === wrappedScopeKey ||
+      getWrappedDismissedFromToday(signedInMember.id, wrappedSummary.year, isDemo));
+  const showWrappedTodayCard =
+    isJanuaryWindow && wrappedSummary !== null && !isWrappedDismissedFromToday;
+  const showWrappedInSettings =
+    wrappedSummary !== null && (isQ1WrappedWindow || isWrappedPreview);
+  const canEditNextYearGoalInWrapped =
+    wrappedSummary !== null &&
+    (wrappedSummary.year === currentYear
+      ? isLastTwoWeeksOfYear(currentDate, currentYear)
+      : isJan1);
 
   const dismissalScopeKey = `${isDemo ? 'demo' : 'live'}:${currentYear}:${signedInMember.id}`;
   const activeUnfeasibleDismissal =
@@ -1174,6 +1300,21 @@ export function App() {
               setGoalErrorMessage(null);
               setEditingNextYearGoal(true);
             }}
+            wrappedBanner={
+              showWrappedTodayCard && wrappedSummary
+                ? {
+                    year: wrappedSummary.year,
+                    totalWorkouts: wrappedSummary.totalWorkouts,
+                    personalityTitle: wrappedSummary.personality.title,
+                  }
+                : null
+            }
+            onOpenWrapped={() => setIsWrappedOpen(true)}
+            onDismissWrapped={() => {
+              if (!wrappedSummary || !wrappedScopeKey) return;
+              setWrappedDismissedFromToday(signedInMember.id, wrappedSummary.year, isDemo);
+              setSessionWrappedDismissedKey(wrappedScopeKey);
+            }}
           />
         )}
         {activeTab === 'history' && (
@@ -1236,11 +1377,63 @@ export function App() {
               setGoalErrorMessage(null);
               setEditingNextYearGoal(true);
             }}
+            wrappedEntry={
+              showWrappedInSettings && wrappedSummary
+                ? {
+                    year: wrappedSummary.year,
+                    isPreview: isWrappedPreview && !isQ1WrappedWindow,
+                  }
+                : null
+            }
+            onOpenWrapped={() => setIsWrappedOpen(true)}
           />
         )}
       </main>
 
-      {needsEarlyGoalConfirm && signedInGoal && (
+      {isWrappedOpen && wrappedSummary && (
+        <WrappedModal
+          summary={wrappedSummary}
+          todayDate={currentDate}
+          isPreview={isWrappedPreview || wrappedSummary.year === currentYear}
+          canEditNextYearGoalInWrapped={canEditNextYearGoalInWrapped}
+          isSavingGoal={isSaving}
+          noteStatus={wrappedNoteStatus}
+          onSaveNextYearGoal={async (goal) =>
+            handleSaveGoal(goal, wrappedSummary.recommendation.nextYear)
+          }
+          onStickWithGoal={async () => {
+            if (!wrappedSummary.recommendation.existingNextYearGoal) return true;
+            if (wrappedSummary.recommendation.nextYear === currentYear) {
+              return handleSaveGoal(
+                wrappedSummary.recommendation.existingNextYearGoal,
+                currentYear
+              );
+            }
+            return true;
+          }}
+          onSaveWrappedNote={async (note) => {
+            try {
+              await client.setWrappedNote(
+                signedInMember.id,
+                wrappedSummary.recommendation.nextYear,
+                note
+              );
+              const refreshed = await client.getWrappedNoteStatus(
+                signedInMember.id,
+                wrappedSummary.year
+              );
+              setWrappedNoteStatus(refreshed);
+              return true;
+            } catch (err) {
+              handleAuthError(err);
+              return false;
+            }
+          }}
+          onClose={() => setIsWrappedOpen(false)}
+        />
+      )}
+
+      {needsEarlyGoalConfirm && signedInGoal && !isWrappedOpen && (
         <EarlyGoalConfirmModal
           year={currentYear}
           goal={signedInGoal.goal}

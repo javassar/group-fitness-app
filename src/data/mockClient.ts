@@ -6,6 +6,7 @@ import type {
   GoalChange,
   GoalHistoryEntry,
   GroupStatsRow,
+  GroupYearLogEntry,
   Member,
   MemberGoal,
   MemberPause,
@@ -14,6 +15,7 @@ import type {
   Plan,
   PlanRoutine,
   PlanRoutineInput,
+  WrappedNoteStatus,
 } from './types';
 import {
   deviceTimeZone,
@@ -554,6 +556,7 @@ export class MockDataClient implements DataClient {
       );
       const isPreYearGoal =
         year > currentYear ||
+        memberToday === `${year}-01-01` ||
         (initialEntry !== undefined && initialEntry.effectiveDate < `${year}-01-01`);
 
       if (isPreYearGoal) {
@@ -849,5 +852,56 @@ export class MockDataClient implements DataClient {
         this.plans.delete(`${memberId}:${date}`);
       }
     }
+  }
+
+  private wrappedNotes: Map<string, string> = new Map();
+
+  async getGroupYearLogs(year: number): Promise<GroupYearLogEntry[]> {
+    this.assertPasscode();
+    const yearStart = `${year}-01-01`;
+    const yearEnd = `${year}-12-31`;
+    const entries: GroupYearLogEntry[] = [];
+    for (const [key, log] of this.logs.entries()) {
+      const colonIdx = key.indexOf(':');
+      if (colonIdx <= 0) continue;
+      const memberId = key.slice(0, colonIdx);
+      if (log.date >= yearStart && log.date <= yearEnd) {
+        entries.push({ memberId, logDate: log.date, status: log.status });
+      }
+    }
+    return entries.sort((a, b) =>
+      a.memberId === b.memberId
+        ? a.logDate.localeCompare(b.logDate)
+        : a.memberId.localeCompare(b.memberId)
+    );
+  }
+
+  async getWrappedNoteStatus(
+    memberId: string,
+    wrappedYear: number
+  ): Promise<WrappedNoteStatus> {
+    this.assertPasscode();
+    const today = todayLocal();
+    const canRevealIncoming = today >= `${wrappedYear + 1}-01-01`;
+    const incomingNote = canRevealIncoming
+      ? (this.wrappedNotes.get(`${memberId}:${wrappedYear}`) ?? null)
+      : null;
+    const hasNextYearNote = this.wrappedNotes.has(`${memberId}:${wrappedYear + 1}`);
+    return { incomingNote, hasNextYearNote };
+  }
+
+  async setWrappedNote(
+    memberId: string,
+    targetWrappedYear: number,
+    note: string | null
+  ): Promise<void> {
+    this.assertPasscode();
+    const trimmed = note ? note.trim().slice(0, 500) : '';
+    const key = `${memberId}:${targetWrappedYear}`;
+    if (!trimmed) {
+      this.wrappedNotes.delete(key);
+      return;
+    }
+    this.wrappedNotes.set(key, trimmed);
   }
 }
