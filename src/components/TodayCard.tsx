@@ -224,8 +224,11 @@ import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  DumbbellIcon,
+  LightningIcon,
   SparkleStarIcon,
   StarCrestIcon,
+  TrophyIcon,
   XIcon,
 } from './Icons';
 
@@ -268,7 +271,7 @@ function RibbonCounter({ target, unitWord }: RibbonCounterProps) {
       return;
     }
 
-    const delayMs = 650;
+    const delayMs = 2600;
     const durationMs = 2200;
     let rafId = 0;
     const startAt = performance.now() + delayMs;
@@ -479,7 +482,7 @@ export function TodayCard({
       celebrationTimerRef.current = setTimeout(() => {
         setActiveCelebration(null);
         celebrationTimerRef.current = null;
-      }, isGoalCompletion ? 6250 : 2400);
+      }, isGoalCompletion ? 10250 : 2400);
     } else {
       setActiveCelebration(null);
     }
@@ -516,7 +519,7 @@ export function TodayCard({
 
       const fireBurst = (
         originOverride?: { x: number; y: number },
-        wave: 'center' | 'climax' = 'center'
+        wave: 'center' | 'climax' | 'encoreLeft' | 'encoreRight' | 'encoreTop' = 'center'
       ) => {
         if (isParticleHelperTheme) {
           const rect = workoutCircleRef.current?.getBoundingClientRect();
@@ -547,6 +550,19 @@ export function TodayCard({
               { particleCount: 22, angle: 58, spread: 60, origin: { x: 0.1, y: 0.66 } },
               { particleCount: 22, angle: 122, spread: 60, origin: { x: 0.9, y: 0.66 } },
             ]);
+          } else if (wave === 'encoreLeft') {
+            fireGlowCelebration(style, colors, [
+              { particleCount: 26, angle: 310, spread: 75, origin: { x: 0.15, y: 0.18 } },
+            ]);
+          } else if (wave === 'encoreRight') {
+            fireGlowCelebration(style, colors, [
+              { particleCount: 26, angle: 230, spread: 75, origin: { x: 0.85, y: 0.18 } },
+            ]);
+          } else if (wave === 'encoreTop') {
+            fireGlowCelebration(style, colors, [
+              { particleCount: 24, angle: 290, spread: 90, origin: { x: 0.25, y: 0.1 } },
+              { particleCount: 24, angle: 250, spread: 90, origin: { x: 0.75, y: 0.1 } },
+            ]);
           } else {
             fireGlowCelebration(style, colors);
           }
@@ -576,6 +592,59 @@ export function TodayCard({
               disableForReducedMotion: true,
             },
           ]);
+        } else if (wave === 'encoreLeft') {
+          fireOnOverlayCanvas(goalOverlayState, [
+            {
+              particleCount: 44,
+              angle: 312,
+              spread: 80,
+              startVelocity: 42,
+              origin: { x: 0.12, y: 0.18 },
+              colors,
+              scalar: 1.05,
+              ticks: 210,
+              disableForReducedMotion: true,
+            },
+          ]);
+        } else if (wave === 'encoreRight') {
+          fireOnOverlayCanvas(goalOverlayState, [
+            {
+              particleCount: 44,
+              angle: 228,
+              spread: 80,
+              startVelocity: 42,
+              origin: { x: 0.88, y: 0.18 },
+              colors,
+              scalar: 1.05,
+              ticks: 210,
+              disableForReducedMotion: true,
+            },
+          ]);
+        } else if (wave === 'encoreTop') {
+          fireOnOverlayCanvas(goalOverlayState, [
+            {
+              particleCount: 45,
+              angle: 285,
+              spread: 100,
+              startVelocity: 45,
+              origin: { x: 0.25, y: 0.12 },
+              colors,
+              scalar: 1.1,
+              ticks: 220,
+              disableForReducedMotion: true,
+            },
+            {
+              particleCount: 45,
+              angle: 255,
+              spread: 100,
+              startVelocity: 45,
+              origin: { x: 0.75, y: 0.12 },
+              colors,
+              scalar: 1.1,
+              ticks: 220,
+              disableForReducedMotion: true,
+            },
+          ]);
         } else if (isGoalCompletion || hasOverlayMessage) {
           fireOnOverlayCanvas(goalOverlayState, [
             {
@@ -602,21 +671,13 @@ export function TodayCard({
         }
       };
 
-      fireBurst();
-
       if (isGoalCompletion) {
         for (const t of finaleTimersRef.current) {
           clearTimeout(t);
         }
         finaleTimersRef.current = [];
 
-        const scheduleWave = (
-          delayMs: number,
-          wave: 'climax',
-          xRatioLeft: number,
-          xRatioRight: number,
-          yRatio: number
-        ) => {
+        const scheduleBurst = (delayMs: number, run: () => void) => {
           const timer = setTimeout(() => {
             finaleTimersRef.current = finaleTimersRef.current.filter((t) => t !== timer);
             if (
@@ -625,20 +686,59 @@ export function TodayCard({
             ) {
               return;
             }
-            if (isParticleHelperTheme) {
-              const w = typeof window !== 'undefined' ? window.innerWidth : 390;
-              const h = typeof window !== 'undefined' ? window.innerHeight : 844;
-              fireBurst({ x: w * xRatioLeft, y: h * yRatio }, wave);
-              fireBurst({ x: w * xRatioRight, y: h * yRatio }, wave);
-            } else {
-              fireBurst(undefined, wave);
-            }
+            run();
           }, delayMs);
           finaleTimersRef.current.push(timer);
         };
 
-        // Climax burst fires 250ms after the count-up lands (650ms + 2200ms = 2850ms) so the user registers the target first
-        scheduleWave(3100, 'climax', 0.14, 0.86, 0.64);
+        // Hold confetti through the lingering blackout & spotlight swivel, firing as the beam reveals the text (~2.08s)
+        scheduleBurst(2080, () => {
+          fireBurst();
+        });
+
+        // Climax side-cannons fire 250ms after the count-up lands (2600ms + 2200ms = 4800ms)
+        scheduleBurst(5050, () => {
+          if (isParticleHelperTheme) {
+            const w = typeof window !== 'undefined' ? window.innerWidth : 390;
+            const h = typeof window !== 'undefined' ? window.innerHeight : 844;
+            fireBurst({ x: w * 0.14, y: h * 0.64 }, 'climax');
+            fireBurst({ x: w * 0.86, y: h * 0.64 }, 'climax');
+          } else {
+            fireBurst(undefined, 'climax');
+          }
+        });
+
+        // Final Encore 3-shot confetti volley (7.40s, 7.75s, 8.10s)
+        scheduleBurst(7400, () => {
+          if (isParticleHelperTheme) {
+            const w = typeof window !== 'undefined' ? window.innerWidth : 390;
+            const h = typeof window !== 'undefined' ? window.innerHeight : 844;
+            fireBurst({ x: w * 0.16, y: h * 0.2 }, 'encoreLeft');
+          } else {
+            fireBurst(undefined, 'encoreLeft');
+          }
+        });
+        scheduleBurst(7750, () => {
+          if (isParticleHelperTheme) {
+            const w = typeof window !== 'undefined' ? window.innerWidth : 390;
+            const h = typeof window !== 'undefined' ? window.innerHeight : 844;
+            fireBurst({ x: w * 0.84, y: h * 0.2 }, 'encoreRight');
+          } else {
+            fireBurst(undefined, 'encoreRight');
+          }
+        });
+        scheduleBurst(8100, () => {
+          if (isParticleHelperTheme) {
+            const w = typeof window !== 'undefined' ? window.innerWidth : 390;
+            const h = typeof window !== 'undefined' ? window.innerHeight : 844;
+            fireBurst({ x: w * 0.28, y: h * 0.16 }, 'encoreTop');
+            fireBurst({ x: w * 0.72, y: h * 0.16 }, 'encoreTop');
+          } else {
+            fireBurst(undefined, 'encoreTop');
+          }
+        });
+      } else {
+        fireBurst();
       }
     } catch {
       // Ignore if confetti fails
@@ -940,10 +1040,18 @@ export function TodayCard({
           <div key={activeCelebration.id} aria-live="polite">
             <div
               className={`celebration-scrim${
-                activeCelebration.isGoalCompletion ? '' : ' is-countdown'
+                activeCelebration.isGoalCompletion ? ' is-blackout' : ' is-countdown'
               }`}
               aria-hidden="true"
             />
+            {activeCelebration.isGoalCompletion && (
+              <div className="celebration-spotlight-rig" aria-hidden="true">
+                <div className="celebration-spotlight-cone" />
+                <div className="celebration-spotlight-cone-left" />
+                <div className="celebration-spotlight-cone-right" />
+                <div className="celebration-spotlight-pool" />
+              </div>
+            )}
             <div className="celebration-fullscreen-layer">
               <div
                 className={`celebration-fullscreen-stage${
@@ -1012,15 +1120,85 @@ export function TodayCard({
               </div>
             </div>
             {activeCelebration.isGoalCompletion && (
-              <div className="celebration-sweep-layer" aria-hidden="true">
-                <SparkleStarIcon className="celebration-sweep-sparkle is-s1" size={11} />
-                <SparkleStarIcon className="celebration-sweep-sparkle is-s2" size={14} />
-                <SparkleStarIcon className="celebration-sweep-sparkle is-s3" size={10} />
-                <SparkleStarIcon className="celebration-sweep-sparkle is-s4" size={15} />
-                <SparkleStarIcon className="celebration-sweep-sparkle is-s5" size={12} />
-                <SparkleStarIcon className="celebration-sweep-sparkle is-s6" size={13} />
-                <SparkleStarIcon className="celebration-sweep-sparkle is-s7" size={10} />
-              </div>
+              <>
+                <div className="celebration-spiral-layer" aria-hidden="true">
+                  <div className="celebration-spiral-track is-t1">
+                    <div className="celebration-spiral-orbit is-cw">
+                      <DumbbellIcon className="celebration-spiral-prop is-gold" size={34} />
+                    </div>
+                  </div>
+                  <div className="celebration-spiral-track is-t2">
+                    <div className="celebration-spiral-orbit is-ccw">
+                      <TrophyIcon className="celebration-spiral-prop is-accent" size={32} />
+                    </div>
+                  </div>
+                  <div className="celebration-spiral-track is-t3">
+                    <div className="celebration-spiral-orbit is-cw-fast">
+                      <StarCrestIcon className="celebration-spiral-prop is-white" size={28} />
+                    </div>
+                  </div>
+                  <div className="celebration-spiral-track is-t4">
+                    <div className="celebration-spiral-orbit is-ccw-fast">
+                      <LightningIcon className="celebration-spiral-prop is-gold" size={30} />
+                    </div>
+                  </div>
+                  <div className="celebration-spiral-track is-t5">
+                    <div className="celebration-spiral-orbit is-cw">
+                      <TrophyIcon className="celebration-spiral-prop is-gold" size={28} />
+                    </div>
+                  </div>
+                  <div className="celebration-spiral-track is-t6">
+                    <div className="celebration-spiral-orbit is-ccw">
+                      <DumbbellIcon className="celebration-spiral-prop is-white" size={30} />
+                    </div>
+                  </div>
+                  <div className="celebration-spiral-track is-t7">
+                    <div className="celebration-spiral-orbit is-cw-fast">
+                      <SparkleStarIcon className="celebration-spiral-prop is-accent" size={26} />
+                    </div>
+                  </div>
+                  <div className="celebration-spiral-track is-t8">
+                    <div className="celebration-spiral-orbit is-ccw-fast">
+                      <LightningIcon className="celebration-spiral-prop is-white" size={26} />
+                    </div>
+                  </div>
+                </div>
+                <div className="celebration-chaos-layer" aria-hidden="true">
+                  <div className="celebration-chaos-item is-c1">
+                    <TrophyIcon className="celebration-spiral-prop is-gold" size={38} />
+                  </div>
+                  <div className="celebration-chaos-item is-c2">
+                    <DumbbellIcon className="celebration-spiral-prop is-accent" size={40} />
+                  </div>
+                  <div className="celebration-chaos-item is-c3">
+                    <LightningIcon className="celebration-spiral-prop is-gold" size={36} />
+                  </div>
+                  <div className="celebration-chaos-item is-c4">
+                    <StarCrestIcon className="celebration-spiral-prop is-white" size={34} />
+                  </div>
+                  <div className="celebration-chaos-item is-c5">
+                    <DumbbellIcon className="celebration-spiral-prop is-white" size={38} />
+                  </div>
+                  <div className="celebration-chaos-item is-c6">
+                    <TrophyIcon className="celebration-spiral-prop is-accent" size={36} />
+                  </div>
+                  <div className="celebration-chaos-item is-c7">
+                    <SparkleStarIcon className="celebration-spiral-prop is-gold" size={32} />
+                  </div>
+                  <div className="celebration-chaos-item is-c8">
+                    <LightningIcon className="celebration-spiral-prop is-white" size={34} />
+                  </div>
+                </div>
+                <div className="celebration-sweep-layer" aria-hidden="true">
+                  <SparkleStarIcon className="celebration-sweep-sparkle is-s1" size={11} />
+                  <SparkleStarIcon className="celebration-sweep-sparkle is-s2" size={14} />
+                  <SparkleStarIcon className="celebration-sweep-sparkle is-s3" size={10} />
+                  <SparkleStarIcon className="celebration-sweep-sparkle is-s4" size={15} />
+                  <SparkleStarIcon className="celebration-sweep-sparkle is-s5" size={12} />
+                  <SparkleStarIcon className="celebration-sweep-sparkle is-s6" size={13} />
+                  <SparkleStarIcon className="celebration-sweep-sparkle is-s7" size={10} />
+                </div>
+              </>
             )}
           </div>,
           document.body
