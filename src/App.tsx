@@ -37,6 +37,8 @@ import { isIOS, isStandalone } from './lib/platform';
 import { unsubscribeFromPush } from './lib/push';
 import {
   clearAllAuth,
+  clearGoalSetupSkipped,
+  clearNoGoalTodayBannerDismissed,
   clearStoredDemoMemberId,
   clearStoredDemoMode,
   clearStoredMemberId,
@@ -45,6 +47,8 @@ import {
   getActiveHolidayOfferPrompt,
   getEarlyGoalConfirmed,
   getEarlyHolidayOptInKey,
+  getGoalSetupSkipped,
+  getNoGoalTodayBannerDismissed,
   getStoredDemoMemberId,
   getStoredDemoMode,
   getStoredInstallHintDismissed,
@@ -59,6 +63,8 @@ import {
   saveUserThemeChoice,
   setEarlyGoalConfirmed,
   setEarlyHolidayOptIn,
+  setGoalSetupSkipped,
+  setNoGoalTodayBannerDismissed,
   setStoredDemoMemberId,
   setStoredDemoMode,
   setStoredInstallHintDismissed,
@@ -131,7 +137,10 @@ export function App() {
   const loadedPlanRangesRef = useRef<{ startDate: string; endDate: string }[]>([]);
   const pendingPlanRangesRef = useRef<Set<string>>(new Set());
   const [isChangingGoal, setIsChangingGoal] = useState(false);
+  const [isSettingCurrentGoal, setIsSettingCurrentGoal] = useState(false);
   const [editingNextYearGoal, setEditingNextYearGoal] = useState(false);
+  const [sessionSkippedGoalKeys, setSessionSkippedGoalKeys] = useState<string[]>([]);
+  const [sessionNoGoalDismissedKeys, setSessionNoGoalDismissedKeys] = useState<string[]>([]);
   const [skipFrictionPassage, setSkipFrictionPassage] = useState(false);
   const [isPenaltyFreeGoalChange, setIsPenaltyFreeGoalChange] = useState(false);
   const [sessionConfirmedEarlyGoalKey, setSessionConfirmedEarlyGoalKey] = useState<string | null>(
@@ -251,6 +260,7 @@ export function App() {
   if (currentYear !== prevYear) {
     setPrevYear(currentYear);
     setIsChangingGoal(false);
+    setIsSettingCurrentGoal(false);
     setEditingNextYearGoal(false);
     setSkipFrictionPassage(false);
     setIsPenaltyFreeGoalChange(false);
@@ -281,7 +291,10 @@ export function App() {
     setGoalHistory([]);
     setPlans([]);
     setIsChangingGoal(false);
+    setIsSettingCurrentGoal(false);
     setEditingNextYearGoal(false);
+    setSessionSkippedGoalKeys([]);
+    setSessionNoGoalDismissedKeys([]);
     setSkipFrictionPassage(false);
     setIsPenaltyFreeGoalChange(false);
     setSessionConfirmedEarlyGoalKey(null);
@@ -699,6 +712,16 @@ export function App() {
     setActiveTab('history');
   };
 
+  const buildGoalScopeKey = (targetYear: number, targetMemberId: string) =>
+    `${isDemo ? 'demo' : 'live'}:${targetYear}:${targetMemberId}`;
+
+  const markGoalSkipped = (targetYear: number) => {
+    if (!effectiveMemberId) return;
+    const key = buildGoalScopeKey(targetYear, effectiveMemberId);
+    setGoalSetupSkipped(effectiveMemberId, targetYear, isDemo);
+    setSessionSkippedGoalKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+  };
+
   // Save goal from GoalSetupScreen or GoalChangeScreen
   const handleSaveGoal = async (goal: Goal, targetYear = currentYear): Promise<boolean> => {
     if (!effectiveMemberId) return false;
@@ -706,7 +729,13 @@ export function App() {
     setGoalErrorMessage(null);
     try {
       await client.setGoal(effectiveMemberId, targetYear, goal);
+      const savedScopeKey = buildGoalScopeKey(targetYear, effectiveMemberId);
+      clearGoalSetupSkipped(effectiveMemberId, targetYear, isDemo);
+      clearNoGoalTodayBannerDismissed(effectiveMemberId, targetYear, isDemo);
+      setSessionSkippedGoalKeys((prev) => prev.filter((k) => k !== savedScopeKey));
+      setSessionNoGoalDismissedKeys((prev) => prev.filter((k) => k !== savedScopeKey));
       if (targetYear === currentYear) {
+        setIsSettingCurrentGoal(false);
         clearUnfeasibleGoalDismissal(effectiveMemberId, currentYear, isDemo);
         setSessionUnfeasibleDismissal(null);
         setEarlyGoalConfirmed(effectiveMemberId, currentYear, isDemo);
@@ -982,9 +1011,17 @@ export function App() {
     timeZone: deviceTimeZone(),
   };
 
-  // Goal requirement gate (SPEC-3.md section 5.4)
+  // Goal requirement gate (SPEC-3.md section 5.4 — pushed, yet optional)
   const signedInGoal = memberGoals.find((g) => g.memberId === effectiveMemberId);
-  const isGoalRequired = currentYear >= GOALS_START_YEAR && !signedInGoal;
+  const currentGoalScopeKey = `${isDemo ? 'demo' : 'live'}:${currentYear}:${signedInMember.id}`;
+  const hasSkippedCurrentYearGoal =
+    getGoalSetupSkipped(signedInMember.id, currentYear, isDemo) ||
+    sessionSkippedGoalKeys.includes(currentGoalScopeKey);
+  const isGoalRequired =
+    currentYear >= GOALS_START_YEAR && !signedInGoal && !hasSkippedCurrentYearGoal;
+  const noGoalBannerDismissed =
+    getNoGoalTodayBannerDismissed(signedInMember.id, currentYear, isDemo) ||
+    sessionNoGoalDismissedKeys.includes(currentGoalScopeKey);
 
   const signedInTodayLog = memberLogs.find((l) => l.date === currentDate) ?? null;
   const signedInRow = statsRows.find((r) => r.memberId === effectiveMemberId);
@@ -1039,7 +1076,13 @@ export function App() {
   const isJan1 = currentDate === `${currentYear}-01-01`;
   const suppressJan1GoalPrompts = isJan1 && wrappedSummary !== null;
 
-  if (isGoalRequired && !suppressJan1GoalPrompts) {
+  const isExplicitlySettingCurrentGoal =
+    currentYear >= GOALS_START_YEAR && isSettingCurrentGoal && !signedInGoal && !editingNextYearGoal;
+
+  if (
+    isExplicitlySettingCurrentGoal ||
+    (isGoalRequired && !suppressJan1GoalPrompts && !editingNextYearGoal)
+  ) {
     return (
       <div className="app-layout">
         {demoBanner}
@@ -1051,6 +1094,31 @@ export function App() {
             await handleSaveGoal(goal, currentYear);
           }}
           onNotYou={handleNotYou}
+          onCancel={
+            isExplicitlySettingCurrentGoal
+              ? () => {
+                  setGoalErrorMessage(null);
+                  setIsSettingCurrentGoal(false);
+                }
+              : undefined
+          }
+          onSkipGoal={
+            !isExplicitlySettingCurrentGoal
+              ? () => markGoalSkipped(currentYear)
+              : undefined
+          }
+          nextYearPivot={
+            !isExplicitlySettingCurrentGoal && showNextYearGoalPrompt
+              ? {
+                  nextYear,
+                  onPlanNextYearInstead: () => {
+                    markGoalSkipped(currentYear);
+                    setGoalErrorMessage(null);
+                    setEditingNextYearGoal(true);
+                  },
+                }
+              : undefined
+          }
           isSaving={isSaving}
           errorMessage={goalErrorMessage}
         />
@@ -1092,6 +1160,7 @@ export function App() {
             year={nextYear}
             memberName={signedInMember.name}
             accounting={nextYearAccounting}
+            isPlanningNextYear={true}
             onSaveGoal={async (goal) => {
               const saved = await handleSaveGoal(goal, nextYear);
               if (saved) {
@@ -1100,6 +1169,11 @@ export function App() {
             }}
             onNotYou={handleNotYou}
             onCancel={() => {
+              setGoalErrorMessage(null);
+              setEditingNextYearGoal(false);
+            }}
+            onSkipGoal={() => {
+              markGoalSkipped(nextYear);
               setGoalErrorMessage(null);
               setEditingNextYearGoal(false);
             }}
@@ -1294,6 +1368,17 @@ export function App() {
               setIsPenaltyFreeGoalChange(false);
               setIsChangingGoal(true);
             }}
+            onSetCurrentGoal={() => {
+              setGoalErrorMessage(null);
+              setIsSettingCurrentGoal(true);
+            }}
+            isNoGoalBannerDismissed={noGoalBannerDismissed}
+            onDismissNoGoalBanner={() => {
+              setNoGoalTodayBannerDismissed(signedInMember.id, currentYear, isDemo);
+              setSessionNoGoalDismissedKeys((prev) =>
+                prev.includes(currentGoalScopeKey) ? prev : [...prev, currentGoalScopeKey]
+              );
+            }}
             nextYearGoal={signedInNextYearGoal?.goal ?? null}
             showNextYearGoalPrompt={showNextYearGoalPrompt}
             onConfigureNextYearGoal={() => {
@@ -1373,6 +1458,10 @@ export function App() {
               setIsPenaltyFreeGoalChange(false);
               setIsChangingGoal(true);
             }}
+            onSetCurrentGoal={() => {
+              setGoalErrorMessage(null);
+              setIsSettingCurrentGoal(true);
+            }}
             onConfigureNextYearGoal={() => {
               setGoalErrorMessage(null);
               setEditingNextYearGoal(true);
@@ -1411,6 +1500,11 @@ export function App() {
             }
             return true;
           }}
+          onSkipNextYearGoal={
+            canEditNextYearGoalInWrapped
+              ? () => markGoalSkipped(wrappedSummary.recommendation.nextYear)
+              : undefined
+          }
           onSaveWrappedNote={async (note) => {
             try {
               await client.setWrappedNote(

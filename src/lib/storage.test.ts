@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearGoalSetupSkipped,
+  clearNoGoalTodayBannerDismissed,
   clearUnfeasibleGoalDismissal,
   getEarlyGoalConfirmed,
+  getGoalSetupSkipped,
+  getNoGoalTodayBannerDismissed,
   getUnfeasibleGoalDismissal,
   isUnfeasibleGoalDismissedOnDate,
   setEarlyGoalConfirmed,
+  setGoalSetupSkipped,
+  setNoGoalTodayBannerDismissed,
   setUnfeasibleGoalDismissal,
 } from './storage';
 
@@ -84,5 +90,21 @@ describe('unfeasible goal alert dismissal persistence', () => {
     expect(getEarlyGoalConfirmed('m2', 2027, false)).toBe(false);
     expect(getEarlyGoalConfirmed('m1', 2028, false)).toBe(false);
     expect(getEarlyGoalConfirmed('m1', 2027, true)).toBe(false);
+  });
+
+  it('persists and clears goal setup skip & Today banner dismissal cleanly', () => {
+    expect(getGoalSetupSkipped('m1', 2026, false)).toBe(false);
+    setGoalSetupSkipped('m1', 2026, false);
+    expect(getGoalSetupSkipped('m1', 2026, false)).toBe(true);
+    expect(getGoalSetupSkipped('m1', 2027, false)).toBe(false);
+    expect(getGoalSetupSkipped('m1', 2026, true)).toBe(false);
+    clearGoalSetupSkipped('m1', 2026, false);
+    expect(getGoalSetupSkipped('m1', 2026, false)).toBe(false);
+
+    expect(getNoGoalTodayBannerDismissed('m1', 2026, false)).toBe(false);
+    setNoGoalTodayBannerDismissed('m1', 2026, false);
+    expect(getNoGoalTodayBannerDismissed('m1', 2026, false)).toBe(true);
+    clearNoGoalTodayBannerDismissed('m1', 2026, false);
+    expect(getNoGoalTodayBannerDismissed('m1', 2026, false)).toBe(false);
   });
 });

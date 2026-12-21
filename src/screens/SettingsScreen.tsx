@@ -33,6 +33,7 @@ interface SettingsScreenProps {
   memberPauses?: MemberPause[];
   onToggleMemberPause?: () => Promise<void>;
   onChangeGoal?: () => void;
+  onSetCurrentGoal?: () => void;
   onConfigureNextYearGoal?: () => void;
   wrappedEntry?: {
     year: number;
@@ -56,6 +57,7 @@ export function SettingsScreen({
   memberPauses,
   onToggleMemberPause,
   onChangeGoal,
+  onSetCurrentGoal,
   onConfigureNextYearGoal,
   wrappedEntry = null,
   onOpenWrapped,
@@ -234,22 +236,45 @@ export function SettingsScreen({
 
       <ThemeCard theme={theme} onSelectTheme={onSelectTheme} />
 
-      {currentYear !== undefined && currentYear >= GOALS_START_YEAR && currentGoal && (
+      {currentYear !== undefined && currentYear >= GOALS_START_YEAR && (
         <section className="settings-card" aria-label="Yearly goal settings">
           <h2 className="settings-card-title">{currentYear} Goal</h2>
           <div className="settings-section-body">
-            <p className="settings-explanation">
-              Your goal is currently set to <strong>{describeGoal(currentGoal, currentYear)}</strong>.
-            </p>
-            <div className="settings-btn-row">
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={onChangeGoal}
-              >
-                Change Goal
-              </button>
-            </div>
+            {currentGoal ? (
+              <>
+                <p className="settings-explanation">
+                  Your goal is currently set to{' '}
+                  <strong>{describeGoal(currentGoal, currentYear)}</strong>.
+                </p>
+                <div className="settings-btn-row">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={onChangeGoal}
+                  >
+                    Change Goal
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="settings-explanation">
+                  No {currentYear} goal is set. You can track workouts without one or
+                  set a goal anytime.
+                </p>
+                {onSetCurrentGoal && (
+                  <div className="settings-btn-row">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={onSetCurrentGoal}
+                    >
+                      Set {currentYear} Goal
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
             {showNextYearGoalPrompt && onConfigureNextYearGoal && (
               <div className="settings-next-year-goal">
                 <h3 className="settings-subsection-title">{currentYear + 1} Goal</h3>

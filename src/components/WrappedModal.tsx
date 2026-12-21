@@ -6,12 +6,19 @@ import {
   describeGoal,
   validateGoalInput,
 } from '../lib/goals';
-import type { MemberWrappedSummary, YearDotCell } from '../lib/wrapped';
+import {
+  formatMonthDay,
+  type MemberWrappedSummary,
+  type WrappedGoalSummary,
+  type YearDotCell,
+} from '../lib/wrapped';
 import {
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CrownIcon,
+  LockIcon,
+  MailSealIcon,
   SparkleStarIcon,
   XIcon,
 } from './Icons';
@@ -25,20 +32,24 @@ interface WrappedModalProps {
   noteStatus: WrappedNoteStatus;
   onSaveNextYearGoal: (goal: Goal) => Promise<boolean>;
   onStickWithGoal: () => Promise<boolean>;
+  onSkipNextYearGoal?: () => void;
   onSaveWrappedNote: (note: string | null) => Promise<boolean>;
   onClose: () => void;
 }
 
 type SlideId =
   | 'cover'
+  | 'phase_personal'
   | 'totals'
   | 'rhythm'
   | 'personality'
   | 'goal'
+  | 'dots'
+  | 'phase_group'
   | 'group'
   | 'bestie'
   | 'awards'
-  | 'dots'
+  | 'phase_ahead'
   | 'next_goal'
   | 'note';
 
@@ -57,11 +68,466 @@ const SHORT_MONTHS = [
   'D',
 ] as const;
 
-function formatTieList(items: ReadonlyArray<string>): string {
+const ABBREV_MAP: Record<string, string> = {
+  January: 'Jan',
+  February: 'Feb',
+  March: 'Mar',
+  April: 'Apr',
+  May: 'May',
+  June: 'Jun',
+  July: 'Jul',
+  August: 'Aug',
+  September: 'Sep',
+  October: 'Oct',
+  November: 'Nov',
+  December: 'Dec',
+  Sunday: 'Sun',
+  Monday: 'Mon',
+  Tuesday: 'Tue',
+  Wednesday: 'Wed',
+  Thursday: 'Thu',
+  Friday: 'Fri',
+  Saturday: 'Sat',
+};
+
+function formatTieList(
+  items: ReadonlyArray<string>,
+  abbreviateOnThreePlus = false
+): string {
   if (items.length === 0) return '—';
-  if (items.length === 1) return items[0];
-  if (items.length === 2) return `${items[0]} & ${items[1]}`;
-  return `${items.slice(0, -1).join(', ')}, & ${items[items.length - 1]}`;
+  const normalized =
+    abbreviateOnThreePlus && items.length >= 3
+      ? items.map((item) => ABBREV_MAP[item] ?? item.slice(0, 3))
+      : [...items];
+  if (normalized.length === 1) return normalized[0];
+  if (normalized.length === 2) return `${normalized[0]} & ${normalized[1]}`;
+  return `${normalized.slice(0, -1).join(', ')} & ${normalized[normalized.length - 1]}`;
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function useCountUp(target: number, durationMs = 800, delayMs = 120): number {
+  const [displayValue, setDisplayValue] = useState<number>(() =>
+    prefersReducedMotion() ? target : 0
+  );
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    let rafId = 0;
+    const timeoutId = window.setTimeout(() => {
+      const start = performance.now();
+      const tick = (now: number) => {
+        const elapsed = now - start;
+        const t = Math.min(1, elapsed / durationMs);
+        // Cubic ease-out
+        const eased = 1 - Math.pow(1 - t, 3);
+        setDisplayValue(Math.round(target * eased));
+        if (t < 1) {
+          rafId = window.requestAnimationFrame(tick);
+        }
+      };
+      rafId = window.requestAnimationFrame(tick);
+    }, delayMs);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [target, durationMs, delayMs]);
+
+  return displayValue;
+}
+
+function formatGoalHint(type: GoalType, value: number, year: number): string {
+  const goal: Goal = { type, value };
+  const target = computeWorkoutsTarget(goal, year, daysInYear(year));
+  const pct = Math.round((target / daysInYear(year)) * 100);
+  const perWeek = ((target / daysInYear(year)) * 7).toFixed(1);
+  return `${pct}% · ~${perWeek} days/wk`;
+}
+
+function goalsEqual(a: Goal | null | undefined, b: Goal | null | undefined): boolean {
+  if (!a || !b) return false;
+  return a.type === b.type && a.value === b.value;
+}
+
+function TotalsSlide({ summary }: { summary: MemberWrappedSummary }) {
+  const countedWorkouts = useCountUp(summary.totalWorkouts, 820, 120);
+
+  return (
+    <div className="wrapped-card">
+      <span className="wrapped-kicker">THE BIG PICTURE</span>
+      <div className="wrapped-big-stat">
+        <span className="wrapped-big-number is-tabular">{countedWorkouts}</span>
+        <span className="wrapped-big-unit">
+          workout{summary.totalWorkouts === 1 ? '' : 's'} in {summary.year}
+        </span>
+      </div>
+
+      <div className="wrapped-stat-pair">
+        <div className="wrapped-stat-tile wrapped-stagger-1">
+          <span className="wrapped-stat-value">{summary.workoutPercent}%</span>
+          <span className="wrapped-stat-label">
+            of {summary.nonPausedDays} active days
+          </span>
+        </div>
+        <div className="wrapped-stat-tile wrapped-stagger-2">
+          <span className="wrapped-stat-value">{summary.avgDaysPerWeek}</span>
+          <span className="wrapped-stat-label">avg days per week</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RhythmSlide({
+  summary,
+  isFlipSideRevealed,
+  onRevealFlipSide,
+}: {
+  summary: MemberWrappedSummary;
+  isFlipSideRevealed: boolean;
+  onRevealFlipSide: () => void;
+}) {
+  return (
+    <div className="wrapped-card">
+      <span className="wrapped-kicker">YOUR RHYTHM</span>
+      <h2 className="wrapped-section-title">When you thrived</h2>
+
+      <div className="wrapped-rhythm-grid">
+        <div className="wrapped-rhythm-tile is-highlight wrapped-stagger-1">
+          <span className="wrapped-tile-label">Best month</span>
+          <span className="wrapped-tile-value">
+            {formatTieList(summary.bestMonths, true)}
+          </span>
+          <span className="wrapped-tile-sub">
+            {summary.bestMonthWorkouts}{' '}
+            {summary.bestMonthWorkouts === 1 ? 'workout' : 'workouts'}
+          </span>
+        </div>
+
+        <div className="wrapped-rhythm-tile is-highlight wrapped-stagger-2">
+          <span className="wrapped-tile-label">Power day</span>
+          <span className="wrapped-tile-value">
+            {formatTieList(summary.powerDays, true)}
+          </span>
+          <span className="wrapped-tile-sub">
+            {summary.powerDayPercent}% workout rate
+          </span>
+        </div>
+
+        <div
+          className={`wrapped-rhythm-flip-pair ${
+            isFlipSideRevealed ? 'is-revealed' : 'is-veiled'
+          }`}
+        >
+          <div className="wrapped-rhythm-tile wrapped-flip-tile">
+            <span className="wrapped-tile-label">Quietest month</span>
+            <span className="wrapped-tile-value">
+              {formatTieList(summary.quietestMonths, true)}
+            </span>
+            <span className="wrapped-tile-sub">
+              {summary.quietestMonthWorkouts}{' '}
+              {summary.quietestMonthWorkouts === 1 ? 'workout' : 'workouts'}
+            </span>
+          </div>
+
+          <div className="wrapped-rhythm-tile wrapped-flip-tile">
+            <span className="wrapped-tile-label">Rest-leaning day</span>
+            <span className="wrapped-tile-value">
+              {formatTieList(summary.weakestDays, true)}
+            </span>
+            <span className="wrapped-tile-sub">
+              {summary.weakestDayPercent}% workout rate
+            </span>
+          </div>
+
+          {!isFlipSideRevealed && (
+            <button
+              type="button"
+              className="wrapped-ink-veil wrapped-interactive"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRevealFlipSide();
+              }}
+            >
+              <SparkleStarIcon size={16} className="wrapped-ink-veil-star" />
+              <span className="wrapped-ink-veil-title">Tap to reveal flip side</span>
+              <span className="wrapped-ink-veil-sub">
+                Quietest month &amp; rest-leaning day
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PersonalitySlide({ summary }: { summary: MemberWrappedSummary }) {
+  const [unlocked, setUnlocked] = useState(() => prefersReducedMotion());
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const timer = window.setTimeout(() => {
+      setUnlocked(true);
+    }, 760);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (!unlocked) {
+    return (
+      <div
+        className="wrapped-card is-suspense"
+        onClick={(e) => {
+          e.stopPropagation();
+          setUnlocked(true);
+        }}
+      >
+        <span className="wrapped-kicker">WORKOUT PERSONALITY</span>
+        <div className="wrapped-suspense-orb">
+          <SparkleStarIcon size={28} />
+        </div>
+        <h2 className="wrapped-suspense-text">Reading your {summary.year} signature...</h2>
+        <span className="wrapped-tap-hint">Tap to reveal</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="wrapped-card is-archetype-revealed">
+      <div className="wrapped-archetype-glow" aria-hidden="true" />
+      <span className="wrapped-kicker">WORKOUT PERSONALITY</span>
+      <div className="wrapped-personality-badge wrapped-stagger-1">
+        <SparkleStarIcon size={18} />
+        <span>YOUR ARCHETYPE</span>
+      </div>
+      <h2 className="wrapped-personality-title wrapped-archetype-title-reveal">
+        {summary.personality.title}
+      </h2>
+      <p className="wrapped-lead wrapped-stagger-2">{summary.personality.description}</p>
+      <div className="wrapped-stat-chip wrapped-stagger-3">
+        {summary.personality.reasonStat}
+      </div>
+    </div>
+  );
+}
+
+function GoalSlide({
+  year,
+  goalSummary,
+  totalWorkouts,
+}: {
+  year: number;
+  goalSummary: WrappedGoalSummary;
+  totalWorkouts: number;
+}) {
+  const formattedHitDate = goalSummary.hitDate
+    ? formatMonthDay(goalSummary.hitDate).toUpperCase()
+    : null;
+
+  return (
+    <div className="wrapped-card">
+      <span className="wrapped-kicker">YOUR {year} GOAL</span>
+      <div
+        className={`wrapped-goal-status-pill ${
+          goalSummary.metFinalGoal ? 'is-met' : 'is-missed'
+        }`}
+      >
+        {goalSummary.metFinalGoal && <CheckIcon size={14} />}
+        <span>{goalSummary.metFinalGoal ? 'Goal Met' : 'Year Complete'}</span>
+      </div>
+
+      {/* Scannable high-contrast stat callouts */}
+      <div className="wrapped-goal-spotlights">
+        <div className="wrapped-goal-spotlight-chip">
+          <span className="wrapped-goal-spotlight-value">
+            {goalSummary.finalLabel}
+          </span>
+          <span className="wrapped-goal-spotlight-label">final target</span>
+        </div>
+
+        {goalSummary.metFinalGoal ? (
+          <div className="wrapped-goal-spotlight-chip is-gold">
+            <span className="wrapped-goal-spotlight-value">
+              {goalSummary.alreadyMetAtSet
+                ? 'MET EARLY'
+                : formattedHitDate ?? `${goalSummary.finalGoalTarget}D`}
+            </span>
+            <span className="wrapped-goal-spotlight-label">
+              {goalSummary.alreadyMetAtSet ? 'cleared at setup' : 'date achieved'}
+            </span>
+          </div>
+        ) : (
+          <div className="wrapped-goal-spotlight-chip">
+            <span className="wrapped-goal-spotlight-value">
+              {totalWorkouts}d
+            </span>
+            <span className="wrapped-goal-spotlight-label">
+              {goalSummary.shortBy ?? 1} short of target
+            </span>
+          </div>
+        )}
+      </div>
+
+      <p className="wrapped-goal-sentence">{goalSummary.headline}</p>
+
+      {goalSummary.changeLine && (
+        <p className="wrapped-goal-subline">{goalSummary.changeLine}</p>
+      )}
+
+      <div className="wrapped-stat-tile wrapped-single-tile wrapped-stagger-2">
+        <span className="wrapped-stat-value">
+          {goalSummary.longestOnTrackRun}{' '}
+          {goalSummary.longestOnTrackRun === 1 ? 'day' : 'days'}
+        </span>
+        <span className="wrapped-stat-label">longest on-track run</span>
+      </div>
+    </div>
+  );
+}
+
+function GroupSlide({ summary }: { summary: MemberWrappedSummary }) {
+  const countedCombined = useCountUp(summary.combinedWorkouts, 760, 100);
+  const needsScrollCue = summary.soloEntries.length > 5;
+
+  return (
+    <div className="wrapped-card">
+      <span className="wrapped-kicker">YOU AND THE GROUP</span>
+      <h2 className="wrapped-group-headline">
+        Together you logged{' '}
+        <span className="wrapped-inline-accent is-tabular">{countedCombined}</span>{' '}
+        workouts.
+      </h2>
+      <p className="wrapped-lead">
+        That&apos;s about {summary.combinedYearsEquivalent} years of daily workouts.
+      </p>
+
+      <div
+        className={`wrapped-scroll-wrap ${needsScrollCue ? 'has-fade' : ''}`}
+      >
+        <div className="wrapped-solo-card wrapped-scroll-area">
+          <div className="wrapped-solo-header">
+            <span>SOLO MISSIONS</span>
+            <span>Days only one trained</span>
+          </div>
+          <ul className="wrapped-solo-list">
+            {summary.soloEntries.map((entry) => (
+              <li
+                key={entry.memberId}
+                className={`wrapped-solo-row ${
+                  entry.memberId === summary.memberId ? 'is-self' : ''
+                }`}
+              >
+                <span className="wrapped-solo-name">
+                  {entry.hasCrown && (
+                    <CrownIcon size={15} className="wrapped-crown-icon" />
+                  )}
+                  <span>{entry.memberName}</span>
+                </span>
+                <span className="wrapped-solo-count">
+                  {entry.soloDays} {entry.soloDays === 1 ? 'day' : 'days'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BestieSlide({
+  bestie,
+}: {
+  bestie: NonNullable<MemberWrappedSummary['bestie']>;
+}) {
+  const [revealed, setRevealed] = useState(() => prefersReducedMotion());
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const timer = window.setTimeout(() => setRevealed(true), 480);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (!revealed) {
+    return (
+      <div
+        className="wrapped-card is-suspense"
+        onClick={(e) => {
+          e.stopPropagation();
+          setRevealed(true);
+        }}
+      >
+        <span className="wrapped-kicker">YOUR WORKOUT BESTIE</span>
+        <div className="wrapped-suspense-orb">
+          <SparkleStarIcon size={26} />
+        </div>
+        <h2 className="wrapped-suspense-text">Scanning calendar overlap...</h2>
+      </div>
+    );
+  }
+
+  return (
+    <div className="wrapped-card is-archetype-revealed">
+      <div className="wrapped-archetype-glow" aria-hidden="true" />
+      <span className="wrapped-kicker">YOUR WORKOUT BESTIE</span>
+      {bestie.isMutual && (
+        <div className="wrapped-mutual-badge wrapped-stagger-1">
+          <SparkleStarIcon size={13} />
+          <span>It&apos;s mutual!</span>
+        </div>
+      )}
+      <h2 className="wrapped-bestie-name wrapped-archetype-title-reveal">
+        {bestie.bestieName}
+      </h2>
+      <p className="wrapped-lead wrapped-stagger-2">{bestie.message}</p>
+    </div>
+  );
+}
+
+function AwardsSlide({ summary }: { summary: MemberWrappedSummary }) {
+  const crewAwards = summary.groupAwards.filter(
+    (a) => a.memberId !== summary.memberId
+  );
+  const needsScrollCue = crewAwards.length > 3;
+
+  return (
+    <div className="wrapped-card">
+      <span className="wrapped-kicker">{summary.year} GROUP AWARDS</span>
+      {summary.myAward && (
+        <div className="wrapped-my-award-box wrapped-stagger-1">
+          <span className="wrapped-my-award-eyebrow">YOUR AWARD</span>
+          <h2 className="wrapped-my-award-title">{summary.myAward.title}</h2>
+          <p className="wrapped-my-award-reason">{summary.myAward.reason}</p>
+        </div>
+      )}
+
+      {crewAwards.length > 0 && (
+        <div
+          className={`wrapped-scroll-wrap ${needsScrollCue ? 'has-fade' : ''}`}
+        >
+          <div className="wrapped-awards-list wrapped-scroll-area">
+            {crewAwards.map((award) => (
+              <div
+                key={`${award.memberId}-${award.id}`}
+                className="wrapped-award-row"
+              >
+                <div className="wrapped-award-row-top">
+                  <span className="wrapped-award-member">{award.memberName}</span>
+                  <span className="wrapped-award-tag">{award.title}</span>
+                </div>
+                <p className="wrapped-award-row-reason">{award.reason}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function WrappedModal({
@@ -72,43 +538,63 @@ export function WrappedModal({
   noteStatus,
   onSaveNextYearGoal,
   onStickWithGoal,
+  onSkipNextYearGoal,
   onSaveWrappedNote,
   onClose,
 }: WrappedModalProps) {
-  const slides: SlideId[] = ['cover', 'totals', 'rhythm', 'personality'];
+  const hasGroupSlides =
+    summary.soloEntries.length >= 2 ||
+    summary.bestie !== null ||
+    summary.myAward !== null ||
+    summary.groupAwards.length >= 2;
+
+  const slides: SlideId[] = ['cover', 'phase_personal', 'totals', 'rhythm', 'personality'];
   if (summary.goalSummary) {
     slides.push('goal');
   }
-  if (summary.soloEntries.length >= 2) {
-    slides.push('group');
+  slides.push('dots');
+  if (hasGroupSlides) {
+    slides.push('phase_group');
+    if (summary.soloEntries.length >= 2) {
+      slides.push('group');
+    }
+    if (summary.bestie) {
+      slides.push('bestie');
+    }
+    if (summary.myAward || summary.groupAwards.length >= 2) {
+      slides.push('awards');
+    }
   }
-  if (summary.bestie) {
-    slides.push('bestie');
-  }
-  if (summary.myAward || summary.groupAwards.length >= 2) {
-    slides.push('awards');
-  }
-  slides.push('dots', 'next_goal', 'note');
+  slides.push('phase_ahead', 'next_goal', 'note');
 
   const [slideIndex, setSlideIndex] = useState(0);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
+  // Per-visit reveal state for Slide 3 (Rhythm flip side)
+  const [rhythmRevealed, setRhythmRevealed] = useState(false);
+
   // Next-year goal picker state
-  const [customMode, setCustomMode] = useState(summary.recommendation.customOnly);
+  const [showCustomModal, setShowCustomModal] = useState(false);
   const [customType, setCustomType] = useState<GoalType>('percent');
   const [customValueStr, setCustomValueStr] = useState(
     summary.recommendation.basePercent > 0
       ? String(summary.recommendation.basePercent)
       : '30'
   );
-  const [pendingReplaceGoal, setPendingReplaceGoal] = useState<Goal | null>(null);
-  const [goalActionMsg, setGoalActionMsg] = useState<string | null>(null);
+  const [undoGoal, setUndoGoal] = useState<Goal | null>(null);
+  const [goalToastMsg, setGoalToastMsg] = useState<string | null>(null);
   const [goalErrorMsg, setGoalErrorMsg] = useState<string | null>(null);
+  const [initialNextGoal] = useState<Goal | null>(() =>
+    summary.recommendation.existingNextYearGoal
+      ? { ...summary.recommendation.existingNextYearGoal }
+      : null
+  );
 
   // Note to next year state
   const [noteText, setNoteText] = useState('');
   const [isEditingExistingNote, setIsEditingExistingNote] = useState(false);
   const [isSavingNote, setIsSavingNote] = useState(false);
+  const [justSealedNote, setJustSealedNote] = useState(false);
   const [noteFeedback, setNoteFeedback] = useState<string | null>(null);
 
   const touchStartXRef = useRef<number | null>(null);
@@ -120,11 +606,23 @@ export function WrappedModal({
   const existingNextGoal = summary.recommendation.existingNextYearGoal;
 
   const goNext = () => {
-    setSlideIndex((prev) => Math.min(slides.length - 1, prev + 1));
+    if (activeSlide === 'rhythm' && !rhythmRevealed) {
+      setRhythmRevealed(true);
+      return;
+    }
+    const nextIdx = Math.min(slides.length - 1, safeIndex + 1);
+    if (slides[nextIdx] === 'rhythm') {
+      setRhythmRevealed(false);
+    }
+    setSlideIndex(nextIdx);
   };
 
   const goPrev = () => {
-    setSlideIndex((prev) => Math.max(0, prev - 1));
+    const prevIdx = Math.max(0, safeIndex - 1);
+    if (slides[prevIdx] === 'rhythm') {
+      setRhythmRevealed(false);
+    }
+    setSlideIndex(prevIdx);
   };
 
   useEffect(() => {
@@ -132,6 +630,12 @@ export function WrappedModal({
       if (showDiagnostics) {
         if (e.key === 'Escape') {
           setShowDiagnostics(false);
+        }
+        return;
+      }
+      if (showCustomModal) {
+        if (e.key === 'Escape') {
+          setShowCustomModal(false);
         }
         return;
       }
@@ -206,38 +710,54 @@ export function WrappedModal({
         )
       : null;
 
-  const attemptGoalSave = async (goal: Goal) => {
-    setGoalErrorMsg(null);
-    setGoalActionMsg(null);
-    if (
-      existingNextGoal &&
-      (existingNextGoal.type !== goal.type || existingNextGoal.value !== goal.value) &&
-      (!pendingReplaceGoal ||
-        pendingReplaceGoal.type !== goal.type ||
-        pendingReplaceGoal.value !== goal.value)
-    ) {
-      setPendingReplaceGoal(goal);
-      return;
+  const attemptImmediateGoalSave = async (goal: Goal) => {
+    if (goalsEqual(existingNextGoal, goal)) {
+      setGoalErrorMsg(null);
+      setGoalToastMsg(`Kept ${describeGoal(goal, nextYear)}`);
+      setUndoGoal(null);
+      return true;
     }
+
+    setGoalErrorMsg(null);
+    const prev = existingNextGoal ? { ...existingNextGoal } : null;
     const ok = await onSaveNextYearGoal(goal);
     if (ok) {
-      setPendingReplaceGoal(null);
-      setGoalActionMsg(`${nextYear} goal saved: ${describeGoal(goal, nextYear)}`);
+      setUndoGoal(prev);
+      setGoalToastMsg(`Updated to ${describeGoal(goal, nextYear)}`);
+      return true;
+    }
+    setGoalErrorMsg('Could not save your goal. Please try again.');
+    return false;
+  };
+
+  const handleUndoGoalChange = async () => {
+    if (!undoGoal || isSavingGoal) return;
+    const revertTarget = undoGoal;
+    setGoalErrorMsg(null);
+    const ok = await onSaveNextYearGoal(revertTarget);
+    if (ok) {
+      setUndoGoal(null);
+      setGoalToastMsg(`Reverted to ${describeGoal(revertTarget, nextYear)}`);
     } else {
-      setGoalErrorMsg('Could not save your goal. Please try again.');
+      setGoalErrorMsg('Could not undo goal change. Please try again.');
     }
   };
 
   const handleConfirmStick = async () => {
     setGoalErrorMsg(null);
-    setGoalActionMsg(null);
-    setPendingReplaceGoal(null);
+    setUndoGoal(null);
     const ok = await onStickWithGoal();
     if (ok && existingNextGoal) {
-      setGoalActionMsg(
-        `Locked in: ${describeGoal(existingNextGoal, nextYear)}`
-      );
+      setGoalToastMsg(`Confirmed ${describeGoal(existingNextGoal, nextYear)}`);
       goNext();
+    }
+  };
+
+  const handleSaveCustomGoal = async () => {
+    if (customError !== null) return;
+    const ok = await attemptImmediateGoalSave({ type: customType, value: customNum });
+    if (ok) {
+      setShowCustomModal(false);
     }
   };
 
@@ -248,15 +768,24 @@ export function WrappedModal({
     setIsSavingNote(false);
     if (ok) {
       setIsEditingExistingNote(false);
-      setNoteFeedback(
-        noteText.trim().length > 0
-          ? `Saved! It stays hidden until your ${nextYear} Wrapped.`
-          : 'Note cleared.'
-      );
+      setJustSealedNote(noteText.trim().length > 0);
+      if (noteText.trim().length === 0) {
+        setNoteFeedback('Note cleared.');
+      }
     } else {
       setNoteFeedback('Could not save note. Please try again.');
     }
   };
+
+  const existingMatchesPreset =
+    existingNextGoal !== null &&
+    existingNextGoal.type === 'percent' &&
+    summary.recommendation.options.some((o) => o.percent === existingNextGoal.value);
+
+  const showStickRow =
+    initialNextGoal !== null && goalsEqual(existingNextGoal, initialNextGoal);
+
+  const footerHidesNext = activeSlide === 'cover';
 
   return (
     <div
@@ -341,213 +870,44 @@ export function WrappedModal({
             </div>
           )}
 
-          {activeSlide === 'totals' && (
-            <div className="wrapped-card">
-              <span className="wrapped-kicker">THE BIG PICTURE</span>
-              <div className="wrapped-big-stat">
-                <span className="wrapped-big-number">{summary.totalWorkouts}</span>
-                <span className="wrapped-big-unit">
-                  workout{summary.totalWorkouts === 1 ? '' : 's'} in {summary.year}
-                </span>
-              </div>
-
-              <div className="wrapped-stat-pair">
-                <div className="wrapped-stat-tile">
-                  <span className="wrapped-stat-value">{summary.workoutPercent}%</span>
-                  <span className="wrapped-stat-label">
-                    of {summary.nonPausedDays} active days
-                  </span>
-                </div>
-                <div className="wrapped-stat-tile">
-                  <span className="wrapped-stat-value">{summary.avgDaysPerWeek}</span>
-                  <span className="wrapped-stat-label">avg days per week</span>
-                </div>
-              </div>
+          {activeSlide === 'phase_personal' && (
+            <div className="wrapped-card is-chapter">
+              <span className="wrapped-chapter-num" aria-hidden="true">
+                01
+              </span>
+              <div className="wrapped-chapter-orb" aria-hidden="true" />
+              <span className="wrapped-kicker">PART ONE</span>
+              <h2 className="wrapped-chapter-title">Just You</h2>
+              <p className="wrapped-lead wrapped-stagger-1">
+                First, let&apos;s unbox the rhythm, milestones, and habits you built
+                day by day.
+              </p>
+              <span className="wrapped-tap-hint wrapped-stagger-2">
+                Tap to continue
+              </span>
             </div>
           )}
 
+          {activeSlide === 'totals' && <TotalsSlide summary={summary} />}
+
           {activeSlide === 'rhythm' && (
-            <div className="wrapped-card">
-              <span className="wrapped-kicker">YOUR RHYTHM</span>
-              <h2 className="wrapped-section-title">When you thrived</h2>
-
-              <div className="wrapped-rhythm-grid">
-                <div className="wrapped-rhythm-tile is-highlight">
-                  <span className="wrapped-tile-label">Best month</span>
-                  <span className="wrapped-tile-value">
-                    {formatTieList(summary.bestMonths)}
-                  </span>
-                  <span className="wrapped-tile-sub">
-                    {summary.bestMonthWorkouts}{' '}
-                    {summary.bestMonthWorkouts === 1 ? 'workout' : 'workouts'}
-                  </span>
-                </div>
-
-                <div className="wrapped-rhythm-tile">
-                  <span className="wrapped-tile-label">Quietest month</span>
-                  <span className="wrapped-tile-value">
-                    {formatTieList(summary.quietestMonths)}
-                  </span>
-                  <span className="wrapped-tile-sub">
-                    {summary.quietestMonthWorkouts}{' '}
-                    {summary.quietestMonthWorkouts === 1 ? 'workout' : 'workouts'}
-                  </span>
-                </div>
-
-                <div className="wrapped-rhythm-tile is-highlight">
-                  <span className="wrapped-tile-label">Power day</span>
-                  <span className="wrapped-tile-value">
-                    {formatTieList(summary.powerDays)}
-                  </span>
-                  <span className="wrapped-tile-sub">
-                    {summary.powerDayPercent}% workout rate
-                  </span>
-                </div>
-
-                <div className="wrapped-rhythm-tile">
-                  <span className="wrapped-tile-label">Weakest weekday</span>
-                  <span className="wrapped-tile-value">
-                    {formatTieList(summary.weakestDays)}
-                  </span>
-                  <span className="wrapped-tile-sub">
-                    {summary.weakestDayPercent}% workout rate
-                  </span>
-                </div>
-              </div>
-            </div>
+            <RhythmSlide
+              summary={summary}
+              isFlipSideRevealed={rhythmRevealed}
+              onRevealFlipSide={() => setRhythmRevealed(true)}
+            />
           )}
 
           {activeSlide === 'personality' && (
-            <div className="wrapped-card">
-              <span className="wrapped-kicker">WORKOUT PERSONALITY</span>
-              <div className="wrapped-personality-badge">
-                <SparkleStarIcon size={20} />
-                <span>YOUR ARCHETYPE</span>
-              </div>
-              <h2 className="wrapped-personality-title">
-                {summary.personality.title}
-              </h2>
-              <p className="wrapped-lead">{summary.personality.description}</p>
-              <div className="wrapped-stat-chip">
-                {summary.personality.reasonStat}
-              </div>
-            </div>
+            <PersonalitySlide summary={summary} />
           )}
 
           {activeSlide === 'goal' && summary.goalSummary && (
-            <div className="wrapped-card">
-              <span className="wrapped-kicker">YOUR {summary.year} GOAL</span>
-              <div
-                className={`wrapped-goal-status-pill ${
-                  summary.goalSummary.metFinalGoal ? 'is-met' : 'is-missed'
-                }`}
-              >
-                {summary.goalSummary.metFinalGoal && <CheckIcon size={14} />}
-                <span>
-                  {summary.goalSummary.metFinalGoal ? 'Goal Met' : 'Year Complete'}
-                </span>
-              </div>
-              <h2 className="wrapped-goal-headline">
-                {summary.goalSummary.headline}
-              </h2>
-              {summary.goalSummary.changeLine && (
-                <p className="wrapped-lead">{summary.goalSummary.changeLine}</p>
-              )}
-              <div className="wrapped-stat-tile wrapped-single-tile">
-                <span className="wrapped-stat-value">
-                  {summary.goalSummary.longestOnTrackRun}{' '}
-                  {summary.goalSummary.longestOnTrackRun === 1 ? 'day' : 'days'}
-                </span>
-                <span className="wrapped-stat-label">longest on-track run</span>
-              </div>
-            </div>
-          )}
-
-          {activeSlide === 'group' && (
-            <div className="wrapped-card">
-              <span className="wrapped-kicker">YOU AND THE GROUP</span>
-              <h2 className="wrapped-group-headline">
-                Together you worked out {summary.combinedWorkouts} times.
-              </h2>
-              <p className="wrapped-lead">
-                That&apos;s about {summary.combinedYearsEquivalent} years of daily
-                workouts.
-              </p>
-
-              <div className="wrapped-solo-card wrapped-scroll-area">
-                <div className="wrapped-solo-header">
-                  <span>SOLO MISSIONS</span>
-                  <span>Days only one person trained</span>
-                </div>
-                <ul className="wrapped-solo-list">
-                  {summary.soloEntries.map((entry) => (
-                    <li
-                      key={entry.memberId}
-                      className={`wrapped-solo-row ${
-                        entry.memberId === summary.memberId ? 'is-self' : ''
-                      }`}
-                    >
-                      <span className="wrapped-solo-name">
-                        {entry.hasCrown && (
-                          <CrownIcon size={15} className="wrapped-crown-icon" />
-                        )}
-                        <span>{entry.memberName}</span>
-                      </span>
-                      <span className="wrapped-solo-count">
-                        {entry.soloDays} {entry.soloDays === 1 ? 'day' : 'days'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-
-          {activeSlide === 'bestie' && summary.bestie && (
-            <div className="wrapped-card">
-              <span className="wrapped-kicker">YOUR WORKOUT BESTIE</span>
-              {summary.bestie.isMutual && (
-                <div className="wrapped-mutual-badge">
-                  <SparkleStarIcon size={13} />
-                  <span>It&apos;s mutual!</span>
-                </div>
-              )}
-              <h2 className="wrapped-bestie-name">{summary.bestie.bestieName}</h2>
-              <p className="wrapped-lead">{summary.bestie.message}</p>
-            </div>
-          )}
-
-          {activeSlide === 'awards' && (
-            <div className="wrapped-card">
-              <span className="wrapped-kicker">{summary.year} GROUP AWARDS</span>
-              {summary.myAward && (
-                <div className="wrapped-my-award-box">
-                  <span className="wrapped-my-award-eyebrow">YOUR AWARD</span>
-                  <h2 className="wrapped-my-award-title">
-                    {summary.myAward.title}
-                  </h2>
-                  <p className="wrapped-my-award-reason">
-                    {summary.myAward.reason}
-                  </p>
-                </div>
-              )}
-
-              <div className="wrapped-awards-list wrapped-scroll-area">
-                {summary.groupAwards
-                  .filter((a) => a.memberId !== summary.memberId)
-                  .map((award) => (
-                    <div key={`${award.memberId}-${award.id}`} className="wrapped-award-row">
-                      <div className="wrapped-award-row-top">
-                        <span className="wrapped-award-member">
-                          {award.memberName}
-                        </span>
-                        <span className="wrapped-award-tag">{award.title}</span>
-                      </div>
-                      <p className="wrapped-award-row-reason">{award.reason}</p>
-                    </div>
-                  ))}
-              </div>
-            </div>
+            <GoalSlide
+              year={summary.year}
+              goalSummary={summary.goalSummary}
+              totalWorkouts={summary.totalWorkouts}
+            />
           )}
 
           {activeSlide === 'dots' && (
@@ -563,7 +923,11 @@ export function WrappedModal({
                 aria-label={`${summary.year} workout grid showing ${summary.totalWorkouts} workout days`}
               >
                 {dotsByMonth.map((cells, mIdx) => (
-                  <div key={mIdx} className="wrapped-dots-month-row">
+                  <div
+                    key={mIdx}
+                    className="wrapped-dots-month-row"
+                    style={{ animationDelay: `${mIdx * 32}ms` }}
+                  >
                     <span className="wrapped-dots-month-label">
                       {SHORT_MONTHS[mIdx]}
                     </span>
@@ -603,6 +967,49 @@ export function WrappedModal({
             </div>
           )}
 
+          {activeSlide === 'phase_group' && (
+            <div className="wrapped-card is-chapter">
+              <span className="wrapped-chapter-num" aria-hidden="true">
+                02
+              </span>
+              <div className="wrapped-chapter-orb" aria-hidden="true" />
+              <span className="wrapped-kicker">PART TWO</span>
+              <h2 className="wrapped-chapter-title">The Crew</h2>
+              <p className="wrapped-lead wrapped-stagger-1">
+                You didn&apos;t train in a vacuum. Here&apos;s how the whole group
+                showed up together.
+              </p>
+              <span className="wrapped-tap-hint wrapped-stagger-2">
+                Tap to continue
+              </span>
+            </div>
+          )}
+
+          {activeSlide === 'group' && <GroupSlide summary={summary} />}
+
+          {activeSlide === 'bestie' && summary.bestie && (
+            <BestieSlide bestie={summary.bestie} />
+          )}
+
+          {activeSlide === 'awards' && <AwardsSlide summary={summary} />}
+
+          {activeSlide === 'phase_ahead' && (
+            <div className="wrapped-card is-chapter">
+              <span className="wrapped-chapter-num" aria-hidden="true">
+                03
+              </span>
+              <div className="wrapped-chapter-orb" aria-hidden="true" />
+              <span className="wrapped-kicker">PART THREE</span>
+              <h2 className="wrapped-chapter-title">What&apos;s Next</h2>
+              <p className="wrapped-lead wrapped-stagger-1">
+                Lock in your {nextYear} pace and seal a note for your future self.
+              </p>
+              <span className="wrapped-tap-hint wrapped-stagger-2">
+                Tap to continue
+              </span>
+            </div>
+          )}
+
           {activeSlide === 'next_goal' && (
             <div className="wrapped-card wrapped-interactive">
               <span className="wrapped-kicker">LOOKING AHEAD</span>
@@ -624,43 +1031,12 @@ export function WrappedModal({
                     Goal changes after January 1 are made in Settings.
                   </span>
                 </div>
-              ) : pendingReplaceGoal ? (
-                <div className="wrapped-goal-confirm-box">
-                  <p className="wrapped-goal-confirm-text">
-                    Replace your existing {nextYear} goal (
-                    <strong>
-                      {existingNextGoal
-                        ? describeGoal(existingNextGoal, nextYear)
-                        : ''}
-                    </strong>
-                    ) with{' '}
-                    <strong>{describeGoal(pendingReplaceGoal, nextYear)}</strong>?
-                  </p>
-                  <div className="wrapped-goal-confirm-actions">
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      disabled={isSavingGoal}
-                      onClick={() => attemptGoalSave(pendingReplaceGoal)}
-                    >
-                      {isSavingGoal ? 'Saving...' : 'Confirm Replacement'}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={isSavingGoal}
-                      onClick={() => setPendingReplaceGoal(null)}
-                    >
-                      Back
-                    </button>
-                  </div>
-                </div>
               ) : (
                 <div className="wrapped-goal-options wrapped-scroll-area">
-                  {existingNextGoal && (
+                  {showStickRow && existingNextGoal && (
                     <button
                       type="button"
-                      className="wrapped-goal-option is-stick"
+                      className="wrapped-goal-option is-stick is-selected"
                       disabled={isSavingGoal}
                       onClick={handleConfirmStick}
                     >
@@ -672,112 +1048,118 @@ export function WrappedModal({
                           Keep {describeGoal(existingNextGoal, nextYear)}
                         </span>
                       </div>
-                      <span className="wrapped-goal-option-pill">Current</span>
+                      <span className="wrapped-goal-option-pill is-active">
+                        <CheckIcon size={12} />
+                        <span>Current</span>
+                      </span>
                     </button>
                   )}
 
-                  {summary.recommendation.options.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className="wrapped-goal-option"
-                      disabled={isSavingGoal}
-                      onClick={() =>
-                        attemptGoalSave({ type: 'percent', value: opt.percent })
-                      }
-                    >
-                      <div className="wrapped-goal-option-main">
-                        <span className="wrapped-goal-option-title">
-                          {opt.label}
+                  {summary.recommendation.options.map((opt) => {
+                    const isActive =
+                      existingNextGoal?.type === 'percent' &&
+                      existingNextGoal.value === opt.percent;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`wrapped-goal-option ${
+                          isActive ? 'is-selected' : ''
+                        }`}
+                        disabled={isSavingGoal}
+                        onClick={() =>
+                          attemptImmediateGoalSave({
+                            type: 'percent',
+                            value: opt.percent,
+                          })
+                        }
+                      >
+                        <div className="wrapped-goal-option-main">
+                          <span className="wrapped-goal-option-title">
+                            {opt.label}
+                          </span>
+                          <span className="wrapped-goal-option-sub">
+                            {opt.targetDays} days in {nextYear}
+                          </span>
+                        </div>
+                        <span
+                          className={`wrapped-goal-option-pill ${
+                            isActive ? 'is-active' : ''
+                          }`}
+                        >
+                          {isActive && <CheckIcon size={12} />}
+                          <span>{opt.percent}%</span>
                         </span>
-                        <span className="wrapped-goal-option-sub">
-                          {opt.targetDays} days in {nextYear}
-                        </span>
-                      </div>
-                      <span className="wrapped-goal-option-pill">
-                        {opt.percent}%
-                      </span>
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
 
-                  {!customMode ? (
+                  <button
+                    type="button"
+                    className={`wrapped-goal-option ${
+                      existingNextGoal && !existingMatchesPreset && !showStickRow
+                        ? 'is-selected'
+                        : ''
+                    }`}
+                    disabled={isSavingGoal}
+                    onClick={() => {
+                      if (existingNextGoal) {
+                        setCustomType(existingNextGoal.type);
+                        setCustomValueStr(String(existingNextGoal.value));
+                      }
+                      setShowCustomModal(true);
+                    }}
+                  >
+                    <div className="wrapped-goal-option-main">
+                      <span className="wrapped-goal-option-title">Custom</span>
+                      <span className="wrapped-goal-option-sub">
+                        {existingNextGoal && !existingMatchesPreset
+                          ? `Current: ${describeGoal(existingNextGoal, nextYear)}`
+                          : 'Enter your own % or workout days'}
+                      </span>
+                    </div>
+                    <span
+                      className={`wrapped-goal-option-pill ${
+                        existingNextGoal && !existingMatchesPreset ? 'is-active' : ''
+                      }`}
+                    >
+                      Edit
+                    </span>
+                  </button>
+
+                  {!existingNextGoal && onSkipNextYearGoal && (
                     <button
                       type="button"
-                      className="wrapped-goal-option"
+                      className="btn-text-link wrapped-goal-skip-btn"
                       disabled={isSavingGoal}
-                      onClick={() => setCustomMode(true)}
+                      onClick={() => {
+                        onSkipNextYearGoal();
+                        goNext();
+                      }}
                     >
-                      <div className="wrapped-goal-option-main">
-                        <span className="wrapped-goal-option-title">Custom</span>
-                        <span className="wrapped-goal-option-sub">
-                          Enter your own % or workout days
-                        </span>
-                      </div>
-                      <span className="wrapped-goal-option-pill">Edit</span>
+                      Skip — no {nextYear} goal for now
                     </button>
-                  ) : (
-                    <div className="wrapped-custom-goal-card">
-                      <div className="segmented-control" role="group" aria-label="Custom goal unit">
-                        <button
-                          type="button"
-                          className={`segmented-btn ${
-                            customType === 'percent' ? 'active' : ''
-                          }`}
-                          onClick={() => setCustomType('percent')}
-                        >
-                          Percent
-                        </button>
-                        <button
-                          type="button"
-                          className={`segmented-btn ${
-                            customType === 'days' ? 'active' : ''
-                          }`}
-                          onClick={() => setCustomType('days')}
-                        >
-                          Days
-                        </button>
-                      </div>
-                      <div className="wrapped-custom-input-row">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          className="input-field wrapped-custom-input"
-                          value={customValueStr}
-                          onChange={(e) => setCustomValueStr(e.target.value)}
-                          aria-label={
-                            customType === 'percent'
-                              ? 'Custom percentage'
-                              : 'Custom workout days'
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="btn-primary wrapped-custom-save-btn"
-                          disabled={isSavingGoal || customError !== null}
-                          onClick={() =>
-                            attemptGoalSave({ type: customType, value: customNum })
-                          }
-                        >
-                          {isSavingGoal ? 'Saving...' : 'Save'}
-                        </button>
-                      </div>
-                      {customError ? (
-                        <p className="form-error wrapped-custom-msg">{customError}</p>
-                      ) : (
-                        customPreviewDays !== null && (
-                          <p className="wrapped-custom-hint">
-                            {customPreviewDays} workouts ({formatGoalHint(customType, customNum, nextYear)})
-                          </p>
-                        )
-                      )}
-                    </div>
                   )}
                 </div>
               )}
 
-              {goalActionMsg && (
-                <p className="wrapped-feedback is-success">{goalActionMsg}</p>
+              {goalToastMsg && (
+                <div className="wrapped-inline-toast" role="status">
+                  <span className="wrapped-inline-toast-text">
+                    <CheckIcon size={14} />
+                    <span>{goalToastMsg}</span>
+                  </span>
+                  {undoGoal && (
+                    <button
+                      type="button"
+                      className="wrapped-inline-undo-btn"
+                      disabled={isSavingGoal}
+                      onClick={handleUndoGoalChange}
+                    >
+                      Undo
+                    </button>
+                  )}
+                </div>
               )}
               {goalErrorMsg && <p className="form-error">{goalErrorMsg}</p>}
             </div>
@@ -803,27 +1185,31 @@ export function WrappedModal({
               </h2>
 
               {noteStatus.hasNextYearNote && !isEditingExistingNote ? (
-                <div className="wrapped-note-saved-box">
-                  <p className="wrapped-lead">
-                    Your note for {nextYear} Wrapped is tucked away until next year
-                    opens.
-                  </p>
-                  <div className="wrapped-note-actions">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => setIsEditingExistingNote(true)}
-                    >
-                      Replace note
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      onClick={onClose}
-                    >
-                      Done
-                    </button>
+                <div
+                  className={`wrapped-note-sealed-card ${
+                    justSealedNote ? 'is-fresh-seal' : ''
+                  }`}
+                >
+                  <div className="wrapped-seal-emblem">
+                    <MailSealIcon size={28} />
+                    <span className="wrapped-seal-lock-pip">
+                      <LockIcon size={11} />
+                    </span>
                   </div>
+                  <h3 className="wrapped-seal-title">Sealed for {nextYear}</h3>
+                  <p className="wrapped-lead">
+                    Tucked away safely until your {nextYear} Wrapped opens.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn-secondary wrapped-replace-note-btn"
+                    onClick={() => {
+                      setJustSealedNote(false);
+                      setIsEditingExistingNote(true);
+                    }}
+                  >
+                    Replace note
+                  </button>
                 </div>
               ) : (
                 <>
@@ -837,29 +1223,29 @@ export function WrappedModal({
                     disabled={isSavingNote}
                   />
                   <p className="wrapped-note-privacy">
-                    Stays hidden until your {nextYear} Wrapped. Because the group shares
-                    one passcode, someone could switch to your profile with &ldquo;Not
-                    you?&rdquo; to read it—skip anything sensitive.
+                    Shared passcode—keep it light, nothing sensitive.
                   </p>
                   {noteFeedback && (
                     <p className="wrapped-feedback is-success">{noteFeedback}</p>
                   )}
                   <div className="wrapped-note-actions">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={isSavingNote}
-                      onClick={onClose}
-                    >
-                      Skip
-                    </button>
+                    {isEditingExistingNote && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={isSavingNote}
+                        onClick={() => setIsEditingExistingNote(false)}
+                      >
+                        Cancel
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn-primary"
                       disabled={isSavingNote || noteText.trim().length === 0}
                       onClick={handleSaveNote}
                     >
-                      {isSavingNote ? 'Saving...' : 'Save note'}
+                      {isSavingNote ? 'Sealing...' : 'Save note'}
                     </button>
                   </div>
                 </>
@@ -885,7 +1271,9 @@ export function WrappedModal({
             {safeIndex + 1} / {slides.length}
           </span>
 
-          {safeIndex < slides.length - 1 ? (
+          {footerHidesNext ? (
+            <span className="wrapped-footer-spacer" aria-hidden="true" />
+          ) : safeIndex < slides.length - 1 ? (
             <button
               type="button"
               className="wrapped-nav-btn"
@@ -906,6 +1294,108 @@ export function WrappedModal({
           )}
         </footer>
       </div>
+
+      {/* Compact Custom Goal Modal Sheet */}
+      {showCustomModal && (
+        <div
+          className="modal-backdrop wrapped-submodal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Custom ${nextYear} goal`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isSavingGoal) {
+              setShowCustomModal(false);
+            }
+          }}
+        >
+          <div className="wrapped-custom-sheet">
+            <div className="wrapped-diag-header">
+              <h2>Custom {nextYear} Goal</h2>
+              <button
+                type="button"
+                className="wrapped-close-btn"
+                onClick={() => setShowCustomModal(false)}
+                disabled={isSavingGoal}
+                aria-label="Close custom goal editor"
+              >
+                <XIcon size={18} />
+              </button>
+            </div>
+
+            <div
+              className="segmented-control"
+              role="group"
+              aria-label="Custom goal unit"
+            >
+              <button
+                type="button"
+                className={`segmented-btn ${
+                  customType === 'percent' ? 'active' : ''
+                }`}
+                onClick={() => setCustomType('percent')}
+              >
+                Percent
+              </button>
+              <button
+                type="button"
+                className={`segmented-btn ${
+                  customType === 'days' ? 'active' : ''
+                }`}
+                onClick={() => setCustomType('days')}
+              >
+                Days
+              </button>
+            </div>
+
+            <div className="wrapped-custom-input-row">
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                className="input-field wrapped-custom-input"
+                value={customValueStr}
+                onChange={(e) => setCustomValueStr(e.target.value)}
+                autoFocus
+                aria-label={
+                  customType === 'percent'
+                    ? 'Custom percentage'
+                    : 'Custom workout days'
+                }
+              />
+            </div>
+
+            {customError ? (
+              <p className="form-error wrapped-custom-msg">{customError}</p>
+            ) : (
+              customPreviewDays !== null && (
+                <p className="wrapped-custom-hint">
+                  {customPreviewDays} workouts (
+                  {formatGoalHint(customType, customNum, nextYear)})
+                </p>
+              )
+            )}
+
+            <div className="wrapped-goal-confirm-actions">
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={isSavingGoal}
+                onClick={() => setShowCustomModal(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={isSavingGoal || customError !== null}
+                onClick={handleSaveCustomGoal}
+              >
+                {isSavingGoal ? 'Saving...' : 'Save goal'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Private Preview Rules & Numbers Diagnostics Table */}
       {showDiagnostics && (
@@ -931,8 +1421,8 @@ export function WrappedModal({
               </button>
             </div>
             <p className="wrapped-diag-sub">
-              Read-only breakdown of each active member&apos;s metrics, Personality, and
-              Award.
+              Read-only breakdown of each active member&apos;s metrics, Personality,
+              and Award.
             </p>
             <div className="wrapped-diag-table-wrap">
               <table className="wrapped-diag-table">
@@ -989,12 +1479,4 @@ export function WrappedModal({
       )}
     </div>
   );
-}
-
-function formatGoalHint(type: GoalType, value: number, year: number): string {
-  const goal: Goal = { type, value };
-  const target = computeWorkoutsTarget(goal, year, daysInYear(year));
-  const pct = Math.round((target / daysInYear(year)) * 100);
-  const perWeek = ((target / daysInYear(year)) * 7).toFixed(1);
-  return `${pct}% · ~${perWeek} days/wk`;
 }

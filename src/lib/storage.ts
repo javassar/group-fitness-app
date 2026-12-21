@@ -22,6 +22,8 @@ const KEY_HOLIDAY_EARLY_OPT_IN = 'gfa.holidayEarlyOptIn';
 const KEY_HOLIDAY_PROMPT_DISMISSED = 'gfa.holidayPromptDismissed';
 const KEY_UNFEASIBLE_DISMISSAL_PREFIX = 'gfa.unfeasibleDismissal';
 const KEY_EARLY_GOAL_CONFIRMED_PREFIX = 'gfa.earlyGoalConfirmed';
+const KEY_GOAL_SKIPPED_PREFIX = 'gfa.goalSetupSkipped';
+const KEY_NO_GOAL_TODAY_DISMISSED_PREFIX = 'gfa.noGoalTodayDismissed';
 const KEY_WRAPPED_DISMISSED_PREFIX = 'gfa.wrappedDismissedToday';
 const KEY_WRAPPED_SEEN_PREFIX = 'gfa.wrappedAutoOpened';
 
@@ -388,10 +390,91 @@ export function setEarlyGoalConfirmed(
 function wrappedScopedKey(
   prefix: string,
   memberId: string,
-  wrappedYear: number,
+  year: number,
   isDemo: boolean
 ): string {
-  return `${prefix}.${isDemo ? 'demo' : 'live'}.${wrappedYear}.${memberId}`;
+  return `${prefix}.${isDemo ? 'demo' : 'live'}.${year}.${memberId}`;
+}
+
+function getScopedFlag(
+  prefix: string,
+  memberId: string,
+  year: number,
+  isDemo = false
+): boolean {
+  try {
+    return (
+      localStorage.getItem(wrappedScopedKey(prefix, memberId, year, isDemo)) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function setScopedFlag(
+  prefix: string,
+  memberId: string,
+  year: number,
+  isDemo = false
+): void {
+  setStorageValue(wrappedScopedKey(prefix, memberId, year, isDemo), '1');
+}
+
+function clearScopedFlag(
+  prefix: string,
+  memberId: string,
+  year: number,
+  isDemo = false
+): void {
+  removeStorageValue(wrappedScopedKey(prefix, memberId, year, isDemo));
+}
+
+export function getGoalSetupSkipped(
+  memberId: string,
+  year: number,
+  isDemo = false
+): boolean {
+  return getScopedFlag(KEY_GOAL_SKIPPED_PREFIX, memberId, year, isDemo);
+}
+
+export function setGoalSetupSkipped(
+  memberId: string,
+  year: number,
+  isDemo = false
+): void {
+  setScopedFlag(KEY_GOAL_SKIPPED_PREFIX, memberId, year, isDemo);
+}
+
+export function clearGoalSetupSkipped(
+  memberId: string,
+  year: number,
+  isDemo = false
+): void {
+  clearScopedFlag(KEY_GOAL_SKIPPED_PREFIX, memberId, year, isDemo);
+}
+
+export function getNoGoalTodayBannerDismissed(
+  memberId: string,
+  year: number,
+  isDemo = false
+): boolean {
+  return getScopedFlag(KEY_NO_GOAL_TODAY_DISMISSED_PREFIX, memberId, year, isDemo);
+}
+
+export function setNoGoalTodayBannerDismissed(
+  memberId: string,
+  year: number,
+  isDemo = false
+): void {
+  setScopedFlag(KEY_NO_GOAL_TODAY_DISMISSED_PREFIX, memberId, year, isDemo);
+}
+
+export function clearNoGoalTodayBannerDismissed(
+  memberId: string,
+  year: number,
+  isDemo = false
+): void {
+  clearScopedFlag(KEY_NO_GOAL_TODAY_DISMISSED_PREFIX, memberId, year, isDemo);
 }
 
 export function getWrappedDismissedFromToday(
@@ -399,15 +482,7 @@ export function getWrappedDismissedFromToday(
   wrappedYear: number,
   isDemo = false
 ): boolean {
-  try {
-    return (
-      localStorage.getItem(
-        wrappedScopedKey(KEY_WRAPPED_DISMISSED_PREFIX, memberId, wrappedYear, isDemo)
-      ) === '1'
-    );
-  } catch {
-    return false;
-  }
+  return getScopedFlag(KEY_WRAPPED_DISMISSED_PREFIX, memberId, wrappedYear, isDemo);
 }
 
 export function setWrappedDismissedFromToday(
@@ -415,10 +490,7 @@ export function setWrappedDismissedFromToday(
   wrappedYear: number,
   isDemo = false
 ): void {
-  setStorageValue(
-    wrappedScopedKey(KEY_WRAPPED_DISMISSED_PREFIX, memberId, wrappedYear, isDemo),
-    '1'
-  );
+  setScopedFlag(KEY_WRAPPED_DISMISSED_PREFIX, memberId, wrappedYear, isDemo);
 }
 
 export function getWrappedAutoOpened(
@@ -426,15 +498,7 @@ export function getWrappedAutoOpened(
   wrappedYear: number,
   isDemo = false
 ): boolean {
-  try {
-    return (
-      localStorage.getItem(
-        wrappedScopedKey(KEY_WRAPPED_SEEN_PREFIX, memberId, wrappedYear, isDemo)
-      ) === '1'
-    );
-  } catch {
-    return false;
-  }
+  return getScopedFlag(KEY_WRAPPED_SEEN_PREFIX, memberId, wrappedYear, isDemo);
 }
 
 export function setWrappedAutoOpened(
@@ -442,10 +506,7 @@ export function setWrappedAutoOpened(
   wrappedYear: number,
   isDemo = false
 ): void {
-  setStorageValue(
-    wrappedScopedKey(KEY_WRAPPED_SEEN_PREFIX, memberId, wrappedYear, isDemo),
-    '1'
-  );
+  setScopedFlag(KEY_WRAPPED_SEEN_PREFIX, memberId, wrappedYear, isDemo);
 }
 
 export function isWrappedPreviewQueryParam(

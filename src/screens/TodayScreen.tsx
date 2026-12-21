@@ -23,6 +23,7 @@ import { addDays, getBacklogMinDate, resolveSelectedDateOnRollover } from '../li
 import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
+  describeGoal,
   getWorkoutCelebrationInfo,
   GOALS_START_YEAR,
   isGoalMet,
@@ -56,6 +57,9 @@ interface TodayScreenProps {
   onRemindTomorrowAlert?: () => void;
   onDismissAlertForYear?: () => void;
   onChangeGoal?: (skipPassage?: boolean) => void;
+  onSetCurrentGoal?: () => void;
+  isNoGoalBannerDismissed?: boolean;
+  onDismissNoGoalBanner?: () => void;
   nextYearGoal?: Goal | null;
   showNextYearGoalPrompt?: boolean;
   onConfigureNextYearGoal?: () => void;
@@ -97,6 +101,9 @@ export function TodayScreen({
   onRemindTomorrowAlert,
   onDismissAlertForYear,
   onChangeGoal,
+  onSetCurrentGoal,
+  isNoGoalBannerDismissed = false,
+  onDismissNoGoalBanner,
   nextYearGoal = null,
   showNextYearGoalPrompt = false,
   onConfigureNextYearGoal,
@@ -436,6 +443,97 @@ export function TodayScreen({
           onConfigureNextYearGoal={onConfigureNextYearGoal}
         />
       )}
+
+      {currentYear >= GOALS_START_YEAR &&
+        !signedInGoal &&
+        showNextYearGoalPrompt &&
+        nextYearGoal && (
+          <section
+            className="goal-card goal-card-planning-only"
+            aria-label={`${currentYear + 1} workout goal`}
+          >
+            <div className="goal-card-header">
+              <div className="goal-card-heading">
+                <span className="goal-card-title">{currentYear + 1} GOAL</span>
+                <span className="goal-card-target">
+                  · {describeGoal(nextYearGoal, currentYear + 1)}
+                </span>
+              </div>
+              <span className="goal-card-status is-pending">Starts Jan 1</span>
+            </div>
+            <p className="goal-card-planning-copy">
+              Planned ahead — edits before January 1 don&apos;t count as a goal change.
+            </p>
+            <div className="goal-card-next-year">
+              {onSetCurrentGoal && (
+                <button
+                  type="button"
+                  className="btn-text-link goal-card-secondary-link"
+                  onClick={onSetCurrentGoal}
+                >
+                  Set {currentYear} goal
+                </button>
+              )}
+              {onConfigureNextYearGoal && (
+                <button
+                  type="button"
+                  className="goal-card-next-year-btn"
+                  onClick={onConfigureNextYearGoal}
+                >
+                  Edit {currentYear + 1} goal
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+      {currentYear >= GOALS_START_YEAR &&
+        !signedInGoal &&
+        !(showNextYearGoalPrompt && nextYearGoal) &&
+        !isNoGoalBannerDismissed &&
+        onSetCurrentGoal && (
+          <section
+            className="goal-card goal-card-planning-only"
+            aria-label={`${currentYear} workout goal`}
+          >
+            <div className="goal-card-header">
+              <div className="goal-card-heading">
+                <span className="goal-card-title">{currentYear} GOAL</span>
+                <span className="goal-card-target">· Not set</span>
+              </div>
+              {onDismissNoGoalBanner && (
+                <button
+                  type="button"
+                  className="btn-text-link wrapped-today-dismiss-btn"
+                  onClick={onDismissNoGoalBanner}
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+            <p className="goal-card-planning-copy">
+              Set a yearly goal to track your weekly pace and streak on the leaderboard.
+            </p>
+            <div className="goal-card-no-goal-actions">
+              <button
+                type="button"
+                className="btn-primary goal-card-cta-btn"
+                onClick={onSetCurrentGoal}
+              >
+                Set {currentYear} Goal
+              </button>
+              {showNextYearGoalPrompt && onConfigureNextYearGoal && (
+                <button
+                  type="button"
+                  className="btn-secondary goal-card-cta-btn"
+                  onClick={onConfigureNextYearGoal}
+                >
+                  Plan {currentYear + 1} Instead
+                </button>
+              )}
+            </div>
+          </section>
+        )}
 
       {currentYear >= GOALS_START_YEAR &&
         dynamicPace?.isUnfeasible &&

@@ -35,6 +35,10 @@ export interface WrappedPersonality {
 export interface WrappedGoalSummary {
   finalGoal: Goal;
   finalGoalTarget: number;
+  finalLabel: string;
+  hitDate: string | null;
+  alreadyMetAtSet: boolean;
+  shortBy: number | null;
   headline: string;
   changeLine: string | null;
   longestOnTrackRun: number;
@@ -416,10 +420,12 @@ function computeMemberGoalSummary({
   const hitDate = metFinalGoal
     ? findGoalHitDate(workedOutDatesSorted, finalGoalTarget)
     : null;
+  const alreadyMetAtSet = metFinalGoal && workoutsAtFinalSet >= finalGoalTarget;
+  const shortBy = metFinalGoal ? null : Math.max(1, finalGoalTarget - totalWorkouts);
 
   let headline: string;
   if (metFinalGoal) {
-    if (workoutsAtFinalSet >= finalGoalTarget) {
+    if (alreadyMetAtSet) {
       headline = `You'd already done enough for your goal of ${finalLabel} when you set it.`;
     } else if (hitDate) {
       headline = `You hit your goal of ${finalLabel} on ${formatMonthDay(hitDate)}.`;
@@ -427,10 +433,9 @@ function computeMemberGoalSummary({
       headline = `You hit your goal of ${finalLabel}.`;
     }
   } else {
-    const shortBy = Math.max(1, finalGoalTarget - totalWorkouts);
     headline = `You finished at ${totalWorkouts} ${
       totalWorkouts === 1 ? 'day' : 'days'
-    }, ${shortBy} short of your goal of ${finalLabel}.`;
+    }, ${shortBy ?? 1} short of your goal of ${finalLabel}.`;
   }
 
   const collapsedChangeCount = Math.max(0, collapsed.length - 1);
@@ -522,6 +527,10 @@ function computeMemberGoalSummary({
   return {
     finalGoal,
     finalGoalTarget,
+    finalLabel,
+    hitDate,
+    alreadyMetAtSet,
+    shortBy,
     headline,
     changeLine,
     longestOnTrackRun,
