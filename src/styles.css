@@ -4814,6 +4814,24 @@ select {
   width: 100%;
 }
 
+.btn-modal-muted {
+  min-height: 44px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 8px;
+  padding: 8px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-modal-muted:hover:not(:disabled) {
+  color: var(--text-main);
+  background-color: var(--bg-surface-sunken);
+}
+
 .holiday-offer-toggle-row {
   display: flex;
   align-items: center;

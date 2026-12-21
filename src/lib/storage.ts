@@ -20,6 +20,11 @@ const KEY_THEME = 'gfa.theme';
 const KEY_HOLIDAY_DISMISSED = 'gfa.holidayThemeDismissed';
 const KEY_HOLIDAY_EARLY_OPT_IN = 'gfa.holidayEarlyOptIn';
 const KEY_HOLIDAY_PROMPT_DISMISSED = 'gfa.holidayPromptDismissed';
+const KEY_UNFEASIBLE_DISMISSAL_PREFIX = 'gfa.unfeasibleDismissal';
+
+export type UnfeasibleDismissal =
+  | { mode: 'year' }
+  | { mode: 'until'; remindOnDate: string };
 
 export function getStoredPasscode(): string | null {
   try {
@@ -284,4 +289,66 @@ export function saveUserThemeChoice(nextTheme: ThemeId, now: Date = new Date()):
 
   setStoredTheme(nextTheme);
   return nextTheme;
+}
+
+function unfeasibleDismissalKey(
+  memberId: string,
+  year: number,
+  isDemo: boolean
+): string {
+  const scope = isDemo ? 'demo' : 'live';
+  return `${KEY_UNFEASIBLE_DISMISSAL_PREFIX}.${scope}.${year}.${memberId}`;
+}
+
+/** Reads a member's saved dismissal choice for the "Goal No Longer Achievable" modal. */
+export function getUnfeasibleGoalDismissal(
+  memberId: string,
+  year: number,
+  isDemo = false
+): UnfeasibleDismissal | null {
+  try {
+    const raw = localStorage.getItem(unfeasibleDismissalKey(memberId, year, isDemo));
+    if (!raw) return null;
+    if (raw === 'year') return { mode: 'year' };
+    if (raw.startsWith('until:')) {
+      const remindOnDate = raw.slice('until:'.length);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(remindOnDate)) {
+        return { mode: 'until', remindOnDate };
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Saves either a rest-of-year dismissal or a remind-tomorrow date for a member and year. */
+export function setUnfeasibleGoalDismissal(
+  memberId: string,
+  year: number,
+  dismissal: UnfeasibleDismissal,
+  isDemo = false
+): void {
+  const value =
+    dismissal.mode === 'year' ? 'year' : `until:${dismissal.remindOnDate}`;
+  setStorageValue(unfeasibleDismissalKey(memberId, year, isDemo), value);
+}
+
+/** Clears any saved dismissal so a newly adjusted goal can alert if needed later. */
+export function clearUnfeasibleGoalDismissal(
+  memberId: string,
+  year: number,
+  isDemo = false
+): void {
+  removeStorageValue(unfeasibleDismissalKey(memberId, year, isDemo));
+}
+
+/** Returns true when the saved dismissal hides the alert on `todayDate`. */
+export function isUnfeasibleGoalDismissedOnDate(
+  dismissal: UnfeasibleDismissal | null,
+  todayDate: string
+): boolean {
+  if (!dismissal) return false;
+  if (dismissal.mode === 'year') return true;
+  return todayDate < dismissal.remindOnDate;
 }

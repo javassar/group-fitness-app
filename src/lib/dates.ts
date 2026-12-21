@@ -167,3 +167,35 @@ export function getCurrentWeekDates(dateStr: string): WeekDayInfo[] {
 
   return week;
 }
+
+/**
+ * Returns the earliest date a member may backlog/edit for `todayDate`:
+ * normally Jan 1 of the current year, extended up to 7 days back into
+ * December during Jan 1-7 and phasing out by Jan 8.
+ */
+export function getBacklogMinDate(todayDate: string): string {
+  const yearStart = `${todayDate.slice(0, 4)}-01-01`;
+  const graceStart = addDays(todayDate, -7);
+  return graceStart < yearStart ? graceStart : yearStart;
+}
+
+export function resolveSelectedDateOnRollover({
+  selectedDate,
+  prevTodayDate,
+  nextTodayDate,
+  minDate,
+}: {
+  selectedDate: string;
+  prevTodayDate: string;
+  nextTodayDate: string;
+  minDate: string;
+}): string {
+  if (
+    selectedDate === prevTodayDate ||
+    selectedDate > nextTodayDate ||
+    selectedDate < minDate
+  ) {
+    return nextTodayDate;
+  }
+  return selectedDate;
+}

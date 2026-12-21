@@ -17,7 +17,7 @@ import type {
 } from './data/types';
 import { createDataClient, isDemoQueryParam, isMockMode } from './data';
 import { DEMO_DEFAULT_MEMBER_ID } from './data/mockClient';
-import { deviceTimeZone, todayLocal } from './lib/dates';
+import { addDays, deviceTimeZone, getBacklogMinDate, todayLocal } from './lib/dates';
 import { GOALS_START_YEAR } from './lib/goals';
 import {
   computeMemberPauseSummary,
@@ -32,6 +32,7 @@ import {
   clearStoredDemoMemberId,
   clearStoredDemoMode,
   clearStoredMemberId,
+  clearUnfeasibleGoalDismissal,
   dismissHolidayOfferPrompt,
   getActiveHolidayOfferPrompt,
   getEarlyHolidayOptInKey,
@@ -40,6 +41,8 @@ import {
   getStoredInstallHintDismissed,
   getStoredMemberId,
   getStoredPasscode,
+  getUnfeasibleGoalDismissal,
+  isUnfeasibleGoalDismissedOnDate,
   resolveEffectiveTheme,
   saveUserThemeChoice,
   setEarlyHolidayOptIn,
@@ -47,6 +50,8 @@ import {
   setStoredDemoMode,
   setStoredInstallHintDismissed,
   setStoredMemberId,
+  setUnfeasibleGoalDismissal,
+  type UnfeasibleDismissal,
 } from './lib/storage';
 import { applyTheme, type HolidayOffer, type ThemeId } from './lib/themes';
 import { PasscodeScreen } from './screens/PasscodeScreen';
@@ -99,6 +104,7 @@ export function App() {
   const [memberGoals, setMemberGoals] = useState<MemberGoal[]>([]);
   const [goalChanges, setGoalChanges] = useState<GoalChange[]>([]);
   const [memberPauses, setMemberPauses] = useState<MemberPause[]>([]);
+  const [prevYearPauses, setPrevYearPauses] = useState<MemberPause[]>([]);
   const [groupWorkedOutDates, setGroupWorkedOutDates] = useState<MemberWorkedOutDate[]>([]);
   const [goalHistory, setGoalHistory] = useState<GoalHistoryEntry[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -107,7 +113,10 @@ export function App() {
   const pendingPlanRangesRef = useRef<Set<string>>(new Set());
   const [isChangingGoal, setIsChangingGoal] = useState(false);
   const [skipFrictionPassage, setSkipFrictionPassage] = useState(false);
-  const [isUnfeasibleAlertDismissed, setIsUnfeasibleAlertDismissed] = useState(false);
+  const [sessionUnfeasibleDismissal, setSessionUnfeasibleDismissal] = useState<{
+    key: string;
+    dismissal: UnfeasibleDismissal;
+  } | null>(null);
 
   const [activeTab, setActiveTab] = useState<TabType>('today');
   const [historyViewingMemberId, setHistoryViewingMemberId] = useState<string | null>(null);
@@ -191,12 +200,24 @@ export function App() {
   // Track the current local day to detect midnight day rollover
   const [currentDate, setCurrentDate] = useState(() => todayLocal());
   const currentDateRef = useRef(currentDate);
+  const loadSeqRef = useRef(0);
 
   useEffect(() => {
     currentDateRef.current = currentDate;
   }, [currentDate]);
 
   const currentYear = parseInt(currentDate.slice(0, 4), 10);
+  const [prevYear, setPrevYear] = useState(currentYear);
+
+  if (currentYear !== prevYear) {
+    setPrevYear(currentYear);
+    setIsChangingGoal(false);
+    setSkipFrictionPassage(false);
+    setSessionUnfeasibleDismissal(null);
+    setGoalErrorMessage(null);
+    setViewingMemberLogs([]);
+    setPrevYearPauses([]);
+  }
 
   // Update DataClient whenever passcode changes
   const handlePasscodeChange = (newPasscode: string) => {
@@ -217,6 +238,7 @@ export function App() {
     setMemberGoals([]);
     setGoalChanges([]);
     setMemberPauses([]);
+    setPrevYearPauses([]);
     setGroupWorkedOutDates([]);
     setGoalHistory([]);
     setPlans([]);
@@ -224,7 +246,7 @@ export function App() {
     setHistoryViewingMemberId(null);
     setIsChangingGoal(false);
     setSkipFrictionPassage(false);
-    setIsUnfeasibleAlertDismissed(false);
+    setSessionUnfeasibleDismissal(null);
     setErrorMessage(null);
     setGoalErrorMessage(null);
     setHasLoadedInitial(false);
@@ -253,6 +275,7 @@ export function App() {
     setMemberGoals([]);
     setGoalChanges([]);
     setMemberPauses([]);
+    setPrevYearPauses([]);
     setGroupWorkedOutDates([]);
     setGoalHistory([]);
     setPlans([]);
@@ -260,7 +283,7 @@ export function App() {
     setHistoryViewingMemberId(null);
     setIsChangingGoal(false);
     setSkipFrictionPassage(false);
-    setIsUnfeasibleAlertDismissed(false);
+    setSessionUnfeasibleDismissal(null);
     setErrorMessage(null);
     setGoalErrorMessage(null);
     setHasLoadedInitial(false);
@@ -288,8 +311,28 @@ export function App() {
     [demoMode]
   );
 
+  const fetchLogsWithGraceWindow = useCallback(
+    async (targetMemberId: string) => {
+      const backlogMinDate = getBacklogMinDate(currentDate);
+      const hasPriorYearBacklog = backlogMinDate < `${currentYear}-01-01`;
+      const [currentYearLogs, prevYearLogs] = await Promise.all([
+        client.getMemberLogs(targetMemberId, currentYear),
+        hasPriorYearBacklog
+          ? client.getMemberLogs(targetMemberId, currentYear - 1)
+          : Promise.resolve<DayLog[]>([]),
+      ]);
+      return [
+        ...prevYearLogs.filter((l) => l.date >= backlogMinDate),
+        ...currentYearLogs,
+      ];
+    },
+    [client, currentDate, currentYear]
+  );
+
   // Main data loader
   const loadData = useCallback(async () => {
+    const requestSeq = ++loadSeqRef.current;
+
     if (!effectivePasscode) {
       setIsLoading(false);
       return;
@@ -299,6 +342,7 @@ export function App() {
       setErrorMessage(null);
       // 1. Fetch member list
       const memberList = await client.listMembers();
+      if (requestSeq !== loadSeqRef.current) return;
       setMembers(memberList);
 
       // If stored memberId is invalid or not in memberList, clear it
@@ -324,19 +368,26 @@ export function App() {
       const localTz = deviceTimeZone();
       if (signedInMember && signedInMember.timeZone !== localTz) {
         await client.setMemberTimeZone(signedInMember.id, localTz);
+        if (requestSeq !== loadSeqRef.current) return;
         signedInMember.timeZone = localTz;
         setMembers([...memberList]);
       }
 
-      // 2. Fetch stats and member logs
+      // 2. Fetch stats and member logs (including active Jan 1-7 grace days from Dec)
       const stats = await client.getGroupStats(currentYear);
+      if (requestSeq !== loadSeqRef.current) return;
       setStatsRows(stats);
 
-      const logs = await client.getMemberLogs(effectiveMemberId, currentYear);
+      const logs = await fetchLogsWithGraceWindow(effectiveMemberId);
+      if (requestSeq !== loadSeqRef.current) return;
       setMemberLogs(logs);
 
       // 3. Fetch goals, goal changes, pauses, worked-out dates, plans, and routines
+      const hasPriorYearBacklog = getBacklogMinDate(currentDate) < `${currentYear}-01-01`;
       const pausesPromise = client.getMemberPauses(currentYear);
+      const prevPausesPromise = hasPriorYearBacklog
+        ? client.getMemberPauses(currentYear - 1)
+        : Promise.resolve<MemberPause[]>([]);
       const workedOutDatesPromise = client.getGroupWorkedOutDates(currentYear);
       const { startDate: defaultStart, endDate: defaultEnd } = getPlannerFetchRange(currentDate);
       let planStart = defaultStart;
@@ -348,19 +399,30 @@ export function App() {
       const plansPromise = client.getPlans(planStart, planEnd);
       const routinesPromise = client.getPlanRoutines();
       if (currentYear >= GOALS_START_YEAR) {
-        const [goals, changes, pauses, workedOutDates, history, loadedPlans, loadedRoutines] =
-          await Promise.all([
-            client.getGoals(currentYear),
-            client.getGoalChanges(currentYear),
-            pausesPromise,
-            workedOutDatesPromise,
-            client.getGoalHistory(currentYear),
-            plansPromise,
-            routinesPromise,
-          ]);
+        const [
+          goals,
+          changes,
+          pauses,
+          loadedPrevPauses,
+          workedOutDates,
+          history,
+          loadedPlans,
+          loadedRoutines,
+        ] = await Promise.all([
+          client.getGoals(currentYear),
+          client.getGoalChanges(currentYear),
+          pausesPromise,
+          prevPausesPromise,
+          workedOutDatesPromise,
+          client.getGoalHistory(currentYear),
+          plansPromise,
+          routinesPromise,
+        ]);
+        if (requestSeq !== loadSeqRef.current) return;
         setMemberGoals(goals);
         setGoalChanges(changes);
         setMemberPauses(pauses);
+        setPrevYearPauses(loadedPrevPauses);
         setGroupWorkedOutDates(workedOutDates);
         setGoalHistory(history);
         setPlans(loadedPlans);
@@ -370,13 +432,17 @@ export function App() {
         setMemberGoals([]);
         setGoalChanges([]);
         setGoalHistory([]);
-        const [pauses, workedOutDates, loadedPlans, loadedRoutines] = await Promise.all([
-          pausesPromise,
-          workedOutDatesPromise,
-          plansPromise,
-          routinesPromise,
-        ]);
+        const [pauses, loadedPrevPauses, workedOutDates, loadedPlans, loadedRoutines] =
+          await Promise.all([
+            pausesPromise,
+            prevPausesPromise,
+            workedOutDatesPromise,
+            plansPromise,
+            routinesPromise,
+          ]);
+        if (requestSeq !== loadSeqRef.current) return;
         setMemberPauses(pauses);
+        setPrevYearPauses(loadedPrevPauses);
         setGroupWorkedOutDates(workedOutDates);
         setPlans(loadedPlans);
         setPlanRoutines(loadedRoutines);
@@ -388,18 +454,32 @@ export function App() {
       if (viewingId === effectiveMemberId) {
         setViewingMemberLogs(logs);
       } else {
-        const otherLogs = await client.getMemberLogs(viewingId, currentYear);
+        const otherLogs = await fetchLogsWithGraceWindow(viewingId);
+        if (requestSeq !== loadSeqRef.current) return;
         setViewingMemberLogs(otherLogs);
       }
     } catch (err) {
+      if (requestSeq !== loadSeqRef.current) return;
       if (!handleAuthError(err)) {
         setErrorMessage('Could not load data. Please check your connection.');
       }
     } finally {
-      setIsLoading(false);
-      setHasLoadedInitial(true);
+      if (requestSeq === loadSeqRef.current) {
+        setIsLoading(false);
+        setHasLoadedInitial(true);
+      }
     }
-  }, [effectivePasscode, effectiveMemberId, demoMode, client, currentYear, currentDate, historyViewingMemberId, handleAuthError]);
+  }, [
+    effectivePasscode,
+    effectiveMemberId,
+    demoMode,
+    client,
+    currentYear,
+    currentDate,
+    historyViewingMemberId,
+    handleAuthError,
+    fetchLogsWithGraceWindow,
+  ]);
 
   useEffect(() => {
     loadData();
@@ -410,7 +490,10 @@ export function App() {
     const checkRolloverAndReload = () => {
       const nowLocal = todayLocal();
       if (nowLocal !== currentDateRef.current) {
+        currentDateRef.current = nowLocal;
         setCurrentDate(nowLocal);
+        // Updating currentDate recreates loadData and triggers useEffect([loadData]) for the new day/year
+        return;
       }
       loadData();
     };
@@ -431,8 +514,8 @@ export function App() {
     const rolloverInterval = setInterval(() => {
       const nowLocal = todayLocal();
       if (nowLocal !== currentDateRef.current) {
+        currentDateRef.current = nowLocal;
         setCurrentDate(nowLocal);
-        loadData();
       }
     }, 30000);
 
@@ -457,12 +540,13 @@ export function App() {
     setMemberGoals([]);
     setGoalChanges([]);
     setMemberPauses([]);
+    setPrevYearPauses([]);
     setGroupWorkedOutDates([]);
     setGoalHistory([]);
     setPlans([]);
     setIsChangingGoal(false);
     setSkipFrictionPassage(false);
-    setIsUnfeasibleAlertDismissed(false);
+    setSessionUnfeasibleDismissal(null);
     setHasLoadedInitial(false);
     setActiveTab('today');
 
@@ -487,7 +571,7 @@ export function App() {
     setHistoryInitialOnlyUnlogged(false);
     if (selectedId !== effectiveMemberId) {
       try {
-        const otherLogs = await client.getMemberLogs(selectedId, currentYear);
+        const otherLogs = await fetchLogsWithGraceWindow(selectedId);
         setViewingMemberLogs(otherLogs);
       } catch (err) {
         handleAuthError(err);
@@ -505,7 +589,8 @@ export function App() {
     setGoalErrorMessage(null);
     try {
       await client.setGoal(effectiveMemberId, currentYear, goal);
-      setIsUnfeasibleAlertDismissed(false);
+      clearUnfeasibleGoalDismissal(effectiveMemberId, currentYear, isDemo);
+      setSessionUnfeasibleDismissal(null);
       await loadData();
     } catch (err) {
       if (!handleAuthError(err)) {
@@ -866,6 +951,21 @@ export function App() {
     memberPauses
   );
 
+  const dismissalScopeKey = `${isDemo ? 'demo' : 'live'}:${currentYear}:${signedInMember.id}`;
+  const activeUnfeasibleDismissal =
+    sessionUnfeasibleDismissal?.key === dismissalScopeKey
+      ? sessionUnfeasibleDismissal.dismissal
+      : getUnfeasibleGoalDismissal(signedInMember.id, currentYear, isDemo);
+  const isUnfeasibleAlertDismissed = isUnfeasibleGoalDismissedOnDate(
+    activeUnfeasibleDismissal,
+    currentDate
+  );
+
+  const handleDismissUnfeasibleAlert = (dismissal: UnfeasibleDismissal) => {
+    setUnfeasibleGoalDismissal(signedInMember.id, currentYear, dismissal, isDemo);
+    setSessionUnfeasibleDismissal({ key: dismissalScopeKey, dismissal });
+  };
+
   return (
     <div className="app-layout">
       {demoBanner}
@@ -928,7 +1028,13 @@ export function App() {
             onSaveDayLog={handleSaveDayLog}
             onClearDayLog={handleClearDayLog}
             isAlertDismissed={isUnfeasibleAlertDismissed}
-            onDismissAlert={() => setIsUnfeasibleAlertDismissed(true)}
+            onRemindTomorrowAlert={() =>
+              handleDismissUnfeasibleAlert({
+                mode: 'until',
+                remindOnDate: addDays(currentDate, 1),
+              })
+            }
+            onDismissAlertForYear={() => handleDismissUnfeasibleAlert({ mode: 'year' })}
             onChangeGoal={(skipPassage) => {
               setSkipFrictionPassage(Boolean(skipPassage));
               setIsChangingGoal(true);
@@ -944,6 +1050,7 @@ export function App() {
             logs={viewingId === effectiveMemberId ? memberLogs : viewingMemberLogs}
             isSaving={isSaving}
             memberPauses={memberPauses}
+            prevYearPauses={prevYearPauses}
             initialOnlyUnlogged={historyInitialOnlyUnlogged}
             onBackToSelf={() => {
               setHistoryViewingMemberId(signedInMember.id);

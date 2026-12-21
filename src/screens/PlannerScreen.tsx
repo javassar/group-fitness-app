@@ -605,6 +605,7 @@ export function PlannerScreen({
       {scope === 'mine' && viewMode === 'rolling' ? (
         <RollingPlannerList
           todayDate={todayDate}
+          currentYear={currentYear}
           rollingDates={rollingDates}
           myPlanEntries={myPlanEntries}
           myRoutines={myRoutines}
@@ -632,6 +633,7 @@ export function PlannerScreen({
 
               const isWorkedOut = myWorkedOutSet.has(day.date);
               const isPaused = !isWorkedOut && myPausedSet.has(day.date);
+              const isBeforeYear = day.date < `${currentYear}-01-01`;
 
               const routineCaption =
                 resolved.source === 'routine'
@@ -746,6 +748,14 @@ export function PlannerScreen({
                           aria-label="Paused"
                         >
                           <span className="stats-week-dot is-paused" aria-hidden="true" />
+                        </span>
+                      ) : isBeforeYear ? (
+                        <span
+                          className="stats-week-slot"
+                          title="Prior year"
+                          aria-label="Prior year"
+                        >
+                          <span className="stats-week-dot is-open" aria-hidden="true" />
                         </span>
                       ) : (
                         <span

@@ -412,10 +412,6 @@ export function getHolidayThemeOverride(now: Date = new Date()): HolidayThemeOve
     return { key: `${year}-christmas`, label: 'Christmas', theme: 'christmas' };
   }
 
-  if (month === 12 && day >= 26 && day <= 30) {
-    return { key: `${year}-lavender`, label: 'Winter Snowfall', theme: 'lavender' };
-  }
-
   if ((month === 12 && day === 31) || (month === 1 && day === 1)) {
     // Keep Dec 31 and Jan 1 under the same occurrence key (named after New Year's Day).
     const newYearsYear = month === 12 ? year + 1 : year;
@@ -476,6 +472,15 @@ export function getUpcomingHolidayOffer(now: Date = new Date()): HolidayOffer | 
       label: 'Christmas',
       endLabel: 'Christmas Day',
       theme: 'christmas',
+    };
+  }
+
+  if (month === 12 && day >= 26 && day <= 30) {
+    return {
+      key: `${year}-lavender`,
+      label: 'Winter Snowfall',
+      endLabel: 'Dec 30',
+      theme: 'lavender',
     };
   }
 

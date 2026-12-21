@@ -17,6 +17,7 @@ import type {
 } from './types';
 import {
   deviceTimeZone,
+  getBacklogMinDate,
   getDateRangeDescending,
   getYesterday,
   todayLocal,
@@ -471,9 +472,9 @@ export class MockDataClient implements DataClient {
   ): Promise<void> {
     this.assertPasscode();
     const memberToday = todayLocal();
-    const currentYear = memberToday.slice(0, 4);
+    const minDate = getBacklogMinDate(memberToday);
 
-    if (date > memberToday || date < `${currentYear}-01-01`) {
+    if (date > memberToday || date < minDate) {
       throw new Error('date out of allowed range');
     }
 

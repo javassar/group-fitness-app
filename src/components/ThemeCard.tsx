@@ -98,8 +98,10 @@ export function ThemeCard({ theme, onSelectTheme }: ThemeCardProps) {
         )}
         {isEarlyOptInActive && (
           <p className="settings-subtext">
-            Early {upcomingOffer.label} theme is active through {upcomingOffer.endLabel}. Pick any
-            theme anytime to switch back.
+            {upcomingOffer.theme === 'lavender'
+              ? `${upcomingOffer.label} theme is active through ${upcomingOffer.endLabel}.`
+              : `Early ${upcomingOffer.label} theme is active through ${upcomingOffer.endLabel}.`}{' '}
+            Pick any theme anytime to switch back.
           </p>
         )}
 

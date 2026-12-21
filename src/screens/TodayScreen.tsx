@@ -17,7 +17,7 @@ import { InstallHint } from '../components/InstallHint';
 import { StatsList } from '../components/StatsList';
 import { TodayCard, type TodayCardCelebrationHandle } from '../components/TodayCard';
 import { UnfeasibleGoalModal } from '../components/UnfeasibleGoalModal';
-import { addDays } from '../lib/dates';
+import { addDays, getBacklogMinDate, resolveSelectedDateOnRollover } from '../lib/dates';
 import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
@@ -51,7 +51,8 @@ interface TodayScreenProps {
   workedOutDates?: MemberWorkedOutDate[];
   goalHistory?: GoalHistoryEntry[];
   isAlertDismissed?: boolean;
-  onDismissAlert?: () => void;
+  onRemindTomorrowAlert?: () => void;
+  onDismissAlertForYear?: () => void;
   onChangeGoal?: (skipPassage?: boolean) => void;
   onGoToSettings?: () => void;
   onDismissInstallHint: () => void;
@@ -81,7 +82,8 @@ export function TodayScreen({
   workedOutDates,
   goalHistory,
   isAlertDismissed,
-  onDismissAlert,
+  onRemindTomorrowAlert,
+  onDismissAlertForYear,
   onChangeGoal,
   onGoToSettings,
   onDismissInstallHint,
@@ -95,18 +97,31 @@ export function TodayScreen({
   const alertDismissed = isAlertDismissed ?? localDismissed;
   const [selectedDate, setSelectedDate] = useState(todayDate);
   const [prevTodayDate, setPrevTodayDate] = useState(todayDate);
+  const [prevYear, setPrevYear] = useState(currentYear);
   const [goalCompletionBurstKey, setGoalCompletionBurstKey] = useState(0);
   const todayCardCelebrationRef = useRef<TodayCardCelebrationHandle | null>(null);
 
-  // Advance selectedDate on midnight rollover if the user was viewing today
+  const minDate = getBacklogMinDate(todayDate);
+
+  if (currentYear !== prevYear) {
+    setPrevYear(currentYear);
+    setGoalCompletionBurstKey(0);
+  }
+
+  // Advance selectedDate on midnight rollover if viewing today or a locked prior-year day
   if (todayDate !== prevTodayDate) {
     setPrevTodayDate(todayDate);
-    if (selectedDate === prevTodayDate || selectedDate > todayDate) {
-      setSelectedDate(todayDate);
+    const nextSelected = resolveSelectedDateOnRollover({
+      selectedDate,
+      prevTodayDate,
+      nextTodayDate: todayDate,
+      minDate,
+    });
+    if (nextSelected !== selectedDate) {
+      setSelectedDate(nextSelected);
     }
   }
 
-  const minDate = `${currentYear}-01-01`;
   const canGoPrev = selectedDate > minDate;
   const canGoNext = selectedDate < todayDate;
 
@@ -151,9 +166,14 @@ export function TodayScreen({
     ).text;
   }
 
-  const handleDismissAlert = () => {
+  const handleRemindTomorrowAlert = () => {
     setLocalDismissed(true);
-    onDismissAlert?.();
+    onRemindTomorrowAlert?.();
+  };
+
+  const handleDismissAlertForYear = () => {
+    setLocalDismissed(true);
+    onDismissAlertForYear?.();
   };
 
   const signedInWorkedOutDates = (workedOutDates ?? [])
@@ -366,10 +386,12 @@ export function TodayScreen({
         dynamicPace?.isUnfeasible &&
         !alertDismissed && (
           <UnfeasibleGoalModal
+            year={currentYear}
             onAdjustGoal={() => {
               onChangeGoal?.(true);
             }}
-            onDismiss={handleDismissAlert}
+            onRemindTomorrow={handleRemindTomorrowAlert}
+            onDismissForYear={handleDismissAlertForYear}
           />
         )}
 

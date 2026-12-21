@@ -173,7 +173,10 @@ begin
     raise exception 'unknown member';
   end if;
   if p_log_date > v_today
-     or p_log_date < make_date(extract(year from v_today)::int, 1, 1) then
+     or p_log_date < least(
+       make_date(extract(year from v_today)::int, 1, 1),
+       (v_today - interval '7 days')::date
+     ) then
     raise exception 'date out of allowed range';
   end if;
   insert into day_logs (member_id, log_date, status, note, updated_at)

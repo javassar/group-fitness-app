@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   dayOfYear,
+  getBacklogMinDate,
   getCurrentWeekDates,
   getDateRangeAscending,
   getDateRangeDescending,
   getUnloggedDates,
+  resolveSelectedDateOnRollover,
 } from './dates';
 
 describe('dates helper functions', () => {
@@ -108,6 +110,71 @@ describe('dates helper functions', () => {
       const fromSunday = getCurrentWeekDates('2026-11-01');
       const fromSaturday = getCurrentWeekDates('2026-11-07');
       expect(fromSunday).toEqual(fromSaturday);
+    });
+  });
+
+  describe('resolveSelectedDateOnRollover', () => {
+    it('advances selectedDate to todayDate when viewing prior year or yesterday across Jan 1 rollover', () => {
+      // Viewing Dec 31 -> rolls to Jan 1
+      expect(
+        resolveSelectedDateOnRollover({
+          selectedDate: '2026-12-31',
+          prevTodayDate: '2026-12-31',
+          nextTodayDate: '2027-01-01',
+          minDate: '2027-01-01',
+        })
+      ).toBe('2027-01-01');
+
+      // Viewing an earlier Dec 2026 day -> clamped to Jan 1 so it is not stuck in locked year
+      expect(
+        resolveSelectedDateOnRollover({
+          selectedDate: '2026-12-29',
+          prevTodayDate: '2026-12-31',
+          nextTodayDate: '2027-01-01',
+          minDate: '2027-01-01',
+        })
+      ).toBe('2027-01-01');
+
+      // Viewing a prior-year day still inside the Jan grace window keeps that day selected
+      expect(
+        resolveSelectedDateOnRollover({
+          selectedDate: '2026-12-29',
+          prevTodayDate: '2027-01-01',
+          nextTodayDate: '2027-01-02',
+          minDate: '2026-12-26',
+        })
+      ).toBe('2026-12-29');
+
+      // Viewing a prior-year day once it exits the grace window clamps forward to today
+      expect(
+        resolveSelectedDateOnRollover({
+          selectedDate: '2026-12-31',
+          prevTodayDate: '2027-01-07',
+          nextTodayDate: '2027-01-08',
+          minDate: '2027-01-01',
+        })
+      ).toBe('2027-01-08');
+
+      // Same-year rollover while inspecting an earlier day in the same year stays on that day
+      expect(
+        resolveSelectedDateOnRollover({
+          selectedDate: '2027-01-02',
+          prevTodayDate: '2027-01-05',
+          nextTodayDate: '2027-01-06',
+          minDate: '2027-01-01',
+        })
+      ).toBe('2027-01-02');
+    });
+  });
+
+  describe('getBacklogMinDate', () => {
+    it('allows backlogging 7 days into December on Jan 1 and phases out by Jan 8', () => {
+      expect(getBacklogMinDate('2026-12-31')).toBe('2026-01-01');
+      expect(getBacklogMinDate('2027-01-01')).toBe('2026-12-25');
+      expect(getBacklogMinDate('2027-01-02')).toBe('2026-12-26');
+      expect(getBacklogMinDate('2027-01-07')).toBe('2026-12-31');
+      expect(getBacklogMinDate('2027-01-08')).toBe('2027-01-01');
+      expect(getBacklogMinDate('2027-06-15')).toBe('2027-01-01');
     });
   });
 });

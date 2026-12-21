@@ -1,11 +1,15 @@
 interface UnfeasibleGoalModalProps {
+  year: number;
   onAdjustGoal: () => void;
-  onDismiss: () => void;
+  onRemindTomorrow: () => void;
+  onDismissForYear: () => void;
 }
 
 export function UnfeasibleGoalModal({
+  year,
   onAdjustGoal,
-  onDismiss,
+  onRemindTomorrow,
+  onDismissForYear,
 }: UnfeasibleGoalModalProps) {
   return (
     <div
@@ -34,9 +38,16 @@ export function UnfeasibleGoalModal({
           <button
             type="button"
             className="btn-secondary"
-            onClick={onDismiss}
+            onClick={onRemindTomorrow}
           >
-            Dismiss
+            Remind me tomorrow
+          </button>
+          <button
+            type="button"
+            className="btn-modal-muted"
+            onClick={onDismissForYear}
+          >
+            Dismiss for rest of {year}
           </button>
         </div>
       </div>

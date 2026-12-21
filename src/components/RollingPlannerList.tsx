@@ -7,6 +7,7 @@ import { PlanDayEditor } from './PlanDayEditor';
 
 interface RollingPlannerListProps {
   todayDate: string;
+  currentYear: number;
   rollingDates: string[];
   myPlanEntries: ReadonlyMap<string, Plan>;
   myRoutines: ReadonlyArray<PlanRoutine>;
@@ -31,6 +32,7 @@ interface RollingMonthGroup {
  */
 export function RollingPlannerList({
   todayDate,
+  currentYear,
   rollingDates,
   myPlanEntries,
   myRoutines,
@@ -99,11 +101,12 @@ export function RollingPlannerList({
           <div className="history-ledger" role="list">
             {group.dates.map((date) => {
               const isPast = date < todayDate;
+              const isBeforeYear = date < `${currentYear}-01-01`;
               const isToday = date === todayDate;
               const isExpanded = !isPast && expandedDate === date;
               const resolved = resolvePlanForDate(date, myPlanEntries, myRoutines);
-              const isWorkedOut = myWorkedOutSet.has(date);
-              const isPaused = !isWorkedOut && myPausedSet.has(date);
+              const isWorkedOut = !isBeforeYear && myWorkedOutSet.has(date);
+              const isPaused = !isBeforeYear && !isWorkedOut && myPausedSet.has(date);
 
               let dotClass = 'is-unlogged';
               if (isPast) {
@@ -116,7 +119,8 @@ export function RollingPlannerList({
 
               let sourceLabel = 'Empty';
               if (isPast) {
-                if (isWorkedOut) sourceLabel = 'Logged';
+                if (isBeforeYear) sourceLabel = 'Prior year';
+                else if (isWorkedOut) sourceLabel = 'Logged';
                 else if (isPaused) sourceLabel = 'Paused';
                 else if (resolved.source === 'skip') sourceLabel = 'Skipped';
                 else if (resolved.text) sourceLabel = 'Planned';

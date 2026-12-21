@@ -786,12 +786,15 @@ export function TodayCard({
           const isBeforeYear = day.date < minDate;
           const isClickable = !isFuture && !isBeforeYear && !isSaving;
           const dayStatus = isSelected ? currentStatus : (logsMap.get(day.date) ?? null);
-          const isCompleted = dayStatus === 'worked_out';
+          const isCompleted = !isBeforeYear && dayStatus === 'worked_out';
 
           let dotClass = 'is-missed';
           let statusText = 'Not logged';
 
-          if (isCompleted) {
+          if (isBeforeYear) {
+            dotClass = 'is-future';
+            statusText = 'Prior year';
+          } else if (isCompleted) {
             dotClass = 'is-completed';
             statusText = 'Worked out';
           } else if (isFuture) {

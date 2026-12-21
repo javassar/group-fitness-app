@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { DayLog, DayStatus, Member, MemberPause } from '../data/types';
-import { formatDateShort, getDateRangeDescending } from '../lib/dates';
+import { formatDateShort, getBacklogMinDate, getDateRangeDescending } from '../lib/dates';
 import { computeMemberPauseSummary, getUnloggedPastDates } from '../lib/pauses';
 import { ArrowLeftIcon, CheckIcon } from '../components/Icons';
 import { DayEditor } from '../components/DayEditor';
@@ -13,6 +13,7 @@ interface HistoryScreenProps {
   logs: DayLog[];
   isSaving: boolean;
   memberPauses?: MemberPause[];
+  prevYearPauses?: MemberPause[];
   initialOnlyUnlogged?: boolean;
   onBackToSelf: () => void;
   onSaveDayLog: (date: string, status: DayStatus, note: string | null) => Promise<void>;
@@ -27,6 +28,7 @@ export function HistoryScreen({
   logs,
   isSaving,
   memberPauses,
+  prevYearPauses,
   initialOnlyUnlogged = false,
   onBackToSelf,
   onSaveDayLog,
@@ -49,11 +51,24 @@ export function HistoryScreen({
     currentYear,
     todayDate
   );
-  const pausedDateSet = new Set(pauseSummary.pausedDates);
+  const minDate = getBacklogMinDate(todayDate);
+  const prevYearEnd = `${currentYear - 1}-12-31`;
+  const prevPauseSummary =
+    minDate <= prevYearEnd && prevYearPauses && prevYearPauses.length > 0
+      ? computeMemberPauseSummary(
+          viewingMember.id,
+          prevYearPauses,
+          currentYear - 1,
+          prevYearEnd
+        )
+      : null;
+  const pausedDateSet = new Set([
+    ...pauseSummary.pausedDates,
+    ...(prevPauseSummary?.pausedDates ?? []),
+  ]);
 
-  // All dates from today back to January 1 of the current year, newest first
-  const yearStart = `${currentYear}-01-01`;
-  const allDates = getDateRangeDescending(yearStart, todayDate);
+  // All dates from today back to minDate (Jan 1, or up to 7 days into Dec during Jan 1-7), newest first
+  const allDates = getDateRangeDescending(minDate, todayDate);
 
   // Filter dates if "Only unlogged days" is active (same rule as Today's unlogged banner: through yesterday, excluding paused days)
   const displayedDates = onlyUnlogged

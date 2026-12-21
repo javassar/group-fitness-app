@@ -1,0 +1,75 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  clearUnfeasibleGoalDismissal,
+  getUnfeasibleGoalDismissal,
+  isUnfeasibleGoalDismissedOnDate,
+  setUnfeasibleGoalDismissal,
+} from './storage';
+
+describe('unfeasible goal alert dismissal persistence', () => {
+  let store: Map<string, string>;
+
+  beforeEach(() => {
+    store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('hides until the remind date when set to remind tomorrow, then reappears at midnight', () => {
+    setUnfeasibleGoalDismissal('m1', 2026, { mode: 'until', remindOnDate: '2026-12-21' });
+    const saved = getUnfeasibleGoalDismissal('m1', 2026);
+    expect(saved).toEqual({ mode: 'until', remindOnDate: '2026-12-21' });
+
+    expect(isUnfeasibleGoalDismissedOnDate(saved, '2026-12-20')).toBe(true);
+    expect(isUnfeasibleGoalDismissedOnDate(saved, '2026-12-21')).toBe(false);
+    expect(isUnfeasibleGoalDismissedOnDate(saved, '2026-12-25')).toBe(false);
+  });
+
+  it('hides for the rest of the year without spilling over to another member, year, or demo mode', () => {
+    setUnfeasibleGoalDismissal('m1', 2026, { mode: 'year' }, false);
+
+    const m1 = getUnfeasibleGoalDismissal('m1', 2026, false);
+    expect(m1).toEqual({ mode: 'year' });
+    expect(isUnfeasibleGoalDismissedOnDate(m1, '2026-12-31')).toBe(true);
+
+    expect(getUnfeasibleGoalDismissal('m2', 2026, false)).toBeNull();
+    expect(getUnfeasibleGoalDismissal('m1', 2027, false)).toBeNull();
+    expect(getUnfeasibleGoalDismissal('m1', 2026, true)).toBeNull();
+  });
+
+  it('clears saved dismissal when a member adjusts their goal', () => {
+    setUnfeasibleGoalDismissal('m1', 2026, { mode: 'year' });
+    clearUnfeasibleGoalDismissal('m1', 2026);
+    expect(getUnfeasibleGoalDismissal('m1', 2026)).toBeNull();
+    expect(isUnfeasibleGoalDismissedOnDate(null, '2026-12-20')).toBe(false);
+  });
+
+  it('handles storage errors safely without throwing', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+      removeItem: () => {
+        throw new Error('blocked');
+      },
+    });
+
+    expect(getUnfeasibleGoalDismissal('m1', 2026)).toBeNull();
+    expect(() => setUnfeasibleGoalDismissal('m1', 2026, { mode: 'year' })).not.toThrow();
+    expect(() => clearUnfeasibleGoalDismissal('m1', 2026)).not.toThrow();
+  });
+});
