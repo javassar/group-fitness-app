@@ -643,4 +643,74 @@ describe('isLastTwoWeeksOfYear and getWorkoutCelebrationMessage', () => {
       })
     ).toBeNull();
   });
+
+  it('celebrates 50th, 100th, 200th, and 300th workouts of the year with proper priority', () => {
+    for (const milestone of [50, 100, 200, 300]) {
+      expect(
+        getWorkoutCelebrationInfo({
+          todayDate: '2026-07-10',
+          year: 2026,
+          beforePace: { workoutsNeeded: 20 },
+          afterPace: { workoutsNeeded: 19, workoutsGoal: 250, isUnfeasible: false },
+          beforeWorkoutDays: milestone - 1,
+          afterWorkoutDays: milestone,
+        })
+      ).toEqual({
+        message: `${milestone}th workout of the year`,
+        subtitle: null,
+        goalTargetCount: null,
+        goalUnitWord: null,
+        isGoalCompletion: false,
+        isFinalCountdown: false,
+      });
+    }
+
+    // Still celebrates a 200th/300th milestone even if goal was already met earlier
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-10-12',
+        year: 2026,
+        beforePace: { workoutsNeeded: 0 },
+        afterPace: { workoutsNeeded: 0, isUnfeasible: false },
+        beforeWorkoutDays: 199,
+        afterWorkoutDays: 200,
+      })
+    ).toBe('200th workout of the year');
+
+    // Beats the Dec 18-31 countdown on that milestone day
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-12-22',
+        year: 2026,
+        beforePace: { workoutsNeeded: 5 },
+        afterPace: { workoutsNeeded: 4, isUnfeasible: false },
+        beforeWorkoutDays: 99,
+        afterWorkoutDays: 100,
+      })
+    ).toBe('100th workout of the year');
+
+    // Goal completion still wins if the milestone is also the goal-completing workout
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-08-01',
+        year: 2026,
+        beforePace: { workoutsNeeded: 1 },
+        afterPace: { workoutsNeeded: 0, isUnfeasible: false },
+        beforeWorkoutDays: 99,
+        afterWorkoutDays: 100,
+      })
+    ).toBe('2026 Goal Complete!');
+
+    // Does not repeat if already logged at the milestone
+    expect(
+      getWorkoutCelebrationMessage({
+        todayDate: '2026-07-10',
+        year: 2026,
+        beforePace: { workoutsNeeded: 20 },
+        afterPace: { workoutsNeeded: 20, isUnfeasible: false },
+        beforeWorkoutDays: 50,
+        afterWorkoutDays: 50,
+      })
+    ).toBeNull();
+  });
 });

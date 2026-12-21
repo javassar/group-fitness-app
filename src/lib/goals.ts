@@ -286,46 +286,56 @@ export interface WorkoutCelebrationInfo {
   isFinalCountdown: boolean;
 }
 
+export const WORKOUT_MILESTONES = [50, 100, 200, 300] as const;
+
+function getCrossedWorkoutMilestone(
+  beforeWorkoutDays?: number,
+  afterWorkoutDays?: number
+): number | null {
+  if (
+    beforeWorkoutDays === undefined ||
+    afterWorkoutDays === undefined ||
+    afterWorkoutDays <= beforeWorkoutDays
+  ) {
+    return null;
+  }
+  for (const milestone of WORKOUT_MILESTONES) {
+    if (beforeWorkoutDays < milestone && afterWorkoutDays >= milestone) {
+      return milestone;
+    }
+  }
+  return null;
+}
+
 /**
  * Returns celebratory overlay details when logging a workout:
  * - "{year} Goal Complete!" + "{goal} / {goal} workouts" when finishing the goal
+ * - "50th / 100th / 200th / 300th workout of the year" on reaching a workout milestone
  * - "{N} workout(s) left for {year}" during Dec 18-31 when reachable and not yet met
- * - empty info if already met previously, unreachable, or outside Dec 18-31
+ * - empty info otherwise
  */
 export function getWorkoutCelebrationInfo({
   todayDate,
   year,
   beforePace,
   afterPace,
+  beforeWorkoutDays,
+  afterWorkoutDays,
 }: {
   todayDate: string;
   year: number;
   beforePace: Pick<DynamicPaceResult, 'workoutsNeeded'> | null;
   afterPace: Pick<DynamicPaceResult, 'workoutsNeeded' | 'workoutsGoal' | 'isUnfeasible'> | null;
+  beforeWorkoutDays?: number;
+  afterWorkoutDays?: number;
 }): WorkoutCelebrationInfo {
-  if (year < GOALS_START_YEAR || !beforePace || !afterPace) {
-    return {
-      message: null,
-      subtitle: null,
-      goalTargetCount: null,
-      goalUnitWord: null,
-      isGoalCompletion: false,
-      isFinalCountdown: false,
-    };
-  }
-
-  if (beforePace.workoutsNeeded === 0) {
-    return {
-      message: null,
-      subtitle: null,
-      goalTargetCount: null,
-      goalUnitWord: null,
-      isGoalCompletion: false,
-      isFinalCountdown: false,
-    };
-  }
-
-  if (afterPace.workoutsNeeded === 0) {
+  if (
+    year >= GOALS_START_YEAR &&
+    beforePace &&
+    afterPace &&
+    beforePace.workoutsNeeded > 0 &&
+    afterPace.workoutsNeeded === 0
+  ) {
     const goalCount = afterPace.workoutsGoal;
     const goalWord = goalCount === 1 ? 'workout' : 'workouts';
     return {
@@ -338,7 +348,26 @@ export function getWorkoutCelebrationInfo({
     };
   }
 
-  if (afterPace.isUnfeasible || !isLastTwoWeeksOfYear(todayDate, year)) {
+  const milestone = getCrossedWorkoutMilestone(beforeWorkoutDays, afterWorkoutDays);
+  if (milestone !== null) {
+    return {
+      message: `${milestone}th workout of the year`,
+      subtitle: null,
+      goalTargetCount: null,
+      goalUnitWord: null,
+      isGoalCompletion: false,
+      isFinalCountdown: false,
+    };
+  }
+
+  if (
+    year < GOALS_START_YEAR ||
+    !beforePace ||
+    !afterPace ||
+    beforePace.workoutsNeeded === 0 ||
+    afterPace.isUnfeasible ||
+    !isLastTwoWeeksOfYear(todayDate, year)
+  ) {
     return {
       message: null,
       subtitle: null,
@@ -369,16 +398,22 @@ export function getWorkoutCelebrationMessage({
   year,
   beforePace,
   afterPace,
+  beforeWorkoutDays,
+  afterWorkoutDays,
 }: {
   todayDate: string;
   year: number;
   beforePace: Pick<DynamicPaceResult, 'workoutsNeeded'> | null;
   afterPace: Pick<DynamicPaceResult, 'workoutsNeeded' | 'isUnfeasible'> | null;
+  beforeWorkoutDays?: number;
+  afterWorkoutDays?: number;
 }): string | null {
   return getWorkoutCelebrationInfo({
     todayDate,
     year,
     beforePace,
     afterPace: afterPace ? { ...afterPace, workoutsGoal: 0 } : null,
+    beforeWorkoutDays,
+    afterWorkoutDays,
   }).message;
 }

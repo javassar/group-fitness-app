@@ -266,28 +266,27 @@ export function TodayScreen({
     : memberLogs.filter((l) => l.status === 'worked_out').map((l) => l.date);
   const postWorkoutSet = new Set(effectiveWorkedOutDates);
   postWorkoutSet.add(selectedDate);
-  const postWorkoutAccounting = signedInGoal
-    ? computeMemberYearAccounting({
-        year: currentYear,
-        memberId: signedInMemberId,
-        memberToday: effectiveMemberToday,
-        todayStatus:
-          selectedDate === effectiveMemberToday
-            ? 'worked_out'
-            : effectiveTodayStatus,
-        workedOutDates: postWorkoutSet,
-        memberPauses: memberPauses ?? [],
-      })
+  const postWorkoutAccounting = computeMemberYearAccounting({
+    year: currentYear,
+    memberId: signedInMemberId,
+    memberToday: effectiveMemberToday,
+    todayStatus:
+      selectedDate === effectiveMemberToday
+        ? 'worked_out'
+        : effectiveTodayStatus,
+    workedOutDates: postWorkoutSet,
+    memberPauses: memberPauses ?? [],
+  });
+  const postWorkoutPace = signedInGoal
+    ? computeRequiredWeeklyPace(signedInGoal.goal, currentYear, postWorkoutAccounting)
     : null;
-  const postWorkoutPace =
-    signedInGoal && postWorkoutAccounting
-      ? computeRequiredWeeklyPace(signedInGoal.goal, currentYear, postWorkoutAccounting)
-      : null;
   const celebrationInfo = getWorkoutCelebrationInfo({
     todayDate,
     year: currentYear,
     beforePace: dynamicPace,
     afterPace: postWorkoutPace,
+    beforeWorkoutDays: signedInAccounting.workoutDays,
+    afterWorkoutDays: postWorkoutAccounting.workoutDays,
   });
 
   const goalReplayInfo: WorkoutCelebrationInfo | null =
