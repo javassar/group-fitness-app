@@ -25,6 +25,7 @@ import {
   deviceTimeZone,
   getBacklogMinDate,
   getDemoDateQueryParam,
+  parseDateParts,
   todayLocal,
 } from './lib/dates';
 import { GOALS_START_YEAR, isLastTwoWeeksOfYear } from './lib/goals';
@@ -55,6 +56,7 @@ import {
   getStoredInstallHintDismissed,
   getStoredMemberId,
   getStoredPasscode,
+  getStoredTheme,
   getUnfeasibleGoalDismissal,
   getWrappedAutoOpened,
   getWrappedDismissedFromToday,
@@ -89,6 +91,13 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { HolidayOfferModal } from './components/HolidayOfferModal';
 import { EarlyGoalConfirmModal } from './components/EarlyGoalConfirmModal';
 import { TabBar, type TabType } from './components/TabBar';
+
+const NEW_YEARS_MIN_WORKOUTS = 5;
+
+function toLocalDate(dateStr: string): Date {
+  const { year, month, day } = parseDateParts(dateStr);
+  return new Date(year, month - 1, day);
+}
 
 export function App() {
   const isEnvMock = isMockMode();
@@ -179,26 +188,32 @@ export function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [goalErrorMessage, setGoalErrorMessage] = useState<string | null>(null);
 
+  // Track the current local day to detect midnight day rollover
+  const [currentDate, setCurrentDate] = useState(() => todayLocal());
+  const currentDateRef = useRef(currentDate);
+  const loadSeqRef = useRef(0);
+
   const [installHintDismissed, setInstallHintDismissed] = useState(() =>
     getStoredInstallHintDismissed()
   );
-  const [theme, setTheme] = useState<ThemeId>(() => resolveEffectiveTheme());
+  const [themeRevision, setThemeRevision] = useState(0);
   const [holidayOfferPrompt, setHolidayOfferPrompt] = useState<HolidayOffer | null>(() =>
-    getActiveHolidayOfferPrompt()
+    getActiveHolidayOfferPrompt(toLocalDate(todayLocal()))
   );
   const [holidayPromptEnabled, setHolidayPromptEnabled] = useState<boolean>(() => {
-    const offer = getActiveHolidayOfferPrompt();
+    const offer = getActiveHolidayOfferPrompt(toLocalDate(todayLocal()));
     return offer !== null && getEarlyHolidayOptInKey() === offer.key;
   });
 
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    currentDateRef.current = currentDate;
+  }, [currentDate]);
 
   useEffect(() => {
     const syncWithClock = () => {
-      setTheme(resolveEffectiveTheme());
-      const nextOffer = getActiveHolidayOfferPrompt();
+      setThemeRevision((v) => v + 1);
+      const clockDate = toLocalDate(currentDateRef.current);
+      const nextOffer = getActiveHolidayOfferPrompt(clockDate);
       setHolidayOfferPrompt((prev) => {
         if (prev?.key === nextOffer?.key) return prev;
         setHolidayPromptEnabled(
@@ -220,19 +235,47 @@ export function App() {
     };
   }, []);
 
+  const currentYear = parseInt(currentDate.slice(0, 4), 10);
+  const [prevYear, setPrevYear] = useState(currentYear);
+
+  const monthDay = currentDate.slice(5, 10);
+  const signedInEndingOrPrevYearWorkouts = !effectiveMemberId || !hasLoadedInitial
+    ? 0
+    : monthDay === '12-31'
+    ? groupWorkedOutDates.length > 0
+      ? groupWorkedOutDates.filter((d) => d.memberId === effectiveMemberId).length
+      : memberLogs.filter((l) => l.status === 'worked_out').length
+    : monthDay === '01-01' && wrappedDataset?.year === currentYear - 1
+    ? wrappedDataset.logs.filter(
+        (l) => l.memberId === effectiveMemberId && l.status === 'worked_out'
+      ).length
+    : 0;
+  const allowNewYearsOverride =
+    Boolean(effectiveMemberId) &&
+    hasLoadedInitial &&
+    signedInEndingOrPrevYearWorkouts >= NEW_YEARS_MIN_WORKOUTS;
+
+  const currentClockDate = toLocalDate(currentDate);
+  // themeRevision triggers re-evaluation after localStorage theme mutations or tab wake.
+  const theme: ThemeId =
+    themeRevision >= 0
+      ? resolveEffectiveTheme(currentClockDate, { allowNewYearsOverride })
+      : getStoredTheme();
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
   const handleSelectTheme = (nextTheme: ThemeId) => {
-    const resolved = saveUserThemeChoice(nextTheme);
-    setTheme(resolved);
-    applyTheme(resolved);
+    saveUserThemeChoice(nextTheme, currentClockDate, { allowNewYearsOverride });
+    setThemeRevision((v) => v + 1);
   };
 
   const handleToggleHolidayOffer = (enabled: boolean) => {
     if (!holidayOfferPrompt) return;
     setEarlyHolidayOptIn(holidayOfferPrompt.key, enabled);
     setHolidayPromptEnabled(enabled);
-    const resolved = resolveEffectiveTheme();
-    setTheme(resolved);
-    applyTheme(resolved);
+    setThemeRevision((v) => v + 1);
   };
 
   const handleDismissHolidayOffer = () => {
@@ -247,18 +290,6 @@ export function App() {
     setStoredInstallHintDismissed();
     setInstallHintDismissed(true);
   };
-
-  // Track the current local day to detect midnight day rollover
-  const [currentDate, setCurrentDate] = useState(() => todayLocal());
-  const currentDateRef = useRef(currentDate);
-  const loadSeqRef = useRef(0);
-
-  useEffect(() => {
-    currentDateRef.current = currentDate;
-  }, [currentDate]);
-
-  const currentYear = parseInt(currentDate.slice(0, 4), 10);
-  const [prevYear, setPrevYear] = useState(currentYear);
 
   if (currentYear !== prevYear) {
     setPrevYear(currentYear);

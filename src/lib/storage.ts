@@ -221,14 +221,26 @@ function removeStorageValue(key: string): void {
   }
 }
 
+export interface ResolveThemeOptions {
+  allowNewYearsOverride?: boolean;
+}
+
 /**
  * Resolves the theme to display right now: active holiday takeover (unless dismissed
- * for this holiday occurrence), else active early holiday opt-in through that holiday,
- * otherwise the user's saved theme.
+ * for this holiday occurrence or gated for newcomers on New Year's), else active early
+ * holiday opt-in through that holiday, otherwise the user's saved theme.
  */
-export function resolveEffectiveTheme(now: Date = new Date()): ThemeId {
+export function resolveEffectiveTheme(
+  now: Date = new Date(),
+  options: ResolveThemeOptions = {}
+): ThemeId {
+  const { allowNewYearsOverride = true } = options;
   const override = getHolidayThemeOverride(now);
-  if (override && getDismissedHolidayKey() !== override.key) {
+  if (
+    override &&
+    getDismissedHolidayKey() !== override.key &&
+    (override.theme !== 'newyears' || allowNewYearsOverride)
+  ) {
     return override.theme;
   }
 
@@ -273,9 +285,16 @@ export function dismissHolidayOfferPrompt(offerKey: string): void {
  * Applies a manual Settings theme selection without erasing the user's regular theme
  * when opting back into an active holiday takeover.
  */
-export function saveUserThemeChoice(nextTheme: ThemeId, now: Date = new Date()): ThemeId {
+export function saveUserThemeChoice(
+  nextTheme: ThemeId,
+  now: Date = new Date(),
+  options: ResolveThemeOptions = {}
+): ThemeId {
+  const { allowNewYearsOverride = true } = options;
   const override = getHolidayThemeOverride(now);
-  if (override) {
+  const overrideActive =
+    override !== null && (override.theme !== 'newyears' || allowNewYearsOverride);
+  if (overrideActive && override) {
     if (nextTheme === override.theme) {
       clearDismissedHolidayKey();
       return override.theme;

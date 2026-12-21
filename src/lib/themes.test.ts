@@ -386,6 +386,13 @@ describe('theme storage and DOM application', () => {
     expect(resolveEffectiveTheme(new Date(2026, 11, 30))).toBe('rose');
     expect(resolveEffectiveTheme(new Date(2026, 11, 31))).toBe('newyears');
     expect(resolveEffectiveTheme(new Date(2027, 0, 1))).toBe('newyears');
+    // Newcomers without prior workout history do not auto-trigger the New Year's theme.
+    expect(
+      resolveEffectiveTheme(new Date(2026, 11, 31), { allowNewYearsOverride: false })
+    ).toBe('rose');
+    expect(
+      resolveEffectiveTheme(new Date(2027, 0, 1), { allowNewYearsOverride: false })
+    ).toBe('rose');
     expect(resolveEffectiveTheme(new Date(2027, 0, 2))).toBe('rose');
 
     // Manual opt-out persists through both Christmas days without blocking next year.
