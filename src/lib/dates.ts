@@ -1,7 +1,58 @@
 // Date and time zone helper functions.
 // All calendar arithmetic uses UTC methods to prevent off-by-one errors caused by local daylight saving transitions.
 
+function isValidCalendarDate(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map((val) => parseInt(val, 10));
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+function isDemoRuntimeActive(): boolean {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const useMock = import.meta.env.VITE_USE_MOCK;
+  if (useMock === 'true' || !url || !anonKey) {
+    return true;
+  }
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const demoParam = params.get('demo')?.toLowerCase();
+    if (demoParam === '1' || demoParam === 'true') {
+      return true;
+    }
+    return window.localStorage.getItem('gfa.demoMode') === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads an optional `?demoDate=YYYY-MM-DD` query override for interactive testing.
+ */
+export function getDemoDateQueryParam(
+  search: string = typeof window !== 'undefined' ? window.location.search : ''
+): string | null {
+  if (!search) return null;
+  try {
+    const value = new URLSearchParams(search).get('demoDate')?.trim();
+    if (!value || !isValidCalendarDate(value)) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 export function todayLocal(): string {
+  if (isDemoRuntimeActive()) {
+    const demoDate = getDemoDateQueryParam();
+    if (demoDate) return demoDate;
+  }
   // 'en-CA' outputs YYYY-MM-DD format using the browser's local time zone
   return new Date().toLocaleDateString('en-CA');
 }

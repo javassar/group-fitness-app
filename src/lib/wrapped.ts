@@ -5,11 +5,14 @@ import type {
   Member,
   MemberGoal,
   MemberPause,
+  Plan,
+  PlanRoutine,
 } from '../data/types';
 import { addDays, daysInYear, parseDateParts } from './dates';
 import { computeWorkoutsTarget, describeGoal } from './goals';
 import { computeMemberStatusHistory, type DailyGapEntry } from './goalStatus';
 import { computeMemberYearAccounting } from './pauses';
+import { resolvePlanForDate } from './plans';
 
 export interface GroupYearLog {
   memberId: string;
@@ -116,6 +119,9 @@ export interface WrappedDiagnosticsMember {
   h2Pct: number | null;
   h1ToH2Delta: number | null;
   bestiePickedCount: number;
+  plannedDays: number;
+  plannedKeptDays: number;
+  planFollowThroughPct: number | null;
   collapsedGoalChanges: number;
   personalityTitle: string;
   awardTitle: string;
@@ -357,6 +363,9 @@ interface InternalMemberMetrics {
   soloMissions: number;
   bestie: WrappedBestieSummary | null;
   bestiePickedCount: number;
+  plannedDays: number;
+  plannedKeptDays: number;
+  planFollowThroughRate: number | null;
   collapsedGoalChanges: number;
 }
 
@@ -673,6 +682,8 @@ export function computeYearWrapped({
   memberGoals,
   goalHistory,
   memberPauses,
+  plans = [],
+  planRoutines = [],
   referenceDate,
   existingNextYearGoal = null,
 }: {
@@ -683,6 +694,8 @@ export function computeYearWrapped({
   memberGoals: ReadonlyArray<MemberGoal>;
   goalHistory: ReadonlyArray<GoalHistoryEntry>;
   memberPauses: ReadonlyArray<MemberPause>;
+  plans?: ReadonlyArray<Plan>;
+  planRoutines?: ReadonlyArray<PlanRoutine>;
   referenceDate?: string;
   existingNextYearGoal?: Goal | null;
 }): MemberWrappedSummary | null {
@@ -730,6 +743,24 @@ export function computeYearWrapped({
       goalHistoryByMember.set(entry.memberId, list);
     }
     list.push(entry);
+  }
+  const plansByMember = new Map<string, Map<string, Plan>>();
+  for (const plan of plans) {
+    let map = plansByMember.get(plan.memberId);
+    if (!map) {
+      map = new Map<string, Plan>();
+      plansByMember.set(plan.memberId, map);
+    }
+    map.set(plan.date, plan);
+  }
+  const routinesByMember = new Map<string, PlanRoutine[]>();
+  for (const routine of planRoutines) {
+    let list = routinesByMember.get(routine.memberId);
+    if (!list) {
+      list = [];
+      routinesByMember.set(routine.memberId, list);
+    }
+    list.push(routine);
   }
 
   // Active members = logged at least 1 workout in the year
@@ -797,6 +828,11 @@ export function computeYearWrapped({
     let h1Days = 0;
     let h2Workouts = 0;
     let h2Days = 0;
+    let plannedDays = 0;
+    let plannedKeptDays = 0;
+    const emptyPlanMap = new Map<string, Plan>();
+    const memberPlanMap = plansByMember.get(member.id) ?? emptyPlanMap;
+    const memberRoutineEntries = routinesByMember.get(member.id) ?? [];
 
     const trackingStart = firstLogDate ?? yearStart;
     for (const d of allDates) {
@@ -810,6 +846,14 @@ export function computeYearWrapped({
       if (isWorkedOut) {
         dowWorked[dow] += 1;
         if (dow === 0 || dow === 6) weekendWorkouts += 1;
+      }
+
+      if (
+        (memberPlanMap.size > 0 || memberRoutineEntries.length > 0) &&
+        resolvePlanForDate(d, memberPlanMap, memberRoutineEntries).text !== null
+      ) {
+        plannedDays += 1;
+        if (isWorkedOut) plannedKeptDays += 1;
       }
 
       const weekKey = getWeekSunday(d);
@@ -969,6 +1013,10 @@ export function computeYearWrapped({
       soloMissions: 0,
       bestie: null,
       bestiePickedCount: 0,
+      plannedDays,
+      plannedKeptDays,
+      planFollowThroughRate:
+        plannedDays > 0 ? plannedKeptDays / plannedDays : null,
       collapsedGoalChanges: goalSummary?.collapsedChangeCount ?? 0,
     });
   }
@@ -1142,11 +1190,13 @@ export function computeYearWrapped({
     getScore,
     higherIsBetter = true,
     passesMinimum,
+    tieBreakScore,
   }: {
     candidates: InternalMemberMetrics[];
     getScore: (m: InternalMemberMetrics) => number;
     higherIsBetter?: boolean;
     passesMinimum: (m: InternalMemberMetrics, score: number) => boolean;
+    tieBreakScore?: (m: InternalMemberMetrics) => number;
   }): InternalMemberMetrics | null => {
     if (candidates.length === 0) return null;
     let bestScore = higherIsBetter ? -Infinity : Infinity;
@@ -1157,11 +1207,19 @@ export function computeYearWrapped({
       }
     }
     const EPS = 1e-9;
-    const leaders = candidates.filter(
+    let leaders = candidates.filter(
       (c) => Math.abs(getScore(c) - bestScore) <= EPS
     );
     if (leaders.length === 0 || !passesMinimum(leaders[0], bestScore)) {
       return null;
+    }
+    if (tieBreakScore && leaders.length > 1) {
+      let bestTie = -Infinity;
+      for (const l of leaders) {
+        const ts = tieBreakScore(l);
+        if (ts > bestTie) bestTie = ts;
+      }
+      leaders = leaders.filter((l) => Math.abs(tieBreakScore(l) - bestTie) <= EPS);
     }
     const unassignedLeaders = leaders.filter((c) => !awardsByMember.has(c.memberId));
     if (unassignedLeaders.length === 0) {
@@ -1345,7 +1403,32 @@ export function computeYearWrapped({
     }
   }
 
-  // 9. Goal Shapeshifter
+  // 9. Master Plan Keeper
+  {
+    const planPool = primaryPool.filter(
+      (m) => m.plannedDays >= 20 && m.planFollowThroughRate !== null
+    );
+    const winner = pickCategoryWinner({
+      candidates: planPool,
+      getScore: (m) => m.planFollowThroughRate!,
+      passesMinimum: (_m, s) => s >= 0.7,
+      tieBreakScore: (m) => m.plannedKeptDays,
+    });
+    if (winner && winner.planFollowThroughRate !== null) {
+      awardsByMember.set(winner.memberId, {
+        id: 'master_plan_keeper',
+        title: 'Master Plan Keeper',
+        memberId: winner.memberId,
+        memberName: winner.memberName,
+        reason: `Worked out on ${Math.round(
+          winner.planFollowThroughRate * 100
+        )}% of planned days (${winner.plannedKeptDays} of ${winner.plannedDays}).`,
+        isBackup: false,
+      });
+    }
+  }
+
+  // 10. Goal Shapeshifter
   {
     const winner = pickCategoryWinner({
       candidates: primaryPool,
@@ -1525,6 +1608,12 @@ export function computeYearWrapped({
         h1ToH2Delta:
           m.h1ToH2Delta !== null ? Math.round(m.h1ToH2Delta * 100) : null,
         bestiePickedCount: m.bestiePickedCount,
+        plannedDays: m.plannedDays,
+        plannedKeptDays: m.plannedKeptDays,
+        planFollowThroughPct:
+          m.planFollowThroughRate !== null
+            ? Math.round(m.planFollowThroughRate * 100)
+            : null,
         collapsedGoalChanges: m.collapsedGoalChanges,
         personalityTitle: m.personality.title,
         awardTitle: award?.title ?? '—',

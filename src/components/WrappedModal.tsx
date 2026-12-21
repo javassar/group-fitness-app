@@ -51,7 +51,8 @@ type SlideId =
   | 'awards'
   | 'phase_ahead'
   | 'next_goal'
-  | 'note';
+  | 'note'
+  | 'recap';
 
 const SHORT_MONTHS = [
   'J',
@@ -565,7 +566,7 @@ export function WrappedModal({
       slides.push('awards');
     }
   }
-  slides.push('phase_ahead', 'next_goal', 'note');
+  slides.push('phase_ahead', 'next_goal', 'note', 'recap');
 
   const [slideIndex, setSlideIndex] = useState(0);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
@@ -592,10 +593,18 @@ export function WrappedModal({
 
   // Note to next year state
   const [noteText, setNoteText] = useState('');
-  const [isEditingExistingNote, setIsEditingExistingNote] = useState(false);
   const [isSavingNote, setIsSavingNote] = useState(false);
-  const [justSealedNote, setJustSealedNote] = useState(false);
+  const [sealFlightPhase, setSealFlightPhase] = useState<'idle' | 'flying' | 'settled'>('idle');
   const [noteFeedback, setNoteFeedback] = useState<string | null>(null);
+  const sealTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (sealTimerRef.current !== null) {
+        window.clearTimeout(sealTimerRef.current);
+      }
+    };
+  }, []);
 
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
@@ -764,12 +773,24 @@ export function WrappedModal({
   const handleSaveNote = async () => {
     setIsSavingNote(true);
     setNoteFeedback(null);
+    const trimmed = noteText.trim();
     const ok = await onSaveWrappedNote(noteText);
     setIsSavingNote(false);
     if (ok) {
-      setIsEditingExistingNote(false);
-      setJustSealedNote(noteText.trim().length > 0);
-      if (noteText.trim().length === 0) {
+      if (trimmed.length > 0) {
+        if (prefersReducedMotion()) {
+          setSealFlightPhase('settled');
+        } else {
+          setSealFlightPhase('flying');
+          if (sealTimerRef.current !== null) {
+            window.clearTimeout(sealTimerRef.current);
+          }
+          sealTimerRef.current = window.setTimeout(() => {
+            setSealFlightPhase('settled');
+            sealTimerRef.current = null;
+          }, 1250);
+        }
+      } else {
         setNoteFeedback('Note cleared.');
       }
     } else {
@@ -1166,7 +1187,11 @@ export function WrappedModal({
           )}
 
           {activeSlide === 'note' && (
-            <div className="wrapped-card wrapped-interactive">
+            <div
+              className={`wrapped-card ${
+                noteStatus.hasNextYearNote ? 'is-note-flight' : 'wrapped-interactive'
+              }`}
+            >
               <span className="wrapped-kicker">NOTE TO NEXT YEAR</span>
 
               {noteStatus.incomingNote && (
@@ -1180,39 +1205,45 @@ export function WrappedModal({
                 </div>
               )}
 
-              <h2 className="wrapped-section-title">
-                A note for your {nextYear} Wrapped
-              </h2>
-
-              {noteStatus.hasNextYearNote && !isEditingExistingNote ? (
-                <div
-                  className={`wrapped-note-sealed-card ${
-                    justSealedNote ? 'is-fresh-seal' : ''
-                  }`}
-                >
-                  <div className="wrapped-seal-emblem">
-                    <MailSealIcon size={28} />
-                    <span className="wrapped-seal-lock-pip">
-                      <LockIcon size={11} />
-                    </span>
-                  </div>
-                  <h3 className="wrapped-seal-title">Sealed for {nextYear}</h3>
-                  <p className="wrapped-lead">
-                    Tucked away safely until your {nextYear} Wrapped opens.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn-secondary wrapped-replace-note-btn"
-                    onClick={() => {
-                      setJustSealedNote(false);
-                      setIsEditingExistingNote(true);
-                    }}
-                  >
-                    Replace note
-                  </button>
+              {noteStatus.hasNextYearNote ? (
+                <div className="wrapped-note-sealed-card">
+                  {sealFlightPhase === 'flying' ? (
+                    <div className="wrapped-owl-flight-wrap" aria-live="polite">
+                      <div className="wrapped-owl-letter">
+                        <div className="wrapped-seal-emblem is-winged">
+                          <MailSealIcon size={32} />
+                          <span className="wrapped-seal-lock-pip">
+                            <LockIcon size={12} />
+                          </span>
+                        </div>
+                        <SparkleStarIcon size={12} className="wrapped-owl-sparkle s1" />
+                        <SparkleStarIcon size={10} className="wrapped-owl-sparkle s2" />
+                        <SparkleStarIcon size={14} className="wrapped-owl-sparkle s3" />
+                      </div>
+                      <h3 className="wrapped-seal-title wrapped-flight-caption">
+                        Sending to {nextYear}...
+                      </h3>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="wrapped-seal-emblem wrapped-stagger-1">
+                        <MailSealIcon size={28} />
+                        <span className="wrapped-seal-lock-pip">
+                          <LockIcon size={11} />
+                        </span>
+                      </div>
+                      <h3 className="wrapped-seal-title">Sealed for {nextYear}</h3>
+                      <p className="wrapped-lead">
+                        Your note is tucked away until your {nextYear} Wrapped opens.
+                      </p>
+                    </>
+                  )}
                 </div>
               ) : (
                 <>
+                  <h2 className="wrapped-section-title">
+                    A note for your {nextYear} Wrapped
+                  </h2>
                   <textarea
                     className="input-field wrapped-note-textarea"
                     rows={4}
@@ -1229,16 +1260,14 @@ export function WrappedModal({
                     <p className="wrapped-feedback is-success">{noteFeedback}</p>
                   )}
                   <div className="wrapped-note-actions">
-                    {isEditingExistingNote && (
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        disabled={isSavingNote}
-                        onClick={() => setIsEditingExistingNote(false)}
-                      >
-                        Cancel
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={isSavingNote}
+                      onClick={goNext}
+                    >
+                      Skip
+                    </button>
                     <button
                       type="button"
                       className="btn-primary"
@@ -1250,6 +1279,92 @@ export function WrappedModal({
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {activeSlide === 'recap' && (
+            <div className="wrapped-card is-poster">
+              <div className="wrapped-poster-top">
+                <span className="wrapped-poster-brand">
+                  <SparkleStarIcon size={12} />
+                  <span>{summary.year} WRAPPED</span>
+                </span>
+                <span className="wrapped-poster-member">{summary.memberName}</span>
+              </div>
+
+              <div className="wrapped-poster-hero">
+                <span className="wrapped-poster-total is-tabular">
+                  {summary.totalWorkouts}
+                </span>
+                <span className="wrapped-poster-total-label">
+                  workout{summary.totalWorkouts === 1 ? '' : 's'} ·{' '}
+                  {summary.workoutPercent}% active · {summary.avgDaysPerWeek}/wk
+                </span>
+              </div>
+
+              <div className="wrapped-poster-grid">
+                <div className="wrapped-poster-tile is-accent">
+                  <span className="wrapped-tile-label">Archetype</span>
+                  <span className="wrapped-poster-value">
+                    {summary.personality.title}
+                  </span>
+                </div>
+
+                <div className="wrapped-poster-tile is-accent">
+                  <span className="wrapped-tile-label">
+                    {summary.myAward ? 'Group Award' : 'Solo Missions'}
+                  </span>
+                  <span className="wrapped-poster-value">
+                    {summary.myAward
+                      ? summary.myAward.title
+                      : `${
+                          summary.soloEntries.find(
+                            (e) => e.memberId === summary.memberId
+                          )?.soloDays ?? 0
+                        } solo days`}
+                  </span>
+                </div>
+
+                <div className="wrapped-poster-tile">
+                  <span className="wrapped-tile-label">Best Month</span>
+                  <span className="wrapped-poster-value">
+                    {formatTieList(summary.bestMonths, true)}
+                  </span>
+                  <span className="wrapped-poster-sub">
+                    {summary.bestMonthWorkouts}{' '}
+                    {summary.bestMonthWorkouts === 1 ? 'workout' : 'workouts'}
+                  </span>
+                </div>
+
+                <div className="wrapped-poster-tile">
+                  <span className="wrapped-tile-label">
+                    {summary.bestie ? 'Workout Bestie' : 'Power Day'}
+                  </span>
+                  <span className="wrapped-poster-value">
+                    {summary.bestie
+                      ? summary.bestie.bestieName
+                      : formatTieList(summary.powerDays, true)}
+                  </span>
+                  <span className="wrapped-poster-sub">
+                    {summary.bestie
+                      ? `${summary.bestie.sharedWorkoutDays} shared days`
+                      : `${summary.powerDayPercent}% workout rate`}
+                  </span>
+                </div>
+              </div>
+
+              <div className="wrapped-poster-footer">
+                <span>
+                  {existingNextGoal
+                    ? `${nextYear} Goal: ${describeGoal(existingNextGoal, nextYear)}`
+                    : summary.goalSummary
+                    ? `${summary.year} Goal: ${summary.goalSummary.finalLabel}${
+                        summary.goalSummary.metFinalGoal ? ' ✓' : ''
+                      }`
+                    : `${summary.nonPausedDays} active days tracked`}
+                </span>
+                <span className="wrapped-poster-tag">Screenshot &amp; share</span>
+              </div>
             </div>
           )}
         </main>
@@ -1440,6 +1555,7 @@ export function WrappedModal({
                     <th>Goal %</th>
                     <th>H1→H2</th>
                     <th>Bestie Picks</th>
+                    <th>Plan Kept</th>
                     <th>Goal Δ</th>
                     <th>Personality</th>
                     <th>Award</th>
@@ -1466,6 +1582,11 @@ export function WrappedModal({
                           : '—'}
                       </td>
                       <td>{d.bestiePickedCount}</td>
+                      <td>
+                        {d.planFollowThroughPct !== null
+                          ? `${d.planFollowThroughPct}% (${d.plannedKeptDays}/${d.plannedDays})`
+                          : '—'}
+                      </td>
                       <td>{d.collapsedGoalChanges}</td>
                       <td>{d.personalityTitle}</td>
                       <td title={d.awardReason}>{d.awardTitle}</td>

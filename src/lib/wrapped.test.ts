@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { MockDataClient } from '../data/mockClient';
-import type { GoalHistoryEntry, Member, MemberGoal, MemberPause } from '../data/types';
+import type {
+  GoalHistoryEntry,
+  Member,
+  MemberGoal,
+  MemberPause,
+  Plan,
+  PlanRoutine,
+} from '../data/types';
 import {
   collapseGoalHistoryWithin24h,
   computeYearWrapped,
@@ -225,5 +232,141 @@ describe('computeYearWrapped', () => {
       .filter((a) => a.id !== 'special_guest')
       .map((a) => a.title);
     expect(new Set(nonGuestTitles).size).toBe(nonGuestTitles.length);
+  });
+
+  it('awards Master Plan Keeper cleanly with >=20 planned days, >=70% follow-through, and skips when leader already won', () => {
+    const members: Member[] = [
+      { id: 'm1', name: 'Top Athlete', timeZone: 'UTC' },
+      { id: 'm2', name: 'Planner', timeZone: 'UTC' },
+      { id: 'm3', name: 'Short Planner', timeZone: 'UTC' },
+      { id: 'm4', name: 'Metronome', timeZone: 'UTC' },
+    ];
+
+    const logs: GroupYearLog[] = [];
+    const plans: Plan[] = [];
+    const planRoutines: PlanRoutine[] = [];
+
+    // m1: works out every single day for Jan-Feb (59 days) -> wins Most Ripped
+    for (let day = 1; day <= 31; day++) {
+      logs.push({
+        memberId: 'm1',
+        logDate: `2026-01-${String(day).padStart(2, '0')}`,
+        status: 'worked_out',
+      });
+    }
+    for (let day = 1; day <= 28; day++) {
+      logs.push({
+        memberId: 'm1',
+        logDate: `2026-02-${String(day).padStart(2, '0')}`,
+        status: 'worked_out',
+      });
+    }
+
+    // m4: steady 3x/week every single week across Jan-Feb (0.0 weekly SD except partial weeks -> wins Most Consistent)
+    const janDates = Array.from({ length: 31 }, (_, i) => `2026-01-${String(i + 1).padStart(2, '0')}`);
+    const febDates = Array.from({ length: 28 }, (_, i) => `2026-02-${String(i + 1).padStart(2, '0')}`);
+    const m2Calendar = [...janDates, ...febDates];
+    for (const d of m2Calendar) {
+      const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
+      if (dow === 2 || dow === 4 || dow === 6) {
+        logs.push({ memberId: 'm4', logDate: d, status: 'worked_out' });
+      }
+    }
+
+    // m2: plans Mon(1), Wed(3), Fri(5) via weekly routine from 2026-01-01, skips 2026-01-02 (Fri),
+    // works out 21 of 24 planned days (88% >= 70%) with uneven weekly rhythm so doesn't win Most Consistent
+    planRoutines.push({
+      id: 'r-m2',
+      memberId: 'm2',
+      text: 'Strength + Run',
+      frequency: 'weekly',
+      weekdays: [1, 3, 5],
+      monthlyOrdinal: null,
+      startDate: '2026-01-01',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+    });
+    plans.push({
+      memberId: 'm2',
+      date: '2026-01-02',
+      text: '',
+      isSkip: true,
+      updatedAt: '2026-01-02T00:00:00Z',
+    });
+
+    let m2PlannedMatched = 0;
+    let m2PlannedWorked = 0;
+    for (const d of m2Calendar) {
+      const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
+      if (d !== '2026-01-02' && (dow === 1 || dow === 3 || dow === 5)) {
+        m2PlannedMatched += 1;
+        if (m2PlannedWorked < 21) {
+          logs.push({ memberId: 'm2', logDate: d, status: 'worked_out' });
+          m2PlannedWorked += 1;
+        }
+      }
+    }
+    expect(m2PlannedMatched).toBeGreaterThanOrEqual(20);
+
+    // m3: plans 10 single days and completes 10/10 (100%, but < 20 planned days -> excluded)
+    // plus works out 15 other days (25 total) so in primaryPool
+    for (let day = 1; day <= 25; day++) {
+      const d = `2026-01-${String(day).padStart(2, '0')}`;
+      logs.push({ memberId: 'm3', logDate: d, status: 'worked_out' });
+      if (day <= 10) {
+        plans.push({
+          memberId: 'm3',
+          date: d,
+          text: 'Lift',
+          updatedAt: `${d}T00:00:00Z`,
+        });
+      }
+    }
+
+    const wrapped = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'm2',
+      members,
+      yearLogs: logs,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+      plans,
+      planRoutines,
+      referenceDate: '2026-02-28',
+    });
+
+    expect(wrapped).not.toBeNull();
+    const m2Diag = wrapped!.diagnostics.find((d) => d.memberId === 'm2');
+    expect(m2Diag?.plannedDays).toBe(m2PlannedMatched);
+    expect(m2Diag?.plannedKeptDays).toBe(21);
+    expect(m2Diag?.awardTitle).toBe('Master Plan Keeper');
+    expect(m2Diag?.awardReason).toContain('of planned days');
+
+    // Now make m1 ALSO plan 20 days at 100% follow-through (higher than m2).
+    // Since m1 already wins Most Ripped, Master Plan Keeper must skip instead of dropping to m2!
+    for (let day = 1; day <= 20; day++) {
+      plans.push({
+        memberId: 'm1',
+        date: `2026-01-${String(day).padStart(2, '0')}`,
+        text: 'Daily train',
+        updatedAt: '2026-01-01T00:00:00Z',
+      });
+    }
+    const wrappedSkipped = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'm2',
+      members,
+      yearLogs: logs,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+      plans,
+      planRoutines,
+      referenceDate: '2026-02-28',
+    });
+    expect(
+      wrappedSkipped!.groupAwards.some((a) => a.title === 'Master Plan Keeper')
+    ).toBe(false);
   });
 });

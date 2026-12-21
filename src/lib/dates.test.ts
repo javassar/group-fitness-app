@@ -6,6 +6,7 @@ import {
   getCurrentWeekDates,
   getDateRangeAscending,
   getDateRangeDescending,
+  getDemoDateQueryParam,
   getUnloggedDates,
   resolveSelectedDateOnRollover,
 } from './dates';
@@ -175,6 +176,16 @@ describe('dates helper functions', () => {
       expect(getBacklogMinDate('2027-01-07')).toBe('2026-12-31');
       expect(getBacklogMinDate('2027-01-08')).toBe('2027-01-01');
       expect(getBacklogMinDate('2027-06-15')).toBe('2027-01-01');
+    });
+  });
+
+  describe('getDemoDateQueryParam', () => {
+    it('parses valid YYYY-MM-DD dates and rejects invalid calendar dates', () => {
+      expect(getDemoDateQueryParam('?demo=1&demoDate=2027-01-01')).toBe('2027-01-01');
+      expect(getDemoDateQueryParam('?demoDate=2026-12-31')).toBe('2026-12-31');
+      expect(getDemoDateQueryParam('?demoDate=2027-02-30')).toBeNull();
+      expect(getDemoDateQueryParam('?demoDate=not-a-date')).toBeNull();
+      expect(getDemoDateQueryParam('')).toBeNull();
     });
   });
 });

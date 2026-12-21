@@ -171,18 +171,52 @@ export class MockDataClient implements DataClient {
     }
 
     if (currentYear >= 2026) {
-      // Supplement Audrey and Jackie with earlier-year logs so demo mode shows realistic On track states
+      // Seed full 2026 logs & goals so 2026 Wrapped and Jan 2027 transitions work cleanly in Demo mode
+      const days2026 = getDateRangeDescending(
+        '2026-01-01',
+        currentYear === 2026 ? today : '2026-12-31'
+      ).reverse();
       const daysToSeedSet = new Set(daysToSeed);
-      const earlierDays = allDaysSoFar.filter((d) => !daysToSeedSet.has(d)).reverse();
-      for (let i = 0; i < earlierDays.length; i++) {
-        const date = earlierDays[i];
-        // Jackie / Taylor: ~48% workout rate across earlier days
+      const earlierDays2026 = days2026.filter((d) => !daysToSeedSet.has(d));
+
+      if (currentYear > 2026) {
+        // Populate 2026 workouts/rest for active members (leaving m-joie / Riley at 0 workouts)
+        for (const member of this.members) {
+          if (member.id === 'm-joie' || member.id === 'm-jeannie') continue;
+          if (member.id === 'm-jackie' || member.id === 'm-audrey') continue;
+          for (const date of earlierDays2026) {
+            const roll = rand();
+            if (roll < 0.52) {
+              this.logs.set(`${member.id}:${date}`, {
+                date,
+                status: 'worked_out',
+                note: null,
+              });
+            } else if (roll < 0.8) {
+              this.logs.set(`${member.id}:${date}`, {
+                date,
+                status: 'no_workout',
+                note: null,
+              });
+            }
+          }
+        }
+        // Sample incoming note from 2026 for Taylor (m-jackie) to preview past-self note reveal
+        this.wrappedNotes.set(
+          'm-jackie:2026',
+          'Keep showing up on busy weeks — future you will be stoked!'
+        );
+      }
+
+      for (let i = 0; i < earlierDays2026.length; i++) {
+        const date = earlierDays2026[i];
+        // Jackie / Taylor: ~48% workout rate across earlier 2026 days
         this.logs.set(`m-jackie:${date}`, {
           date,
           status: i % 25 < 12 ? 'worked_out' : 'no_workout',
           note: null,
         });
-        // Audrey / Alex: ~36% workout rate across earlier days
+        // Audrey / Alex: ~36% workout rate across earlier 2026 days
         this.logs.set(`m-audrey:${date}`, {
           date,
           status: i % 11 < 4 ? 'worked_out' : 'no_workout',
@@ -194,11 +228,13 @@ export class MockDataClient implements DataClient {
 
       const seedHistory = (
         memberId: string,
-        entries: Array<{ date: string; goal: Goal }>
+        goalYear: number,
+        entries: Array<{ date: string; goal: Goal }>,
+        seedCurrentTarget = true
       ) => {
         const memberName = memberNameById.get(memberId) ?? memberId;
         const effectiveEntries =
-          currentYear === 2026 ? entries : entries.filter((e) => e.date <= today);
+          goalYear === 2026 ? entries : entries.filter((e) => e.date <= today);
         let prev: Goal | null = null;
         let changeCount = 0;
         for (const entry of effectiveEntries) {
@@ -209,7 +245,7 @@ export class MockDataClient implements DataClient {
             newGoal: { ...entry.goal },
             changedAt,
             effectiveDate: entry.date,
-            year: currentYear,
+            year: goalYear,
           });
           if (prev !== null) {
             changeCount += 1;
@@ -219,44 +255,59 @@ export class MockDataClient implements DataClient {
               oldGoal: prev,
               newGoal: { ...entry.goal },
               changedAt,
-              year: currentYear,
+              year: goalYear,
             });
           }
           prev = { ...entry.goal };
         }
-        if (prev !== null) {
-          this.memberGoals.set(`${memberId}:${currentYear}`, {
+        if (prev !== null && seedCurrentTarget) {
+          this.memberGoals.set(`${memberId}:${goalYear}`, {
             goal: prev,
             changeCount,
           });
         }
       };
 
-      // Gray / Sam: Goal met (20 days)
-      seedHistory('m-gray', [
-        { date: `${currentYear}-01-01`, goal: { type: 'days', value: 20 } },
+      // Seed 2026 goals & history
+      seedHistory('m-gray', 2026, [
+        { date: '2026-01-01', goal: { type: 'days', value: 20 } },
       ]);
-      // Jackie / Taylor: On track with 1 raise and 1 lower
-      seedHistory('m-jackie', [
-        { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 40 } },
-        { date: `${currentYear}-05-01`, goal: { type: 'percent', value: 55 } },
-        { date: `${currentYear}-09-01`, goal: { type: 'percent', value: 45 } },
+      seedHistory('m-jackie', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 40 } },
+        { date: '2026-05-01', goal: { type: 'percent', value: 55 } },
+        { date: '2026-09-01', goal: { type: 'percent', value: 45 } },
       ]);
-      // Audrey / Alex: On track with 1 lower
-      seedHistory('m-audrey', [
-        { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 40 } },
-        { date: `${currentYear}-06-01`, goal: { type: 'percent', value: 32 } },
+      seedHistory('m-audrey', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 40 } },
+        { date: '2026-06-01', goal: { type: 'percent', value: 32 } },
       ]);
-      // Jack / Jordan: Behind with 1 lower
-      seedHistory('m-jack', [
-        { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 60 } },
-        { date: `${currentYear}-04-01`, goal: { type: 'percent', value: 50 } },
+      seedHistory('m-jack', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 60 } },
+        { date: '2026-04-01', goal: { type: 'percent', value: 50 } },
       ]);
-      // Jan / Casey: Behind with 1 raise
-      seedHistory('m-jan', [
-        { date: `${currentYear}-01-01`, goal: { type: 'days', value: 120 } },
-        { date: `${currentYear}-03-15`, goal: { type: 'days', value: 150 } },
+      seedHistory('m-jan', 2026, [
+        { date: '2026-01-01', goal: { type: 'days', value: 120 } },
+        { date: '2026-03-15', goal: { type: 'days', value: 150 } },
       ]);
+
+      // In 2027+ demo simulations:
+      // - Jackie (Taylor): Wrapped-eligible, NO 2027 goal yet (tests post-Wrapped GoalSetupScreen)
+      // - Audrey (Alex): Wrapped-eligible, pre-set Dec 2026 goal for 2027 (tests EarlyGoalConfirmModal)
+      // - Joie (Riley): 0 workouts in 2026, NO 2027 goal (tests non-Wrapped Jan 1 flow)
+      if (currentYear >= 2027) {
+        seedHistory(currentYear > 2026 ? 'm-gray' : 'm-gray', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'days', value: 150 } },
+        ]);
+        seedHistory('m-audrey', currentYear, [
+          { date: '2026-12-20', goal: { type: 'percent', value: 35 } },
+        ]);
+        seedHistory('m-jack', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 50 } },
+        ]);
+        seedHistory('m-jan', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'days', value: 140 } },
+        ]);
+      }
       // Jeannie (Morgan) and Joie (Riley) intentionally start with no goal
     }
 
@@ -856,6 +907,7 @@ export class MockDataClient implements DataClient {
 
   private wrappedNotes: Map<string, string> = new Map();
 
+  // 2026-12-20 or earlier date: show full year logs in 2026 when currentYear === 2027
   async getGroupYearLogs(year: number): Promise<GroupYearLogEntry[]> {
     this.assertPasscode();
     const yearStart = `${year}-01-01`;
