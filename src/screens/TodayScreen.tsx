@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type {
   DayLog,
   DayStatus,
+  Goal,
   GoalChange,
   GoalHistoryEntry,
   GroupStatsRow,
@@ -54,6 +55,9 @@ interface TodayScreenProps {
   onRemindTomorrowAlert?: () => void;
   onDismissAlertForYear?: () => void;
   onChangeGoal?: (skipPassage?: boolean) => void;
+  nextYearGoal?: Goal | null;
+  showNextYearGoalPrompt?: boolean;
+  onConfigureNextYearGoal?: () => void;
   onGoToSettings?: () => void;
   onDismissInstallHint: () => void;
   onReviewUnlogged: () => void;
@@ -85,6 +89,9 @@ export function TodayScreen({
   onRemindTomorrowAlert,
   onDismissAlertForYear,
   onChangeGoal,
+  nextYearGoal = null,
+  showNextYearGoalPrompt = false,
+  onConfigureNextYearGoal,
   onGoToSettings,
   onDismissInstallHint,
   onReviewUnlogged,
@@ -379,6 +386,9 @@ export function TodayScreen({
               ? () => todayCardCelebrationRef.current?.replayGoalCelebration(goalReplayInfo)
               : undefined
           }
+          nextYearGoal={nextYearGoal}
+          showNextYearPrompt={showNextYearGoalPrompt}
+          onConfigureNextYearGoal={onConfigureNextYearGoal}
         />
       )}
 

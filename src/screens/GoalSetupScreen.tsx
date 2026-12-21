@@ -17,6 +17,7 @@ interface GoalSetupScreenProps {
   accounting?: GoalPaceAccounting;
   onSaveGoal: (goal: Goal) => Promise<void>;
   onNotYou: () => void;
+  onCancel?: () => void;
   isSaving: boolean;
   errorMessage?: string | null;
 }
@@ -27,9 +28,11 @@ export function GoalSetupScreen({
   accounting,
   onSaveGoal,
   onNotYou,
+  onCancel,
   isSaving,
   errorMessage,
 }: GoalSetupScreenProps) {
+  const isPlanningAhead = Boolean(onCancel);
   const [goalType, setGoalType] = useState<GoalType>('days');
   const [valueStr, setValueStr] = useState('');
   const [hasTyped, setHasTyped] = useState(false);
@@ -81,26 +84,39 @@ export function GoalSetupScreen({
     <div className="screen-center">
       <div className="screen-card goal-setup-card">
         <header className="goal-setup-top-bar">
-          <span className="goal-setup-user">
-            {memberName ? `Signed in as ${memberName}` : ''}
-          </span>
-          <button
-            type="button"
-            className="btn-text-link goal-setup-not-you-btn"
-            onClick={onNotYou}
-            disabled={isSaving}
-          >
-            Not you?
-          </button>
+          {onCancel ? (
+            <button
+              type="button"
+              className="btn-text-link goal-change-cancel-btn"
+              onClick={onCancel}
+              disabled={isSaving}
+            >
+              Cancel
+            </button>
+          ) : (
+            <>
+              <span className="goal-setup-user">
+                {memberName ? `Signed in as ${memberName}` : ''}
+              </span>
+              <button
+                type="button"
+                className="btn-text-link goal-setup-not-you-btn"
+                onClick={onNotYou}
+                disabled={isSaving}
+              >
+                Not you?
+              </button>
+            </>
+          )}
         </header>
 
         {!isConfirming ? (
           <>
             <h1 className="screen-title">Set your {year} goal</h1>
             <p className="screen-subtitle">
-              Choose how many days you will work out this year, or what percent of
-              days. You can change it later, but it takes effort and the group sees
-              every change.
+              {isPlanningAhead
+                ? `Choose how many days you want to work out in ${year}, or what percent of days. You can edit it freely before January 1 without penalty.`
+                : 'Choose how many days you will work out this year, or what percent of days. You can change it later, but it takes effort and the group sees every change.'}
             </p>
 
             <form onSubmit={handleSetGoalClick} className="goal-setup-form">
@@ -166,8 +182,10 @@ export function GoalSetupScreen({
             <h1 className="screen-title">Confirm your goal</h1>
             <p className="screen-subtitle">
               Your {year} goal will be{' '}
-              <strong>{describeGoal(pendingGoal, year, accounting?.effectiveTotalDays)}</strong> ({confirmPaceText}). Changing it later
-              means typing a passage with no mistakes.
+              <strong>{describeGoal(pendingGoal, year, accounting?.effectiveTotalDays)}</strong> ({confirmPaceText}).{' '}
+              {isPlanningAhead
+                ? 'You can change it anytime before January 1 without it counting as a goal change.'
+                : 'Changing it later means typing a passage with no mistakes.'}
             </p>
 
             {errorMessage && <p className="form-error">{errorMessage}</p>}

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearUnfeasibleGoalDismissal,
+  getEarlyGoalConfirmed,
   getUnfeasibleGoalDismissal,
   isUnfeasibleGoalDismissedOnDate,
+  setEarlyGoalConfirmed,
   setUnfeasibleGoalDismissal,
 } from './storage';
 
@@ -71,5 +73,16 @@ describe('unfeasible goal alert dismissal persistence', () => {
     expect(getUnfeasibleGoalDismissal('m1', 2026)).toBeNull();
     expect(() => setUnfeasibleGoalDismissal('m1', 2026, { mode: 'year' })).not.toThrow();
     expect(() => clearUnfeasibleGoalDismissal('m1', 2026)).not.toThrow();
+    expect(getEarlyGoalConfirmed('m1', 2027)).toBe(false);
+    expect(() => setEarlyGoalConfirmed('m1', 2027)).not.toThrow();
+  });
+
+  it('persists early goal confirmation per member, year, and demo scope', () => {
+    expect(getEarlyGoalConfirmed('m1', 2027, false)).toBe(false);
+    setEarlyGoalConfirmed('m1', 2027, false);
+    expect(getEarlyGoalConfirmed('m1', 2027, false)).toBe(true);
+    expect(getEarlyGoalConfirmed('m2', 2027, false)).toBe(false);
+    expect(getEarlyGoalConfirmed('m1', 2028, false)).toBe(false);
+    expect(getEarlyGoalConfirmed('m1', 2027, true)).toBe(false);
   });
 });

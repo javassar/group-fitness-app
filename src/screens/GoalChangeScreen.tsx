@@ -17,6 +17,7 @@ interface GoalChangeScreenProps {
   isSaving: boolean;
   errorMessage?: string | null;
   skipPassage?: boolean;
+  noPenalty?: boolean;
 }
 
 export function GoalChangeScreen({
@@ -28,6 +29,7 @@ export function GoalChangeScreen({
   isSaving,
   errorMessage,
   skipPassage = false,
+  noPenalty = false,
 }: GoalChangeScreenProps) {
   const [step, setStep] = useState<1 | 2>(skipPassage ? 2 : 1);
 
@@ -149,10 +151,16 @@ export function GoalChangeScreen({
         ) : (
           <div className="goal-edit-box">
             <h1 className="screen-title">
-              {skipPassage ? 'Adjust your goal' : 'Set your new goal'}
+              {noPenalty
+                ? `Edit your ${year} goal`
+                : skipPassage
+                ? 'Adjust your goal'
+                : 'Set your new goal'}
             </h1>
             <p className="screen-subtitle">
-              {skipPassage
+              {noPenalty
+                ? `Adjust your ${year} target without counting as a goal change.`
+                : skipPassage
                 ? `Choose a realistic target for the remainder of ${year}.`
                 : `Choose your updated target for ${year}.`}
             </p>

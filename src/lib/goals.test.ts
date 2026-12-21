@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MockDataClient } from '../data/mockClient';
 import { dayOfYear, daysInYear } from './dates';
 import {
@@ -401,13 +401,22 @@ describe('formatGoalHelperText, computeWorkoutsTarget, and getGoalCardHeadline',
 });
 
 describe('MockDataClient goal storage and behavior', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('manages goals, change tracking, and change logs correctly', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'));
     const client = new MockDataClient('test');
     const year = 2027;
 
-    // 1. Initial state has no goals
+    // 1. Initial state has no goals for 2027
     const initialGoals = await client.getGoals(year);
     expect(initialGoals).toEqual([]);
+
+    // Switch clock into 2027 so setting and changing a 2027 goal follows mid-year rules
+    vi.setSystemTime(new Date('2027-06-15T12:00:00Z'));
 
     // 2. Setting first goal creates no change log entry
     await client.setGoal('m-jackie', year, { type: 'days', value: 200 });
@@ -471,6 +480,65 @@ describe('MockDataClient goal storage and behavior', () => {
 
     const goals = await client.getGoals(2026);
     expect(goals.find((g) => g.memberId === 'm-joie')).toBeUndefined();
+  });
+
+  it('allows setting and updating next year goal in Dec 18-31 and confirming/changing penalty-free on Jan 1', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-17T12:00:00Z'));
+    const client = new MockDataClient('test');
+
+    // Before Dec 18, setting 2027 goal is blocked
+    await expect(
+      client.setGoal('m-jackie', 2027, { type: 'days', value: 180 })
+    ).rejects.toThrow('goals can only be set for the current year');
+
+    // On Dec 20 (last two weeks of 2026), setting 2027 goal succeeds
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'));
+    await client.setGoal('m-jackie', 2027, { type: 'days', value: 180 });
+    expect(
+      (await client.getGoals(2027)).find((g) => g.memberId === 'm-jackie')
+    ).toEqual({
+      memberId: 'm-jackie',
+      goal: { type: 'days', value: 180 },
+      changeCount: 0,
+    });
+
+    // Editing 2027 goal again in Dec before Jan 1 keeps changeCount at 0
+    vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
+    await client.setGoal('m-jackie', 2027, { type: 'percent', value: 50 });
+    expect(
+      (await client.getGoals(2027)).find((g) => g.memberId === 'm-jackie')
+    ).toEqual({
+      memberId: 'm-jackie',
+      goal: { type: 'percent', value: 50 },
+      changeCount: 0,
+    });
+    expect(await client.getGoalChanges(2027)).toEqual([]);
+
+    // On Jan 1, adjusting the pre-set goal once is penalty-free and confirms it for 2027
+    vi.setSystemTime(new Date('2027-01-01T12:00:00Z'));
+    await client.setGoal('m-jackie', 2027, { type: 'days', value: 150 });
+    expect(
+      (await client.getGoals(2027)).find((g) => g.memberId === 'm-jackie')
+    ).toEqual({
+      memberId: 'm-jackie',
+      goal: { type: 'days', value: 150 },
+      changeCount: 0,
+    });
+    expect(await client.getGoalChanges(2027)).toEqual([]);
+    const historyAfterConfirm = (await client.getGoalHistory(2027)).filter(
+      (h) => h.memberId === 'm-jackie'
+    );
+    expect(historyAfterConfirm).toHaveLength(1);
+    expect(historyAfterConfirm[0].effectiveDate).toBe('2027-01-01');
+
+    // A later change after Jan 1 confirmation DOES count as a goal change
+    vi.setSystemTime(new Date('2027-02-01T12:00:00Z'));
+    await client.setGoal('m-jackie', 2027, { type: 'days', value: 140 });
+    expect(
+      (await client.getGoals(2027)).find((g) => g.memberId === 'm-jackie')?.changeCount
+    ).toBe(1);
+    expect(await client.getGoalChanges(2027)).toHaveLength(1);
   });
 });
 

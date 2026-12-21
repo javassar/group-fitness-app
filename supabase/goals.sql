@@ -57,19 +57,24 @@ set search_path = public, extensions
 as $$
 declare
   v_today date;
+  v_time_zone text;
+  v_current_year int;
   v_days_in_year int;
   v_old member_goals%rowtype;
+  v_is_pre_year_goal boolean;
 begin
   perform assert_passcode(p_passcode);
 
-  select (now() at time zone m.time_zone)::date
-    into v_today
+  select (now() at time zone m.time_zone)::date, m.time_zone
+    into v_today, v_time_zone
     from members m
     where m.id = p_member_id;
   if v_today is null then
     raise exception 'unknown member';
   end if;
-  if p_year <> extract(year from v_today)::int then
+  v_current_year := extract(year from v_today)::int;
+  if p_year <> v_current_year
+     and not (p_year = v_current_year + 1 and v_today >= make_date(v_current_year, 12, 18)) then
     raise exception 'goals can only be set for the current year';
   end if;
 
@@ -89,16 +94,47 @@ begin
     where g.member_id = p_member_id and g.year = p_year;
 
   if found then
-    if v_old.goal_type = p_goal_type and v_old.goal_value = p_goal_value then
-      return;
+    v_is_pre_year_goal :=
+      (p_year > v_current_year)
+      or ((v_old.set_at at time zone v_time_zone)::date < make_date(p_year, 1, 1));
+
+    if v_is_pre_year_goal then
+      if p_year > v_current_year
+         and v_old.goal_type = p_goal_type
+         and v_old.goal_value = p_goal_value then
+        return;
+      end if;
+
+      update member_goals
+        set goal_type = p_goal_type, goal_value = p_goal_value, set_at = now()
+        where member_id = p_member_id and year = p_year;
+
+      update goal_changes
+        set new_goal_type = p_goal_type,
+            new_goal_value = p_goal_value,
+            changed_at = now()
+        where member_id = p_member_id
+          and year = p_year
+          and old_goal_type is null;
+
+      if not found then
+        insert into goal_changes
+          (member_id, year, old_goal_type, old_goal_value, new_goal_type, new_goal_value)
+        values
+          (p_member_id, p_year, null, null, p_goal_type, p_goal_value);
+      end if;
+    else
+      if v_old.goal_type = p_goal_type and v_old.goal_value = p_goal_value then
+        return;
+      end if;
+      update member_goals
+        set goal_type = p_goal_type, goal_value = p_goal_value, set_at = now()
+        where member_id = p_member_id and year = p_year;
+      insert into goal_changes
+        (member_id, year, old_goal_type, old_goal_value, new_goal_type, new_goal_value)
+      values
+        (p_member_id, p_year, v_old.goal_type, v_old.goal_value, p_goal_type, p_goal_value);
     end if;
-    update member_goals
-      set goal_type = p_goal_type, goal_value = p_goal_value, set_at = now()
-      where member_id = p_member_id and year = p_year;
-    insert into goal_changes
-      (member_id, year, old_goal_type, old_goal_value, new_goal_type, new_goal_value)
-    values
-      (p_member_id, p_year, v_old.goal_type, v_old.goal_value, p_goal_type, p_goal_value);
   else
     insert into member_goals (member_id, year, goal_type, goal_value)
     values (p_member_id, p_year, p_goal_type, p_goal_value);

@@ -28,9 +28,12 @@ interface SettingsScreenProps {
   isDemo?: boolean;
   currentGoal?: Goal | null;
   currentYear?: number;
+  nextYearGoal?: Goal | null;
+  showNextYearGoalPrompt?: boolean;
   memberPauses?: MemberPause[];
   onToggleMemberPause?: () => Promise<void>;
   onChangeGoal?: () => void;
+  onConfigureNextYearGoal?: () => void;
 }
 
 export function SettingsScreen({
@@ -43,9 +46,12 @@ export function SettingsScreen({
   isDemo: isDemoProp,
   currentGoal,
   currentYear,
+  nextYearGoal = null,
+  showNextYearGoalPrompt = false,
   memberPauses,
   onToggleMemberPause,
   onChangeGoal,
+  onConfigureNextYearGoal,
 }: SettingsScreenProps) {
   const isDemo = isDemoProp ?? isMockMode();
   const [reminderState, setReminderState] = useState<ReminderUiState>('off');
@@ -237,6 +243,36 @@ export function SettingsScreen({
                 Change Goal
               </button>
             </div>
+            {showNextYearGoalPrompt && onConfigureNextYearGoal && (
+              <div className="settings-next-year-goal">
+                <h3 className="settings-subsection-title">{currentYear + 1} Goal</h3>
+                <p className="settings-explanation">
+                  {nextYearGoal ? (
+                    <>
+                      Your {currentYear + 1} goal is set to{' '}
+                      <strong>{describeGoal(nextYearGoal, currentYear + 1)}</strong>. Edits
+                      before January 1 don&apos;t count as a goal change.
+                    </>
+                  ) : (
+                    <>
+                      Plan ahead for {currentYear + 1}. You can change it freely before
+                      January 1 without penalty.
+                    </>
+                  )}
+                </p>
+                <div className="settings-btn-row">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={onConfigureNextYearGoal}
+                  >
+                    {nextYearGoal
+                      ? `Edit ${currentYear + 1} Goal`
+                      : `Set ${currentYear + 1} Goal`}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </section>
       )}

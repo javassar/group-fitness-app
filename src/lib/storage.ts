@@ -21,6 +21,7 @@ const KEY_HOLIDAY_DISMISSED = 'gfa.holidayThemeDismissed';
 const KEY_HOLIDAY_EARLY_OPT_IN = 'gfa.holidayEarlyOptIn';
 const KEY_HOLIDAY_PROMPT_DISMISSED = 'gfa.holidayPromptDismissed';
 const KEY_UNFEASIBLE_DISMISSAL_PREFIX = 'gfa.unfeasibleDismissal';
+const KEY_EARLY_GOAL_CONFIRMED_PREFIX = 'gfa.earlyGoalConfirmed';
 
 export type UnfeasibleDismissal =
   | { mode: 'year' }
@@ -351,4 +352,33 @@ export function isUnfeasibleGoalDismissedOnDate(
   if (!dismissal) return false;
   if (dismissal.mode === 'year') return true;
   return todayDate < dismissal.remindOnDate;
+}
+
+function earlyGoalConfirmedKey(
+  memberId: string,
+  year: number,
+  isDemo: boolean
+): string {
+  const scope = isDemo ? 'demo' : 'live';
+  return `${KEY_EARLY_GOAL_CONFIRMED_PREFIX}.${scope}.${year}.${memberId}`;
+}
+
+export function getEarlyGoalConfirmed(
+  memberId: string,
+  year: number,
+  isDemo = false
+): boolean {
+  try {
+    return localStorage.getItem(earlyGoalConfirmedKey(memberId, year, isDemo)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setEarlyGoalConfirmed(
+  memberId: string,
+  year: number,
+  isDemo = false
+): void {
+  setStorageValue(earlyGoalConfirmedKey(memberId, year, isDemo), '1');
 }

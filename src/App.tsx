@@ -17,8 +17,14 @@ import type {
 } from './data/types';
 import { createDataClient, isDemoQueryParam, isMockMode } from './data';
 import { DEMO_DEFAULT_MEMBER_ID } from './data/mockClient';
-import { addDays, deviceTimeZone, getBacklogMinDate, todayLocal } from './lib/dates';
-import { GOALS_START_YEAR } from './lib/goals';
+import {
+  addDays,
+  daysInYear,
+  deviceTimeZone,
+  getBacklogMinDate,
+  todayLocal,
+} from './lib/dates';
+import { GOALS_START_YEAR, isLastTwoWeeksOfYear } from './lib/goals';
 import {
   computeMemberPauseSummary,
   computeMemberYearAccounting,
@@ -35,6 +41,7 @@ import {
   clearUnfeasibleGoalDismissal,
   dismissHolidayOfferPrompt,
   getActiveHolidayOfferPrompt,
+  getEarlyGoalConfirmed,
   getEarlyHolidayOptInKey,
   getStoredDemoMemberId,
   getStoredDemoMode,
@@ -45,6 +52,7 @@ import {
   isUnfeasibleGoalDismissedOnDate,
   resolveEffectiveTheme,
   saveUserThemeChoice,
+  setEarlyGoalConfirmed,
   setEarlyHolidayOptIn,
   setStoredDemoMemberId,
   setStoredDemoMode,
@@ -63,6 +71,7 @@ import { HistoryScreen } from './screens/HistoryScreen';
 import { PlannerScreen } from './screens/PlannerScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { HolidayOfferModal } from './components/HolidayOfferModal';
+import { EarlyGoalConfirmModal } from './components/EarlyGoalConfirmModal';
 import { TabBar, type TabType } from './components/TabBar';
 
 export function App() {
@@ -102,6 +111,7 @@ export function App() {
   const [memberLogs, setMemberLogs] = useState<DayLog[]>([]);
   const [viewingMemberLogs, setViewingMemberLogs] = useState<DayLog[]>([]);
   const [memberGoals, setMemberGoals] = useState<MemberGoal[]>([]);
+  const [nextYearGoals, setNextYearGoals] = useState<MemberGoal[]>([]);
   const [goalChanges, setGoalChanges] = useState<GoalChange[]>([]);
   const [memberPauses, setMemberPauses] = useState<MemberPause[]>([]);
   const [prevYearPauses, setPrevYearPauses] = useState<MemberPause[]>([]);
@@ -112,7 +122,12 @@ export function App() {
   const loadedPlanRangesRef = useRef<{ startDate: string; endDate: string }[]>([]);
   const pendingPlanRangesRef = useRef<Set<string>>(new Set());
   const [isChangingGoal, setIsChangingGoal] = useState(false);
+  const [editingNextYearGoal, setEditingNextYearGoal] = useState(false);
   const [skipFrictionPassage, setSkipFrictionPassage] = useState(false);
+  const [isPenaltyFreeGoalChange, setIsPenaltyFreeGoalChange] = useState(false);
+  const [sessionConfirmedEarlyGoalKey, setSessionConfirmedEarlyGoalKey] = useState<string | null>(
+    null
+  );
   const [sessionUnfeasibleDismissal, setSessionUnfeasibleDismissal] = useState<{
     key: string;
     dismissal: UnfeasibleDismissal;
@@ -212,7 +227,10 @@ export function App() {
   if (currentYear !== prevYear) {
     setPrevYear(currentYear);
     setIsChangingGoal(false);
+    setEditingNextYearGoal(false);
     setSkipFrictionPassage(false);
+    setIsPenaltyFreeGoalChange(false);
+    setSessionConfirmedEarlyGoalKey(null);
     setSessionUnfeasibleDismissal(null);
     setGoalErrorMessage(null);
     setViewingMemberLogs([]);
@@ -236,6 +254,7 @@ export function App() {
     setMemberLogs([]);
     setViewingMemberLogs([]);
     setMemberGoals([]);
+    setNextYearGoals([]);
     setGoalChanges([]);
     setMemberPauses([]);
     setPrevYearPauses([]);
@@ -245,7 +264,10 @@ export function App() {
     setPlanRoutines([]);
     setHistoryViewingMemberId(null);
     setIsChangingGoal(false);
+    setEditingNextYearGoal(false);
     setSkipFrictionPassage(false);
+    setIsPenaltyFreeGoalChange(false);
+    setSessionConfirmedEarlyGoalKey(null);
     setSessionUnfeasibleDismissal(null);
     setErrorMessage(null);
     setGoalErrorMessage(null);
@@ -273,6 +295,7 @@ export function App() {
     setMemberLogs([]);
     setViewingMemberLogs([]);
     setMemberGoals([]);
+    setNextYearGoals([]);
     setGoalChanges([]);
     setMemberPauses([]);
     setPrevYearPauses([]);
@@ -282,7 +305,10 @@ export function App() {
     setPlanRoutines([]);
     setHistoryViewingMemberId(null);
     setIsChangingGoal(false);
+    setEditingNextYearGoal(false);
     setSkipFrictionPassage(false);
+    setIsPenaltyFreeGoalChange(false);
+    setSessionConfirmedEarlyGoalKey(null);
     setSessionUnfeasibleDismissal(null);
     setErrorMessage(null);
     setGoalErrorMessage(null);
@@ -398,9 +424,15 @@ export function App() {
       }
       const plansPromise = client.getPlans(planStart, planEnd);
       const routinesPromise = client.getPlanRoutines();
+      const showNextYearGoalPrompt =
+        currentYear >= GOALS_START_YEAR && isLastTwoWeeksOfYear(currentDate, currentYear);
+      const nextYearGoalsPromise = showNextYearGoalPrompt
+        ? client.getGoals(currentYear + 1)
+        : Promise.resolve<MemberGoal[]>([]);
       if (currentYear >= GOALS_START_YEAR) {
         const [
           goals,
+          loadedNextYearGoals,
           changes,
           pauses,
           loadedPrevPauses,
@@ -410,6 +442,7 @@ export function App() {
           loadedRoutines,
         ] = await Promise.all([
           client.getGoals(currentYear),
+          nextYearGoalsPromise,
           client.getGoalChanges(currentYear),
           pausesPromise,
           prevPausesPromise,
@@ -420,6 +453,7 @@ export function App() {
         ]);
         if (requestSeq !== loadSeqRef.current) return;
         setMemberGoals(goals);
+        setNextYearGoals(loadedNextYearGoals);
         setGoalChanges(changes);
         setMemberPauses(pauses);
         setPrevYearPauses(loadedPrevPauses);
@@ -430,6 +464,7 @@ export function App() {
         loadedPlanRangesRef.current = [{ startDate: planStart, endDate: planEnd }];
       } else {
         setMemberGoals([]);
+        setNextYearGoals([]);
         setGoalChanges([]);
         setGoalHistory([]);
         const [pauses, loadedPrevPauses, workedOutDates, loadedPlans, loadedRoutines] =
@@ -538,6 +573,7 @@ export function App() {
     }
     setHistoryViewingMemberId(null);
     setMemberGoals([]);
+    setNextYearGoals([]);
     setGoalChanges([]);
     setMemberPauses([]);
     setPrevYearPauses([]);
@@ -545,7 +581,10 @@ export function App() {
     setGoalHistory([]);
     setPlans([]);
     setIsChangingGoal(false);
+    setEditingNextYearGoal(false);
     setSkipFrictionPassage(false);
+    setIsPenaltyFreeGoalChange(false);
+    setSessionConfirmedEarlyGoalKey(null);
     setSessionUnfeasibleDismissal(null);
     setHasLoadedInitial(false);
     setActiveTab('today');
@@ -582,20 +621,28 @@ export function App() {
     setActiveTab('history');
   };
 
-  // Save goal from GoalSetupScreen
-  const handleSaveGoal = async (goal: Goal) => {
-    if (!effectiveMemberId) return;
+  // Save goal from GoalSetupScreen or GoalChangeScreen
+  const handleSaveGoal = async (goal: Goal, targetYear = currentYear): Promise<boolean> => {
+    if (!effectiveMemberId) return false;
     setIsSaving(true);
     setGoalErrorMessage(null);
     try {
-      await client.setGoal(effectiveMemberId, currentYear, goal);
-      clearUnfeasibleGoalDismissal(effectiveMemberId, currentYear, isDemo);
-      setSessionUnfeasibleDismissal(null);
+      await client.setGoal(effectiveMemberId, targetYear, goal);
+      if (targetYear === currentYear) {
+        clearUnfeasibleGoalDismissal(effectiveMemberId, currentYear, isDemo);
+        setSessionUnfeasibleDismissal(null);
+        setEarlyGoalConfirmed(effectiveMemberId, currentYear, isDemo);
+        setSessionConfirmedEarlyGoalKey(
+          `${isDemo ? 'demo' : 'live'}:${currentYear}:${effectiveMemberId}`
+        );
+      }
       await loadData();
+      return true;
     } catch (err) {
       if (!handleAuthError(err)) {
         setGoalErrorMessage('Failed to save goal. Try again.');
       }
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -886,11 +933,72 @@ export function App() {
           year={currentYear}
           memberName={signedInMember.name}
           accounting={signedInAccounting}
-          onSaveGoal={handleSaveGoal}
+          onSaveGoal={async (goal) => {
+            await handleSaveGoal(goal, currentYear);
+          }}
           onNotYou={handleNotYou}
           isSaving={isSaving}
           errorMessage={goalErrorMessage}
         />
+      </div>
+    );
+  }
+
+  const showNextYearGoalPrompt =
+    currentYear >= GOALS_START_YEAR && isLastTwoWeeksOfYear(currentDate, currentYear);
+  const nextYear = currentYear + 1;
+  const signedInNextYearGoal =
+    nextYearGoals.find((g) => g.memberId === effectiveMemberId) ?? null;
+
+  if (editingNextYearGoal && showNextYearGoalPrompt) {
+    const nextYearAccounting = {
+      workoutDays: 0,
+      daysCounted: 0,
+      effectiveTotalDays: daysInYear(nextYear),
+    };
+    return (
+      <div className="app-layout">
+        {demoBanner}
+        {signedInNextYearGoal ? (
+          <GoalChangeScreen
+            currentGoal={signedInNextYearGoal.goal}
+            year={nextYear}
+            accounting={nextYearAccounting}
+            skipPassage={true}
+            noPenalty={true}
+            onSaveGoal={async (newGoal) => {
+              const saved = await handleSaveGoal(newGoal, nextYear);
+              if (saved) {
+                setEditingNextYearGoal(false);
+              }
+            }}
+            onCancel={() => {
+              setGoalErrorMessage(null);
+              setEditingNextYearGoal(false);
+            }}
+            isSaving={isSaving}
+            errorMessage={goalErrorMessage}
+          />
+        ) : (
+          <GoalSetupScreen
+            year={nextYear}
+            memberName={signedInMember.name}
+            accounting={nextYearAccounting}
+            onSaveGoal={async (goal) => {
+              const saved = await handleSaveGoal(goal, nextYear);
+              if (saved) {
+                setEditingNextYearGoal(false);
+              }
+            }}
+            onNotYou={handleNotYou}
+            onCancel={() => {
+              setGoalErrorMessage(null);
+              setEditingNextYearGoal(false);
+            }}
+            isSaving={isSaving}
+            errorMessage={goalErrorMessage}
+          />
+        )}
       </div>
     );
   }
@@ -905,15 +1013,20 @@ export function App() {
           year={currentYear}
           accounting={signedInAccounting}
           skipPassage={skipFrictionPassage}
+          noPenalty={isPenaltyFreeGoalChange}
           onSaveGoal={async (newGoal) => {
-            await handleSaveGoal(newGoal);
-            setIsChangingGoal(false);
-            setSkipFrictionPassage(false);
+            const saved = await handleSaveGoal(newGoal, currentYear);
+            if (saved) {
+              setIsChangingGoal(false);
+              setSkipFrictionPassage(false);
+              setIsPenaltyFreeGoalChange(false);
+            }
           }}
           onCancel={() => {
             setGoalErrorMessage(null);
             setIsChangingGoal(false);
             setSkipFrictionPassage(false);
+            setIsPenaltyFreeGoalChange(false);
           }}
           isSaving={isSaving}
           errorMessage={goalErrorMessage}
@@ -950,6 +1063,21 @@ export function App() {
     signedInMember.id,
     memberPauses
   );
+
+  const earlyConfirmScopeKey = `${isDemo ? 'demo' : 'live'}:${currentYear}:${signedInMember.id}`;
+  const isEarlyGoalConfirmed =
+    sessionConfirmedEarlyGoalKey === earlyConfirmScopeKey ||
+    getEarlyGoalConfirmed(signedInMember.id, currentYear, isDemo);
+  const signedInInitialGoalEntry = goalHistory.find(
+    (h) => h.memberId === signedInMember.id && h.oldGoal === null
+  );
+  const needsEarlyGoalConfirm =
+    currentYear >= GOALS_START_YEAR &&
+    Boolean(signedInGoal) &&
+    signedInGoal!.changeCount === 0 &&
+    !isEarlyGoalConfirmed &&
+    signedInInitialGoalEntry !== undefined &&
+    signedInInitialGoalEntry.effectiveDate < `${currentYear}-01-01`;
 
   const dismissalScopeKey = `${isDemo ? 'demo' : 'live'}:${currentYear}:${signedInMember.id}`;
   const activeUnfeasibleDismissal =
@@ -1037,7 +1165,14 @@ export function App() {
             onDismissAlertForYear={() => handleDismissUnfeasibleAlert({ mode: 'year' })}
             onChangeGoal={(skipPassage) => {
               setSkipFrictionPassage(Boolean(skipPassage));
+              setIsPenaltyFreeGoalChange(false);
               setIsChangingGoal(true);
+            }}
+            nextYearGoal={signedInNextYearGoal?.goal ?? null}
+            showNextYearGoalPrompt={showNextYearGoalPrompt}
+            onConfigureNextYearGoal={() => {
+              setGoalErrorMessage(null);
+              setEditingNextYearGoal(true);
             }}
           />
         )}
@@ -1088,17 +1223,42 @@ export function App() {
             isDemo={isDemo}
             currentGoal={signedInGoal?.goal ?? null}
             currentYear={currentYear}
+            nextYearGoal={signedInNextYearGoal?.goal ?? null}
+            showNextYearGoalPrompt={showNextYearGoalPrompt}
             memberPauses={memberPauses}
             onToggleMemberPause={handleToggleMemberPause}
             onChangeGoal={() => {
               setSkipFrictionPassage(false);
+              setIsPenaltyFreeGoalChange(false);
               setIsChangingGoal(true);
+            }}
+            onConfigureNextYearGoal={() => {
+              setGoalErrorMessage(null);
+              setEditingNextYearGoal(true);
             }}
           />
         )}
       </main>
 
-      {holidayOfferPrompt && (
+      {needsEarlyGoalConfirm && signedInGoal && (
+        <EarlyGoalConfirmModal
+          year={currentYear}
+          goal={signedInGoal.goal}
+          isSaving={isSaving}
+          errorMessage={goalErrorMessage}
+          onConfirmGoal={async () => {
+            await handleSaveGoal(signedInGoal.goal, currentYear);
+          }}
+          onChangeGoal={() => {
+            setGoalErrorMessage(null);
+            setSkipFrictionPassage(true);
+            setIsPenaltyFreeGoalChange(true);
+            setIsChangingGoal(true);
+          }}
+        />
+      )}
+
+      {holidayOfferPrompt && !needsEarlyGoalConfirm && (
         <HolidayOfferModal
           offer={holidayOfferPrompt}
           enabled={holidayPromptEnabled}

@@ -4013,6 +4013,24 @@ select {
   color: var(--success-text);
 }
 
+.settings-next-year-goal {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-subsection-title {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
 .settings-test-success {
   font-size: 0.875rem;
   font-weight: 600;
@@ -4268,6 +4286,45 @@ select {
   font-size: 0.75rem;
   line-height: 1.2;
   margin-top: 2px;
+}
+
+.goal-card-next-year {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.goal-card-next-year-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.goal-card-next-year-btn {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--badge-pace-text);
+  background-color: var(--badge-pace-bg);
+  border: 1px solid var(--badge-pace-border);
+  border-radius: 9999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.goal-card-next-year-btn:hover {
+  border-color: var(--badge-pace-hover-border);
+  color: var(--badge-pace-hover-text);
+  background-color: var(--badge-pace-hover-bg);
 }
 
 .goal-card-footer-right {

@@ -29,6 +29,9 @@ interface GoalCardProps {
   statusHistory?: MemberStatusHistory | null;
   celebrationTriggerKey?: number;
   onReplayGoalCelebration?: () => void;
+  nextYearGoal?: Goal | null;
+  showNextYearPrompt?: boolean;
+  onConfigureNextYearGoal?: () => void;
 }
 
 export function GoalCard({
@@ -45,6 +48,9 @@ export function GoalCard({
   statusHistory = null,
   celebrationTriggerKey = 0,
   onReplayGoalCelebration,
+  nextYearGoal = null,
+  showNextYearPrompt = false,
+  onConfigureNextYearGoal,
 }: GoalCardProps) {
   const [isPaceInfoOpen, setIsPaceInfoOpen] = useState(false);
 
@@ -113,6 +119,17 @@ export function GoalCard({
 
   const isCelebrating = celebrationTriggerKey > 0;
 
+  const nextYear = year + 1;
+  const nextYearDays = daysInYear(nextYear);
+  const nextYearPct = nextYearGoal
+    ? nextYearGoal.type === 'percent'
+      ? nextYearGoal.value
+      : Math.round((nextYearGoal.value / nextYearDays) * 100)
+    : null;
+  const nextYearTargetDays = nextYearGoal
+    ? computeWorkoutsTarget(nextYearGoal, nextYear, nextYearDays)
+    : null;
+
   return (
     <>
       <section
@@ -169,6 +186,23 @@ export function GoalCard({
             {statusContent}
           </div>
         </div>
+
+        {showNextYearPrompt && onConfigureNextYearGoal && (
+          <div className="goal-card-next-year">
+            <span className="goal-card-next-year-label">
+              {nextYearGoal && nextYearPct !== null && nextYearTargetDays !== null
+                ? `${nextYear} goal: ${nextYearPct}% (${nextYearTargetDays}d)`
+                : `Ready for ${nextYear}?`}
+            </span>
+            <button
+              type="button"
+              className="goal-card-next-year-btn"
+              onClick={onConfigureNextYearGoal}
+            >
+              {nextYearGoal ? 'Edit' : `Set ${nextYear} goal \u2192`}
+            </button>
+          </div>
+        )}
       </section>
 
       {isPaceInfoOpen && (

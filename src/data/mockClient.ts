@@ -22,6 +22,7 @@ import {
   getYesterday,
   todayLocal,
 } from '../lib/dates';
+import { isLastTwoWeeksOfYear } from '../lib/goals';
 import { getEffectiveRoutineStartDate, getPlannerWeekDates } from '../lib/plans';
 
 // Simple deterministic Linear Congruential Generator (LCG) pseudo-random function.
@@ -533,16 +534,58 @@ export class MockDataClient implements DataClient {
     if (!member) {
       throw new Error('unknown member');
     }
+
+    const memberToday = todayLocal();
+    const currentYear = parseInt(memberToday.slice(0, 4), 10);
+    if (
+      year !== currentYear &&
+      !(year === currentYear + 1 && isLastTwoWeeksOfYear(memberToday, currentYear))
+    ) {
+      throw new Error('goals can only be set for the current year');
+    }
+
     const key = `${memberId}:${year}`;
     const existing = this.memberGoals.get(key);
+    const nowIso = new Date().toISOString();
 
     if (existing) {
+      const initialEntry = this.goalHistory.find(
+        (h) => h.memberId === memberId && h.year === year && h.oldGoal === null
+      );
+      const isPreYearGoal =
+        year > currentYear ||
+        (initialEntry !== undefined && initialEntry.effectiveDate < `${year}-01-01`);
+
+      if (isPreYearGoal) {
+        if (
+          year > currentYear &&
+          existing.goal.type === goal.type &&
+          existing.goal.value === goal.value
+        ) {
+          return;
+        }
+        existing.goal = { ...goal };
+        if (initialEntry) {
+          initialEntry.newGoal = { ...goal };
+          initialEntry.changedAt = nowIso;
+          initialEntry.effectiveDate = memberToday;
+        } else {
+          this.goalHistory.push({
+            memberId,
+            oldGoal: null,
+            newGoal: { ...goal },
+            changedAt: nowIso,
+            effectiveDate: memberToday,
+            year,
+          });
+        }
+        return;
+      }
+
       if (existing.goal.type === goal.type && existing.goal.value === goal.value) {
         return;
       }
       const oldGoal = { ...existing.goal };
-      const nowIso = new Date().toISOString();
-      const effectiveDate = todayLocal();
       existing.goal = { ...goal };
       existing.changeCount += 1;
 
@@ -559,12 +602,10 @@ export class MockDataClient implements DataClient {
         oldGoal,
         newGoal: { ...goal },
         changedAt: nowIso,
-        effectiveDate,
+        effectiveDate: memberToday,
         year,
       });
     } else {
-      const nowIso = new Date().toISOString();
-      const effectiveDate = todayLocal();
       this.memberGoals.set(key, {
         goal: { ...goal },
         changeCount: 0,
@@ -574,7 +615,7 @@ export class MockDataClient implements DataClient {
         oldGoal: null,
         newGoal: { ...goal },
         changedAt: nowIso,
-        effectiveDate,
+        effectiveDate: memberToday,
         year,
       });
     }
