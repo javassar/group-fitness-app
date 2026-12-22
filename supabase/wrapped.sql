@@ -12,7 +12,9 @@ create table if not exists public.wrapped_notes (
 alter table public.wrapped_notes enable row level security;
 
 -- Fetches all day_logs (worked_out and no_workout, without notes) for all members in a year
--- so Wrapped can compute tracking start dates, Bestie phi, Solo missions, and Awards.
+-- so Wrapped can compute tracking start dates, Bestie phi, Solo missions, same-day logging, and Awards.
+drop function if exists public.get_group_year_logs(text, int);
+
 create or replace function public.get_group_year_logs(
   p_passcode text,
   p_year int
@@ -20,7 +22,8 @@ create or replace function public.get_group_year_logs(
 returns table (
   member_id uuid,
   log_date date,
-  status text
+  status text,
+  logged_same_day boolean
 )
 language plpgsql
 security definer
@@ -29,8 +32,13 @@ as $$
 begin
   perform assert_passcode(p_passcode);
   return query
-    select l.member_id, l.log_date, l.status
+    select
+      l.member_id,
+      l.log_date,
+      l.status,
+      ((l.updated_at at time zone m.time_zone)::date = l.log_date) as logged_same_day
     from day_logs l
+    join members m on m.id = l.member_id
     where l.log_date between make_date(p_year, 1, 1) and make_date(p_year, 12, 31)
     order by l.member_id, l.log_date;
 end;

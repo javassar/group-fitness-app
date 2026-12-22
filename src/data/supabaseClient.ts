@@ -521,11 +521,13 @@ export class SupabaseDataClient implements DataClient {
       member_id: string;
       log_date: string;
       status: DayStatus;
+      logged_same_day?: boolean;
     }
     return ((data as GroupYearLogDbRow[]) || []).map((row) => ({
       memberId: row.member_id,
       logDate: row.log_date,
       status: row.status,
+      loggedSameDay: Boolean(row.logged_same_day),
     }));
   }
 

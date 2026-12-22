@@ -17,7 +17,12 @@ import type {
   PlanRoutineInput,
   WrappedNoteStatus,
 } from './data/types';
-import { createDataClient, isDemoQueryParam, isMockMode } from './data';
+import {
+  createDataClient,
+  getDemoPresetQueryParam,
+  isDemoQueryParam,
+  isMockMode,
+} from './data';
 import { DEMO_DEFAULT_MEMBER_ID } from './data/mockClient';
 import {
   addDays,
@@ -370,10 +375,16 @@ export function App() {
   const handleExitDemoMode = () => {
     clearStoredDemoMode();
     clearStoredDemoMemberId();
-    if (typeof window !== 'undefined' && (isDemoQueryParam(window.location.search) || getDemoDateQueryParam(window.location.search))) {
+    if (
+      typeof window !== 'undefined' &&
+      (isDemoQueryParam(window.location.search) ||
+        getDemoDateQueryParam(window.location.search) ||
+        getDemoPresetQueryParam(window.location.search) !== 'default')
+    ) {
       const url = new URL(window.location.href);
       url.searchParams.delete('demo');
       url.searchParams.delete('demoDate');
+      url.searchParams.delete('demoPreset');
       window.history.replaceState({}, '', url.toString());
     }
     resetLoadedGroupData();
@@ -985,10 +996,15 @@ export function App() {
   };
 
   const activeDemoDate = isDemo ? getDemoDateQueryParam() : null;
+  const activeDemoPreset = isDemo ? getDemoPresetQueryParam() : 'default';
+  const demoMetaParts = [
+    activeDemoDate,
+    activeDemoPreset !== 'default' ? `${activeDemoPreset} preset` : null,
+  ].filter(Boolean);
   const demoBanner = isDemo ? (
     <div className="demo-banner" role="status">
       <span>
-        Demo mode{activeDemoDate ? ` (${activeDemoDate})` : ''}: fake data, nothing is saved.
+        Demo mode{demoMetaParts.length > 0 ? ` (${demoMetaParts.join(' · ')})` : ''}: fake data, nothing is saved.
       </span>
       {demoMode && (
         <button

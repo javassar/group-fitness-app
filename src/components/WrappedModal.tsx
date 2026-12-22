@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Goal, GoalType, WrappedNoteStatus } from '../data/types';
 import { daysInYear } from '../lib/dates';
 import {
@@ -9,6 +9,7 @@ import {
 import {
   formatMonthDay,
   type MemberWrappedSummary,
+  type WrappedAward,
   type WrappedGoalSummary,
   type YearDotCell,
 } from '../lib/wrapped';
@@ -20,8 +21,18 @@ import {
   LockIcon,
   MailSealIcon,
   SparkleStarIcon,
+  TrophyIcon,
   XIcon,
 } from './Icons';
+import {
+  AwardDoodle,
+  CoverEmblem,
+  FavoriteBestieDoodle,
+  FlameSparkIcon,
+  FloatingKettlebell,
+  NoteEmblem,
+  PersonalityDoodle,
+} from './WrappedDoodles';
 
 interface WrappedModalProps {
   summary: MemberWrappedSummary;
@@ -52,6 +63,7 @@ type SlideId =
   | 'phase_ahead'
   | 'next_goal'
   | 'note'
+  | 'wrap_outro'
   | 'recap';
 
 const SHORT_MONTHS = [
@@ -91,6 +103,17 @@ const ABBREV_MAP: Record<string, string> = {
   Saturday: 'Sat',
 };
 
+const AMBIENT_PARTICLES = [
+  { left: '12%', top: '18%', size: 4, delay: '0s', duration: '9s' },
+  { left: '84%', top: '14%', size: 3, delay: '1.4s', duration: '11s' },
+  { left: '26%', top: '42%', size: 3, delay: '2.8s', duration: '10s' },
+  { left: '74%', top: '38%', size: 5, delay: '0.6s', duration: '12s' },
+  { left: '16%', top: '76%', size: 3, delay: '3.2s', duration: '9.5s' },
+  { left: '88%', top: '72%', size: 4, delay: '1.9s', duration: '10.5s' },
+  { left: '48%', top: '24%', size: 2.5, delay: '4.1s', duration: '11.5s' },
+  { left: '62%', top: '82%', size: 3.5, delay: '2.1s', duration: '9s' },
+] as const;
+
 function formatTieList(
   items: ReadonlyArray<string>,
   abbreviateOnThreePlus = false
@@ -110,7 +133,7 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function useCountUp(target: number, durationMs = 800, delayMs = 120): number {
+function useCountUp(target: number, durationMs = 820, delayMs = 120): number {
   const [displayValue, setDisplayValue] = useState<number>(() =>
     prefersReducedMotion() ? target : 0
   );
@@ -123,7 +146,6 @@ function useCountUp(target: number, durationMs = 800, delayMs = 120): number {
       const tick = (now: number) => {
         const elapsed = now - start;
         const t = Math.min(1, elapsed / durationMs);
-        // Cubic ease-out
         const eased = 1 - Math.pow(1 - t, 3);
         setDisplayValue(Math.round(target * eased));
         if (t < 1) {
@@ -147,7 +169,7 @@ function formatGoalHint(type: GoalType, value: number, year: number): string {
   const target = computeWorkoutsTarget(goal, year, daysInYear(year));
   const pct = Math.round((target / daysInYear(year)) * 100);
   const perWeek = ((target / daysInYear(year)) * 7).toFixed(1);
-  return `${pct}% · ~${perWeek} days/wk`;
+  return `${pct}%, ~${perWeek} days/wk`;
 }
 
 function goalsEqual(a: Goal | null | undefined, b: Goal | null | undefined): boolean {
@@ -159,30 +181,45 @@ function TotalsSlide({ summary }: { summary: MemberWrappedSummary }) {
   const countedWorkouts = useCountUp(summary.totalWorkouts, 820, 120);
 
   return (
-    <div className="wrapped-card">
-      <span className="wrapped-kicker">THE BIG PICTURE</span>
-      <div className="wrapped-big-stat">
-        <span className="wrapped-big-number is-tabular">{countedWorkouts}</span>
-        <span className="wrapped-big-unit">
+    <div className="wrapped-scene is-totals">
+      <span className="wrapped-kicker is-white">THE BIG PICTURE</span>
+      <div className="wrapped-hero-stat-block">
+        <span className="wrapped-hero-count is-tabular">{countedWorkouts}</span>
+        <span className="wrapped-hero-unit">
           workout{summary.totalWorkouts === 1 ? '' : 's'} in {summary.year}
         </span>
       </div>
 
-      <div className="wrapped-stat-pair">
-        <div className="wrapped-stat-tile wrapped-stagger-1">
-          <span className="wrapped-stat-value">{summary.workoutPercent}%</span>
-          <span className="wrapped-stat-label">
-            of {summary.nonPausedDays} active days
-          </span>
-        </div>
-        <div className="wrapped-stat-tile wrapped-stagger-2">
-          <span className="wrapped-stat-value">{summary.avgDaysPerWeek}</span>
-          <span className="wrapped-stat-label">avg days per week</span>
-        </div>
+      <div className="wrapped-kettlebell-row">
+        <FloatingKettlebell
+          value={`${summary.workoutPercent}%`}
+          label={`of ${summary.nonPausedDays} days`}
+          delayClass="wrapped-kettle-spring-1"
+        />
+        <FloatingKettlebell
+          value={String(summary.avgDaysPerWeek)}
+          label="days / wk"
+          delayClass="wrapped-kettle-spring-2"
+        />
       </div>
     </div>
   );
 }
+
+const FULL_YEAR_FIRE_EMBERS = [
+  { x: '-62px', rise: '-54px', size: 6, delay: '0s', dur: '1.35s' },
+  { x: '-44px', rise: '-74px', size: 5, delay: '0.28s', dur: '1.5s' },
+  { x: '-26px', rise: '-66px', size: 7, delay: '0.12s', dur: '1.25s' },
+  { x: '-10px', rise: '-84px', size: 5, delay: '0.52s', dur: '1.45s' },
+  { x: '8px', rise: '-76px', size: 6, delay: '0.18s', dur: '1.3s' },
+  { x: '24px', rise: '-64px', size: 5, delay: '0.68s', dur: '1.55s' },
+  { x: '42px', rise: '-78px', size: 7, delay: '0.35s', dur: '1.4s' },
+  { x: '60px', rise: '-56px', size: 5, delay: '0.08s', dur: '1.35s' },
+  { x: '-52px', rise: '-44px', size: 4, delay: '0.82s', dur: '1.2s' },
+  { x: '16px', rise: '-92px', size: 4, delay: '0.46s', dur: '1.6s' },
+  { x: '-18px', rise: '-90px', size: 4.5, delay: '0.94s', dur: '1.5s' },
+  { x: '50px', rise: '-46px', size: 4, delay: '0.76s', dur: '1.25s' },
+] as const;
 
 function RhythmSlide({
   summary,
@@ -193,126 +230,286 @@ function RhythmSlide({
   isFlipSideRevealed: boolean;
   onRevealFlipSide: () => void;
 }) {
+  const [streakRevealed, setStreakRevealed] = useState(() =>
+    prefersReducedMotion()
+  );
+  const longestOnTrackRun = summary.goalSummary?.longestOnTrackRun ?? null;
+  const isFullYearStreak =
+    summary.goalSummary?.isFullYearOnTrackStreak ?? false;
+  const isFireStreak =
+    longestOnTrackRun !== null &&
+    (isFullYearStreak || longestOnTrackRun >= 100);
+  const { isMonthSteady, isWeekdaySteady } = summary;
+  const hasFlipSide = !isMonthSteady || !isWeekdaySteady;
+  const bestMonthsManyTies = !isMonthSteady && summary.bestMonths.length >= 4;
+  const quietMonthsManyTies = !isMonthSteady && summary.quietestMonths.length >= 4;
+  const powerDaysManyTies = !isWeekdaySteady && summary.powerDays.length >= 4;
+  const weakDaysManyTies = !isWeekdaySteady && summary.weakestDays.length >= 4;
+
+  const monthlySteadyRange =
+    summary.quietestMonthWorkouts === summary.bestMonthWorkouts
+      ? `${summary.bestMonthWorkouts} ${
+          summary.bestMonthWorkouts === 1 ? 'workout' : 'workouts'
+        } a month`
+      : `${summary.quietestMonthWorkouts}–${summary.bestMonthWorkouts} workouts a month`;
+
+  const weeklySteadyRange =
+    summary.weakestDayPercent === summary.powerDayPercent
+      ? `${summary.powerDayPercent}% across the week`
+      : `${summary.weakestDayPercent}%–${summary.powerDayPercent}% across the week`;
+
+  const veilSubtext =
+    !isMonthSteady && !isWeekdaySteady
+      ? 'Quietest month(s) & rest-leaning day(s)'
+      : !isMonthSteady
+      ? 'Quietest month(s)'
+      : 'Rest-leaning day(s)';
+
   return (
-    <div className="wrapped-card">
+    <div className="wrapped-scene is-rhythm">
       <span className="wrapped-kicker">YOUR RHYTHM</span>
       <h2 className="wrapped-section-title">When you thrived</h2>
 
-      <div className="wrapped-rhythm-grid">
-        <div className="wrapped-rhythm-tile is-highlight wrapped-stagger-1">
-          <span className="wrapped-tile-label">Best month</span>
-          <span className="wrapped-tile-value">
-            {formatTieList(summary.bestMonths, true)}
-          </span>
-          <span className="wrapped-tile-sub">
-            {summary.bestMonthWorkouts}{' '}
-            {summary.bestMonthWorkouts === 1 ? 'workout' : 'workouts'}
-          </span>
-        </div>
+      <div
+        className={`wrapped-crosshair-grid ${
+          !hasFlipSide ? 'is-steady-both' : ''
+        }`}
+      >
+        <span className="wrapped-crosshair-v" aria-hidden="true" />
 
-        <div className="wrapped-rhythm-tile is-highlight wrapped-stagger-2">
-          <span className="wrapped-tile-label">Power day</span>
-          <span className="wrapped-tile-value">
-            {formatTieList(summary.powerDays, true)}
+        <div
+          className={`wrapped-quadrant is-highlight wrapped-stagger-1 ${
+            bestMonthsManyTies ? 'is-many-ties' : ''
+          }`}
+        >
+          <span className="wrapped-tile-label">
+            {isMonthSteady ? 'Monthly rhythm' : 'Best month(s)'}
+          </span>
+          <span className="wrapped-quadrant-value">
+            {isMonthSteady
+              ? 'Steady all year'
+              : formatTieList(summary.bestMonths, true)}
           </span>
           <span className="wrapped-tile-sub">
-            {summary.powerDayPercent}% workout rate
+            {isMonthSteady
+              ? monthlySteadyRange
+              : `${summary.bestMonthWorkouts} ${
+                  summary.bestMonthWorkouts === 1 ? 'workout' : 'workouts'
+                }`}
           </span>
         </div>
 
         <div
-          className={`wrapped-rhythm-flip-pair ${
-            isFlipSideRevealed ? 'is-revealed' : 'is-veiled'
+          className={`wrapped-quadrant is-highlight wrapped-stagger-2 ${
+            powerDaysManyTies ? 'is-many-ties' : ''
           }`}
         >
-          <div className="wrapped-rhythm-tile wrapped-flip-tile">
-            <span className="wrapped-tile-label">Quietest month</span>
-            <span className="wrapped-tile-value">
-              {formatTieList(summary.quietestMonths, true)}
-            </span>
-            <span className="wrapped-tile-sub">
-              {summary.quietestMonthWorkouts}{' '}
-              {summary.quietestMonthWorkouts === 1 ? 'workout' : 'workouts'}
-            </span>
-          </div>
-
-          <div className="wrapped-rhythm-tile wrapped-flip-tile">
-            <span className="wrapped-tile-label">Rest-leaning day</span>
-            <span className="wrapped-tile-value">
-              {formatTieList(summary.weakestDays, true)}
-            </span>
-            <span className="wrapped-tile-sub">
-              {summary.weakestDayPercent}% workout rate
-            </span>
-          </div>
-
-          {!isFlipSideRevealed && (
-            <button
-              type="button"
-              className="wrapped-ink-veil wrapped-interactive"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRevealFlipSide();
-              }}
-            >
-              <SparkleStarIcon size={16} className="wrapped-ink-veil-star" />
-              <span className="wrapped-ink-veil-title">Tap to reveal flip side</span>
-              <span className="wrapped-ink-veil-sub">
-                Quietest month &amp; rest-leaning day
-              </span>
-            </button>
-          )}
+          <span className="wrapped-tile-label">
+            {isWeekdaySteady ? 'Weekly rhythm' : 'Power day(s)'}
+          </span>
+          <span className="wrapped-quadrant-value">
+            {isWeekdaySteady
+              ? 'Any day works'
+              : formatTieList(summary.powerDays, true)}
+          </span>
+          <span className="wrapped-tile-sub">
+            {isWeekdaySteady
+              ? weeklySteadyRange
+              : `${summary.powerDayPercent}% workout rate`}
+          </span>
         </div>
+
+        {hasFlipSide && (
+          <div
+            className={`wrapped-rhythm-flip-pair is-open-quadrants ${
+              isFlipSideRevealed ? 'is-revealed' : 'is-veiled'
+            }`}
+          >
+            <span className="wrapped-crosshair-h" aria-hidden="true" />
+
+            {!isMonthSteady ? (
+              <div
+                className={`wrapped-quadrant wrapped-flip-tile ${
+                  quietMonthsManyTies ? 'is-many-ties' : ''
+                }`}
+              >
+                <span className="wrapped-tile-label">Quietest month(s)</span>
+                <span className="wrapped-quadrant-value">
+                  {formatTieList(summary.quietestMonths, true)}
+                </span>
+                <span className="wrapped-tile-sub">
+                  {summary.quietestMonthWorkouts}{' '}
+                  {summary.quietestMonthWorkouts === 1 ? 'workout' : 'workouts'}
+                </span>
+              </div>
+            ) : (
+              <div className="wrapped-quadrant is-placeholder" aria-hidden="true" />
+            )}
+
+            {!isWeekdaySteady ? (
+              <div
+                className={`wrapped-quadrant wrapped-flip-tile ${
+                  weakDaysManyTies ? 'is-many-ties' : ''
+                }`}
+              >
+                <span className="wrapped-tile-label">Rest-leaning day(s)</span>
+                <span className="wrapped-quadrant-value">
+                  {formatTieList(summary.weakestDays, true)}
+                </span>
+                <span className="wrapped-tile-sub">
+                  {summary.weakestDayPercent}% workout rate
+                </span>
+              </div>
+            ) : (
+              <div className="wrapped-quadrant is-placeholder" aria-hidden="true" />
+            )}
+
+            {!isFlipSideRevealed && (
+              <button
+                type="button"
+                className="wrapped-ink-veil is-seamless wrapped-interactive"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRevealFlipSide();
+                }}
+              >
+                <SparkleStarIcon size={16} className="wrapped-ink-veil-star" />
+                <span className="wrapped-ink-veil-title">Tap to reveal flip side</span>
+                <span className="wrapped-ink-veil-sub">{veilSubtext}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
+
+      {longestOnTrackRun !== null &&
+        (!streakRevealed ? (
+          <button
+            type="button"
+            className="wrapped-run-reveal-pill is-locked wrapped-interactive wrapped-stagger-2"
+            onClick={(e) => {
+              e.stopPropagation();
+              setStreakRevealed(true);
+            }}
+          >
+            <SparkleStarIcon size={14} className="wrapped-run-spark-icon" />
+            <span>Tap to reveal longest on-track streak</span>
+          </button>
+        ) : isFireStreak ? (
+          <div
+            className="wrapped-fire-streak-stage"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="wrapped-fire-aura" aria-hidden="true" />
+            <div className="wrapped-fire-flames-crown" aria-hidden="true">
+              <span className="wrapped-fire-tongue t1" />
+              <span className="wrapped-fire-tongue t2" />
+              <span className="wrapped-fire-tongue t3" />
+              <span className="wrapped-fire-tongue t4" />
+              <span className="wrapped-fire-tongue t5" />
+            </div>
+            <div className="wrapped-fire-embers" aria-hidden="true">
+              {FULL_YEAR_FIRE_EMBERS.map((ember, idx) => (
+                <span
+                  key={idx}
+                  className="wrapped-fire-ember"
+                  style={
+                    {
+                      '--ember-x': ember.x,
+                      '--ember-rise': ember.rise,
+                      '--ember-size': `${ember.size}px`,
+                      '--ember-delay': ember.delay,
+                      '--ember-dur': ember.dur,
+                    } as CSSProperties
+                  }
+                />
+              ))}
+            </div>
+            <div className="wrapped-run-reveal-pill is-unlocked is-full-year-fire">
+              <FlameSparkIcon className="wrapped-run-flame-icon is-blazing" />
+              <div className="wrapped-run-unlocked-text is-centered">
+                <span className="wrapped-run-kicker">
+                  {isFullYearStreak ? 'ON TRACK ALL YEAR' : 'LONGEST ON-TRACK STREAK'}
+                </span>
+                <span className="wrapped-run-value">
+                  {longestOnTrackRun} {longestOnTrackRun === 1 ? 'DAY' : 'DAYS'}
+                </span>
+              </div>
+              <FlameSparkIcon className="wrapped-run-flame-icon is-blazing is-mirrored" />
+            </div>
+          </div>
+        ) : (
+          <div
+            className="wrapped-run-reveal-pill is-unlocked"
+            role="status"
+            aria-live="polite"
+          >
+            <FlameSparkIcon className="wrapped-run-flame-icon" />
+            <div className="wrapped-run-unlocked-text">
+              <span className="wrapped-run-kicker">LONGEST ON-TRACK STREAK</span>
+              <span className="wrapped-run-value">
+                {longestOnTrackRun} {longestOnTrackRun === 1 ? 'DAY' : 'DAYS'}
+              </span>
+            </div>
+          </div>
+        ))}
     </div>
   );
 }
 
-function PersonalitySlide({ summary }: { summary: MemberWrappedSummary }) {
-  const [unlocked, setUnlocked] = useState(() => prefersReducedMotion());
-
+function PersonalitySlide({
+  summary,
+  revealed,
+  onReveal,
+}: {
+  summary: MemberWrappedSummary;
+  revealed: boolean;
+  onReveal: () => void;
+}) {
   useEffect(() => {
-    if (prefersReducedMotion()) return;
+    if (revealed || prefersReducedMotion()) return;
     const timer = window.setTimeout(() => {
-      setUnlocked(true);
-    }, 760);
+      onReveal();
+    }, 7000);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [revealed, onReveal]);
 
-  if (!unlocked) {
+  if (!revealed) {
     return (
       <div
-        className="wrapped-card is-suspense"
+        className="wrapped-scene is-suspense wrapped-interactive"
         onClick={(e) => {
           e.stopPropagation();
-          setUnlocked(true);
+          onReveal();
         }}
       >
         <span className="wrapped-kicker">WORKOUT PERSONALITY</span>
         <div className="wrapped-suspense-orb">
           <SparkleStarIcon size={28} />
         </div>
-        <h2 className="wrapped-suspense-text">Reading your {summary.year} signature...</h2>
-        <span className="wrapped-tap-hint">Tap to reveal</span>
+        <h2 className="wrapped-suspense-text wrapped-suspense-shimmer">
+          Reading your personality...
+        </h2>
+        <div className="wrapped-suspense-meter" aria-hidden="true">
+          <span className="wrapped-suspense-meter-fill" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="wrapped-card is-archetype-revealed">
+    <div className="wrapped-scene is-archetype-revealed">
       <div className="wrapped-archetype-glow" aria-hidden="true" />
       <span className="wrapped-kicker">WORKOUT PERSONALITY</span>
-      <div className="wrapped-personality-badge wrapped-stagger-1">
-        <SparkleStarIcon size={18} />
-        <span>YOUR ARCHETYPE</span>
-      </div>
+      <PersonalityDoodle personalityId={summary.personality.id} />
       <h2 className="wrapped-personality-title wrapped-archetype-title-reveal">
         {summary.personality.title}
       </h2>
       <p className="wrapped-lead wrapped-stagger-2">{summary.personality.description}</p>
-      <div className="wrapped-stat-chip wrapped-stagger-3">
+      <p className="wrapped-open-stat-line wrapped-stagger-3">
         {summary.personality.reasonStat}
-      </div>
+      </p>
     </div>
   );
 }
@@ -326,66 +523,101 @@ function GoalSlide({
   goalSummary: WrappedGoalSummary;
   totalWorkouts: number;
 }) {
+  const [ringProgress, setRingProgress] = useState(() =>
+    prefersReducedMotion() ? Math.min(1, goalSummary.goalRatio) : 0
+  );
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    const target = Math.min(1, Math.max(0.04, goalSummary.goalRatio));
+    const timer = window.setTimeout(() => {
+      setRingProgress(target);
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [goalSummary.goalRatio]);
+
+  const radius = 76;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - ringProgress);
   const formattedHitDate = goalSummary.hitDate
-    ? formatMonthDay(goalSummary.hitDate).toUpperCase()
+    ? formatMonthDay(goalSummary.hitDate)
     : null;
 
+  const milestoneEyebrow = goalSummary.metFinalGoal
+    ? goalSummary.alreadyMetAtSet || !formattedHitDate
+      ? 'STATUS'
+      : 'GOAL MET ON'
+    : `SHORT BY ${goalSummary.shortBy ?? 0} ${
+        goalSummary.shortBy === 1 ? 'DAY' : 'DAYS'
+      }`;
+
+  const milestoneValue = goalSummary.metFinalGoal
+    ? goalSummary.alreadyMetAtSet
+      ? 'Met Early'
+      : formattedHitDate ?? 'Goal Met'
+    : `${totalWorkouts} ${totalWorkouts === 1 ? 'day' : 'days'} logged`;
+
   return (
-    <div className="wrapped-card">
+    <div className="wrapped-scene is-goal">
       <span className="wrapped-kicker">YOUR {year} GOAL</span>
-      <div
-        className={`wrapped-goal-status-pill ${
-          goalSummary.metFinalGoal ? 'is-met' : 'is-missed'
-        }`}
-      >
-        {goalSummary.metFinalGoal && <CheckIcon size={14} />}
-        <span>{goalSummary.metFinalGoal ? 'Goal Met' : 'Year Complete'}</span>
+
+      <div className="wrapped-goal-ring-block">
+        <div className="wrapped-goal-ring-wrap">
+          <svg viewBox="0 0 180 180" className="wrapped-goal-ring-svg" aria-hidden="true">
+            <circle
+              cx="90"
+              cy="90"
+              r={radius}
+              className="wrapped-goal-ring-track"
+            />
+            <circle
+              cx="90"
+              cy="90"
+              r={radius}
+              className={`wrapped-goal-ring-fill ${
+                goalSummary.metFinalGoal ? 'is-met' : ''
+              }`}
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+            />
+          </svg>
+          <div className="wrapped-goal-ring-center">
+            <span className="wrapped-goal-ring-of">You reached</span>
+            <span className="wrapped-goal-ring-primary is-tabular">
+              {Math.round(goalSummary.goalRatio * 100)}%
+            </span>
+            <span className="wrapped-goal-ring-of">of your goal</span>
+            <span className="wrapped-goal-ring-days is-tabular">
+              {totalWorkouts} / {goalSummary.finalGoalTarget}{' '}
+              {goalSummary.finalGoalTarget === 1 ? 'day' : 'days'}
+              {!goalSummary.changeLine && goalSummary.finalGoal.type === 'percent' && (
+                <span className="wrapped-goal-ring-pct">
+                  {' '}
+                  · {goalSummary.finalGoal.value}%
+                </span>
+              )}
+            </span>
+          </div>
+        </div>
       </div>
 
-      {/* Scannable high-contrast stat callouts */}
-      <div className="wrapped-goal-spotlights">
-        <div className="wrapped-goal-spotlight-chip">
-          <span className="wrapped-goal-spotlight-value">
-            {goalSummary.finalLabel}
-          </span>
-          <span className="wrapped-goal-spotlight-label">final target</span>
+      <div className="wrapped-goal-story">
+        <div className="wrapped-goal-hero-group wrapped-goal-stagger-1">
+          <span className="wrapped-goal-hero-eyebrow">{milestoneEyebrow}</span>
+          <h2
+            className={`wrapped-goal-hero-stat ${
+              goalSummary.metFinalGoal ? 'is-gold' : ''
+            }`}
+          >
+            {milestoneValue}
+          </h2>
         </div>
 
-        {goalSummary.metFinalGoal ? (
-          <div className="wrapped-goal-spotlight-chip is-gold">
-            <span className="wrapped-goal-spotlight-value">
-              {goalSummary.alreadyMetAtSet
-                ? 'MET EARLY'
-                : formattedHitDate ?? `${goalSummary.finalGoalTarget}D`}
-            </span>
-            <span className="wrapped-goal-spotlight-label">
-              {goalSummary.alreadyMetAtSet ? 'cleared at setup' : 'date achieved'}
-            </span>
-          </div>
-        ) : (
-          <div className="wrapped-goal-spotlight-chip">
-            <span className="wrapped-goal-spotlight-value">
-              {totalWorkouts}d
-            </span>
-            <span className="wrapped-goal-spotlight-label">
-              {goalSummary.shortBy ?? 1} short of target
-            </span>
-          </div>
+        {goalSummary.changeLine && (
+          <p className="wrapped-goal-takeaway wrapped-goal-stagger-2">
+            {goalSummary.changeLine}
+          </p>
         )}
-      </div>
-
-      <p className="wrapped-goal-sentence">{goalSummary.headline}</p>
-
-      {goalSummary.changeLine && (
-        <p className="wrapped-goal-subline">{goalSummary.changeLine}</p>
-      )}
-
-      <div className="wrapped-stat-tile wrapped-single-tile wrapped-stagger-2">
-        <span className="wrapped-stat-value">
-          {goalSummary.longestOnTrackRun}{' '}
-          {goalSummary.longestOnTrackRun === 1 ? 'day' : 'days'}
-        </span>
-        <span className="wrapped-stat-label">longest on-track run</span>
       </div>
     </div>
   );
@@ -393,10 +625,10 @@ function GoalSlide({
 
 function GroupSlide({ summary }: { summary: MemberWrappedSummary }) {
   const countedCombined = useCountUp(summary.combinedWorkouts, 760, 100);
-  const needsScrollCue = summary.soloEntries.length > 5;
+  const needsScrollCue = summary.soloEntries.length > 8;
 
   return (
-    <div className="wrapped-card">
+    <div className="wrapped-scene is-group">
       <span className="wrapped-kicker">YOU AND THE GROUP</span>
       <h2 className="wrapped-group-headline">
         Together you logged{' '}
@@ -407,10 +639,10 @@ function GroupSlide({ summary }: { summary: MemberWrappedSummary }) {
         That&apos;s about {summary.combinedYearsEquivalent} years of daily workouts.
       </p>
 
-      <div
-        className={`wrapped-scroll-wrap ${needsScrollCue ? 'has-fade' : ''}`}
-      >
-        <div className="wrapped-solo-card wrapped-scroll-area">
+      <div className="wrapped-hairline-divider" />
+
+      <div className={`wrapped-scroll-wrap ${needsScrollCue ? 'has-fade' : ''}`}>
+        <div className="wrapped-solo-open wrapped-scroll-area">
           <div className="wrapped-solo-header">
             <span>SOLO MISSIONS</span>
             <span>Days only one trained</span>
@@ -443,41 +675,49 @@ function GroupSlide({ summary }: { summary: MemberWrappedSummary }) {
 
 function BestieSlide({
   bestie,
+  revealed,
+  onReveal,
 }: {
   bestie: NonNullable<MemberWrappedSummary['bestie']>;
+  revealed: boolean;
+  onReveal: () => void;
 }) {
-  const [revealed, setRevealed] = useState(() => prefersReducedMotion());
-
   useEffect(() => {
-    if (prefersReducedMotion()) return;
-    const timer = window.setTimeout(() => setRevealed(true), 480);
+    if (revealed || prefersReducedMotion()) return;
+    const timer = window.setTimeout(() => onReveal(), 7000);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [revealed, onReveal]);
 
   if (!revealed) {
     return (
       <div
-        className="wrapped-card is-suspense"
+        className="wrapped-scene is-suspense wrapped-interactive"
         onClick={(e) => {
           e.stopPropagation();
-          setRevealed(true);
+          onReveal();
         }}
       >
         <span className="wrapped-kicker">YOUR WORKOUT BESTIE</span>
         <div className="wrapped-suspense-orb">
           <SparkleStarIcon size={26} />
         </div>
-        <h2 className="wrapped-suspense-text">Scanning calendar overlap...</h2>
+        <h2 className="wrapped-suspense-text wrapped-suspense-shimmer">
+          Matching your calendar with the group...
+        </h2>
+        <div className="wrapped-suspense-meter" aria-hidden="true">
+          <span className="wrapped-suspense-meter-fill" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="wrapped-card is-archetype-revealed">
+    <div className="wrapped-scene is-archetype-revealed">
       <div className="wrapped-archetype-glow" aria-hidden="true" />
       <span className="wrapped-kicker">YOUR WORKOUT BESTIE</span>
+      <FavoriteBestieDoodle />
       {bestie.isMutual && (
-        <div className="wrapped-mutual-badge wrapped-stagger-1">
+        <div className="wrapped-mutual-tag wrapped-stagger-1">
           <SparkleStarIcon size={13} />
           <span>It&apos;s mutual!</span>
         </div>
@@ -490,43 +730,263 @@ function BestieSlide({
   );
 }
 
-function AwardsSlide({ summary }: { summary: MemberWrappedSummary }) {
-  const crewAwards = summary.groupAwards.filter(
-    (a) => a.memberId !== summary.memberId
-  );
-  const needsScrollCue = crewAwards.length > 3;
+function AwardsSlide({
+  year,
+  signedInMemberId,
+  spotlights,
+  introDone,
+  spotlightIdx,
+  showAllAwards,
+  onStartAwards,
+  onToggleShowAll,
+}: {
+  year: number;
+  signedInMemberId: string;
+  spotlights: WrappedAward[];
+  introDone: boolean;
+  spotlightIdx: number;
+  showAllAwards: boolean;
+  onStartAwards: () => void;
+  onToggleShowAll: () => void;
+}) {
+  const currentAward = spotlights[Math.min(spotlightIdx, Math.max(0, spotlights.length - 1))];
+  const isUserFinale = currentAward?.memberId === signedInMemberId;
+  const needsScrollCue = spotlights.length > 4;
 
-  return (
-    <div className="wrapped-card">
-      <span className="wrapped-kicker">{summary.year} GROUP AWARDS</span>
-      {summary.myAward && (
-        <div className="wrapped-my-award-box wrapped-stagger-1">
-          <span className="wrapped-my-award-eyebrow">YOUR AWARD</span>
-          <h2 className="wrapped-my-award-title">{summary.myAward.title}</h2>
-          <p className="wrapped-my-award-reason">{summary.myAward.reason}</p>
+  if (!introDone && !showAllAwards) {
+    return (
+      <div
+        className="wrapped-scene is-awards-intro"
+        onClick={(e) => {
+          e.stopPropagation();
+          onStartAwards();
+        }}
+      >
+        <div className="wrapped-awards-intro-trophies" aria-hidden="true">
+          <span className="wrapped-trophy-float is-side is-left">
+            <TrophyIcon size={30} />
+          </span>
+          <span className="wrapped-trophy-float is-center">
+            <TrophyIcon size={44} />
+          </span>
+          <span className="wrapped-trophy-float is-side is-right">
+            <TrophyIcon size={30} />
+          </span>
         </div>
-      )}
+        <span className="wrapped-kicker">{year} GROUP HIGHLIGHTS</span>
+        <h2 className="wrapped-chapter-title wrapped-awards-intro-title">
+          Time for Group Awards
+        </h2>
+        <p className="wrapped-lead wrapped-stagger-1">
+          Celebrating the standout moments from your crew this year.
+        </p>
+      </div>
+    );
+  }
 
-      {crewAwards.length > 0 && (
-        <div
-          className={`wrapped-scroll-wrap ${needsScrollCue ? 'has-fade' : ''}`}
-        >
+  if (showAllAwards) {
+    return (
+      <div className="wrapped-scene is-awards-all">
+        <div className="wrapped-awards-top-bar">
+          <span className="wrapped-kicker">{year} GROUP AWARDS</span>
+          <button
+            type="button"
+            className="wrapped-view-all-pill wrapped-interactive"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleShowAll();
+            }}
+          >
+            Spotlight
+          </button>
+        </div>
+
+        <div className={`wrapped-scroll-wrap ${needsScrollCue ? 'has-fade' : ''}`}>
           <div className="wrapped-awards-list wrapped-scroll-area">
-            {crewAwards.map((award) => (
-              <div
-                key={`${award.memberId}-${award.id}`}
-                className="wrapped-award-row"
-              >
-                <div className="wrapped-award-row-top">
-                  <span className="wrapped-award-member">{award.memberName}</span>
-                  <span className="wrapped-award-tag">{award.title}</span>
+            {spotlights.map((award) => {
+              const isSelf = award.memberId === signedInMemberId;
+              return (
+                <div
+                  key={`${award.memberId}-${award.id}`}
+                  className={`wrapped-award-row is-open ${isSelf ? 'is-self' : ''}`}
+                >
+                  <div className="wrapped-award-row-top">
+                    <span className="wrapped-award-member">
+                      {award.memberName}
+                      {isSelf ? ' (You)' : ''}
+                    </span>
+                    <span className="wrapped-award-tag">{award.title}</span>
+                  </div>
+                  <p className="wrapped-award-row-reason">{award.reason}</p>
                 </div>
-                <p className="wrapped-award-row-reason">{award.reason}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div key={`${currentAward?.memberId}-${currentAward?.id}`} className="wrapped-scene is-award-spotlight">
+      <div className="wrapped-awards-top-bar">
+        <span className="wrapped-kicker">
+          {isUserFinale
+            ? 'YOUR AWARD · FINALE'
+            : `AWARD ${spotlightIdx + 1} OF ${spotlights.length}`}
+        </span>
+        {spotlights.length > 1 && (
+          <button
+            type="button"
+            className="wrapped-view-all-pill wrapped-interactive"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleShowAll();
+            }}
+          >
+            View all
+          </button>
+        )}
+      </div>
+
+      {currentAward && (
+        <div className="wrapped-spotlight-body">
+          <AwardDoodle awardId={currentAward.id} />
+          <span className="wrapped-award-recipient wrapped-stagger-1">
+            {currentAward.memberName}
+          </span>
+          <h2 className="wrapped-award-hero-title wrapped-archetype-title-reveal">
+            {currentAward.title}
+          </h2>
+          <p className="wrapped-lead wrapped-stagger-2">{currentAward.reason}</p>
+        </div>
       )}
+    </div>
+  );
+}
+
+function RecapSlide({
+  summary,
+  existingNextGoal,
+  nextYear,
+}: {
+  summary: MemberWrappedSummary;
+  existingNextGoal: Goal | null;
+  nextYear: number;
+}) {
+  return (
+    <div className="wrapped-scene is-poster-editorial">
+      <div className="wrapped-poster-halo" aria-hidden="true" />
+      <div className="wrapped-poster-editorial-top">
+        <span className="wrapped-poster-brand">
+          <SparkleStarIcon size={12} />
+          <span>{summary.year} WRAPPED</span>
+        </span>
+        <span className="wrapped-poster-member">{summary.memberName}</span>
+      </div>
+
+      <div className="wrapped-poster-hero">
+        <span className="wrapped-poster-total is-tabular">
+          {summary.totalWorkouts}
+        </span>
+        <span className="wrapped-poster-total-label">
+          workout{summary.totalWorkouts === 1 ? '' : 's'} ·{' '}
+          {summary.workoutPercent}% active · {summary.avgDaysPerWeek}/wk
+        </span>
+      </div>
+
+      <div className="wrapped-poster-editorial-grid">
+        <span className="wrapped-crosshair-v" aria-hidden="true" />
+        <span className="wrapped-crosshair-h" aria-hidden="true" />
+
+        <div className="wrapped-poster-cell is-accent">
+          <span className="wrapped-tile-label">Archetype</span>
+          <span className="wrapped-poster-value">{summary.personality.title}</span>
+        </div>
+
+        <div className="wrapped-poster-cell is-accent">
+          <span className="wrapped-tile-label">
+            {summary.myAward ? 'Group Award' : 'Solo Missions'}
+          </span>
+          <span className="wrapped-poster-value">
+            {summary.myAward
+              ? summary.myAward.title
+              : `${
+                  summary.soloEntries.find(
+                    (e) => e.memberId === summary.memberId
+                  )?.soloDays ?? 0
+                } solo days`}
+          </span>
+        </div>
+
+        <div className="wrapped-poster-cell">
+          <span className="wrapped-tile-label">
+            {summary.isMonthSteady ? 'Monthly Rhythm' : 'Best Month(s)'}
+          </span>
+          <span className="wrapped-poster-value">
+            {summary.isMonthSteady
+              ? 'Steady'
+              : formatTieList(summary.bestMonths, true)}
+          </span>
+          <span className="wrapped-poster-sub">
+            {summary.isMonthSteady
+              ? summary.quietestMonthWorkouts === summary.bestMonthWorkouts
+                ? `${summary.bestMonthWorkouts} / mo`
+                : `${summary.quietestMonthWorkouts}–${summary.bestMonthWorkouts} / mo`
+              : `${summary.bestMonthWorkouts} ${
+                  summary.bestMonthWorkouts === 1 ? 'workout' : 'workouts'
+                }`}
+          </span>
+        </div>
+
+        <div className="wrapped-poster-cell">
+          <span className="wrapped-tile-label">
+            {summary.bestie
+              ? 'Workout Bestie'
+              : summary.isWeekdaySteady
+              ? 'Weekly Rhythm'
+              : 'Power Day(s)'}
+          </span>
+          <span className="wrapped-poster-value">
+            {summary.bestie
+              ? summary.bestie.bestieName
+              : summary.isWeekdaySteady
+              ? 'Any day'
+              : formatTieList(summary.powerDays, true)}
+          </span>
+          <span className="wrapped-poster-sub">
+            {summary.bestie
+              ? summary.bestie.matchType === 'schedule'
+                ? `${summary.bestie.sharedWorkoutDays} ${
+                    summary.bestie.sharedWorkoutDays === 1
+                      ? 'shared day'
+                      : 'shared days'
+                  }`
+                : summary.bestie.bestieWorkoutPercent ===
+                  summary.workoutPercent
+                ? `Both ${summary.workoutPercent}% active`
+                : `${summary.bestie.bestieWorkoutPercent}% vs your ${summary.workoutPercent}%`
+              : summary.isWeekdaySteady
+              ? summary.weakestDayPercent === summary.powerDayPercent
+                ? `${summary.powerDayPercent}% rate`
+                : `${summary.weakestDayPercent}%–${summary.powerDayPercent}%`
+              : `${summary.powerDayPercent}% workout rate`}
+          </span>
+        </div>
+      </div>
+
+      <div className="wrapped-poster-editorial-footer">
+        <span>
+          {existingNextGoal
+            ? `${nextYear} Goal: ${describeGoal(existingNextGoal, nextYear)}`
+            : summary.goalSummary
+            ? `${summary.year} Goal: ${summary.goalSummary.finalLabel}${
+                summary.goalSummary.metFinalGoal ? ' ✓' : ''
+              }`
+            : `${summary.nonPausedDays} active days tracked`}
+        </span>
+        <span className="wrapped-poster-tag">Screenshot &amp; share</span>
+      </div>
     </div>
   );
 }
@@ -566,13 +1026,30 @@ export function WrappedModal({
       slides.push('awards');
     }
   }
-  slides.push('phase_ahead', 'next_goal', 'note', 'recap');
+  slides.push('phase_ahead', 'next_goal', 'note', 'wrap_outro', 'recap');
+
+  // Build spotlight awards queue: crew first, signed-in member's award as the finale
+  const crewSpotlights = summary.groupAwards.filter(
+    (a) => a.memberId !== summary.memberId
+  );
+  const awardSpotlights: WrappedAward[] = summary.myAward
+    ? [...crewSpotlights, summary.myAward]
+    : crewSpotlights;
 
   const [slideIndex, setSlideIndex] = useState(0);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
 
-  // Per-visit reveal state for Slide 3 (Rhythm flip side)
-  const [rhythmRevealed, setRhythmRevealed] = useState(false);
+  const hasRhythmFlipSide = !summary.isMonthSteady || !summary.isWeekdaySteady;
+
+  // Slide-specific interactive states
+  const [rhythmRevealed, setRhythmRevealed] = useState(() => !hasRhythmFlipSide);
+  const [personalityRevealed, setPersonalityRevealed] = useState(() =>
+    prefersReducedMotion()
+  );
+  const [bestieRevealed, setBestieRevealed] = useState(() => prefersReducedMotion());
+  const [awardsIntroDone, setAwardsIntroDone] = useState(false);
+  const [awardSpotlightIdx, setAwardSpotlightIdx] = useState(0);
+  const [showAllAwards, setShowAllAwards] = useState(false);
 
   // Next-year goal picker state
   const [showCustomModal, setShowCustomModal] = useState(false);
@@ -615,21 +1092,71 @@ export function WrappedModal({
   const existingNextGoal = summary.recommendation.existingNextYearGoal;
 
   const goNext = () => {
-    if (activeSlide === 'rhythm' && !rhythmRevealed) {
+    if (activeSlide === 'rhythm' && hasRhythmFlipSide && !rhythmRevealed) {
       setRhythmRevealed(true);
       return;
     }
+    if (activeSlide === 'personality' && !personalityRevealed) {
+      setPersonalityRevealed(true);
+      return;
+    }
+    if (activeSlide === 'bestie' && !bestieRevealed) {
+      setBestieRevealed(true);
+      return;
+    }
+    if (activeSlide === 'awards' && !showAllAwards) {
+      if (!awardsIntroDone) {
+        setAwardsIntroDone(true);
+        return;
+      }
+      if (awardSpotlightIdx < awardSpotlights.length - 1) {
+        setAwardSpotlightIdx((idx) => idx + 1);
+        return;
+      }
+    }
     const nextIdx = Math.min(slides.length - 1, safeIndex + 1);
     if (slides[nextIdx] === 'rhythm') {
-      setRhythmRevealed(false);
+      setRhythmRevealed(!hasRhythmFlipSide);
+    }
+    if (slides[nextIdx] === 'personality') {
+      setPersonalityRevealed(prefersReducedMotion());
+    }
+    if (slides[nextIdx] === 'bestie') {
+      setBestieRevealed(prefersReducedMotion());
+    }
+    if (slides[nextIdx] === 'awards') {
+      setAwardsIntroDone(false);
+      setAwardSpotlightIdx(0);
+      setShowAllAwards(false);
     }
     setSlideIndex(nextIdx);
   };
 
   const goPrev = () => {
+    if (activeSlide === 'awards' && !showAllAwards) {
+      if (awardSpotlightIdx > 0) {
+        setAwardSpotlightIdx((idx) => idx - 1);
+        return;
+      }
+      if (awardsIntroDone) {
+        setAwardsIntroDone(false);
+        return;
+      }
+    }
     const prevIdx = Math.max(0, safeIndex - 1);
     if (slides[prevIdx] === 'rhythm') {
-      setRhythmRevealed(false);
+      setRhythmRevealed(!hasRhythmFlipSide);
+    }
+    if (slides[prevIdx] === 'personality') {
+      setPersonalityRevealed(true);
+    }
+    if (slides[prevIdx] === 'bestie') {
+      setBestieRevealed(true);
+    }
+    if (slides[prevIdx] === 'awards') {
+      setShowAllAwards(false);
+      setAwardsIntroDone(true);
+      setAwardSpotlightIdx(Math.max(0, awardSpotlights.length - 1));
     }
     setSlideIndex(prevIdx);
   };
@@ -807,6 +1334,12 @@ export function WrappedModal({
     initialNextGoal !== null && goalsEqual(existingNextGoal, initialNextGoal);
 
   const footerHidesNext = activeSlide === 'cover';
+  const stageKey =
+    activeSlide === 'personality'
+      ? `personality-${personalityRevealed ? 'open' : 'read'}`
+      : activeSlide === 'bestie'
+      ? `bestie-${bestieRevealed ? 'open' : 'read'}`
+      : activeSlide;
 
   return (
     <div
@@ -815,6 +1348,28 @@ export function WrappedModal({
       aria-modal="true"
       aria-label={`${summary.year} Wrapped`}
     >
+      {/* Atmospheric animated full-screen canvas layers */}
+      <div className="wrapped-ambient-glows" aria-hidden="true">
+        <div className="wrapped-glow-orb is-amber" />
+        <div className="wrapped-glow-orb is-crimson" />
+      </div>
+      <div className="wrapped-ambient-particles" aria-hidden="true">
+        {AMBIENT_PARTICLES.map((p, idx) => (
+          <span
+            key={idx}
+            className="wrapped-ambient-speck"
+            style={{
+              left: p.left,
+              top: p.top,
+              width: `${p.size}px`,
+              height: `${p.size}px`,
+              animationDelay: p.delay,
+              animationDuration: p.duration,
+            }}
+          />
+        ))}
+      </div>
+
       <div
         className="wrapped-shell"
         onClick={handleStageClick}
@@ -869,43 +1424,104 @@ export function WrappedModal({
           </div>
         </header>
 
-        {/* Active slide stage */}
-        <main key={activeSlide} className="wrapped-stage">
+        {/* Active slide stage (open canvas without boxed frame except final Recap poster) */}
+        <main key={stageKey} className="wrapped-stage">
           {activeSlide === 'cover' && (
-            <div className="wrapped-card is-cover">
-              <span className="wrapped-kicker">YOUR YEAR IN REVIEW</span>
-              <h1 className="wrapped-hero-title">
+            <div className="wrapped-scene is-cover">
+              <div className="wrapped-cover-glow" aria-hidden="true" />
+              <span className="wrapped-cover-watermark" aria-hidden="true">
+                {summary.year}
+              </span>
+              <svg
+                viewBox="0 0 320 320"
+                className="wrapped-cover-orbit-svg"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="160"
+                  cy="160"
+                  r="142"
+                  fill="none"
+                  stroke="#E2C15A"
+                  strokeOpacity="0.16"
+                  strokeWidth="1"
+                  strokeDasharray="10 12"
+                  className="wrapped-cover-ring-outer"
+                />
+                <circle
+                  cx="160"
+                  cy="160"
+                  r="106"
+                  fill="none"
+                  stroke="#E2C15A"
+                  strokeOpacity="0.12"
+                  strokeWidth="0.9"
+                  className="wrapped-cover-ring-inner"
+                />
+                <path
+                  d="M52 160 A108 108 0 0 1 112 63"
+                  fill="none"
+                  stroke="#E2C15A"
+                  strokeOpacity="0.3"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  className="wrapped-cover-ring-outer"
+                />
+              </svg>
+              <SparkleStarIcon
+                size={13}
+                className="wrapped-cover-sparkle c1"
+              />
+              <SparkleStarIcon
+                size={10}
+                className="wrapped-cover-sparkle c2"
+              />
+              <SparkleStarIcon
+                size={12}
+                className="wrapped-cover-sparkle c3"
+              />
+              <SparkleStarIcon
+                size={9}
+                className="wrapped-cover-sparkle c4"
+              />
+
+              <div className="wrapped-cover-emblem">
+                <CoverEmblem />
+              </div>
+              <span className="wrapped-kicker wrapped-stagger-1">
+                YOUR YEAR IN REVIEW
+              </span>
+              <h1 className="wrapped-hero-title wrapped-stagger-2">
                 {summary.memberName}&apos;s {summary.year}
               </h1>
-              <p className="wrapped-lead">
+              <p className="wrapped-lead wrapped-stagger-3">
                 Every workout, rhythm shift, milestone, and group moment from{' '}
                 {summary.year} in one story.
               </p>
               <button
                 type="button"
-                className="btn-primary wrapped-start-btn"
+                className="wrapped-start-pill-btn wrapped-stagger-4"
                 onClick={goNext}
               >
-                Start Wrapped
+                <span>Start Wrapped</span>
+                <span className="wrapped-start-arrow" aria-hidden="true">
+                  →
+                </span>
               </button>
             </div>
           )}
 
           {activeSlide === 'phase_personal' && (
-            <div className="wrapped-card is-chapter">
-              <span className="wrapped-chapter-num" aria-hidden="true">
+            <div className="wrapped-scene is-chapter">
+              <span className="wrapped-chapter-watermark" aria-hidden="true">
                 01
               </span>
-              <div className="wrapped-chapter-orb" aria-hidden="true" />
               <span className="wrapped-kicker">PART ONE</span>
-              <h2 className="wrapped-chapter-title">Just You</h2>
+              <h2 className="wrapped-chapter-title">Your Year</h2>
               <p className="wrapped-lead wrapped-stagger-1">
-                First, let&apos;s unbox the rhythm, milestones, and habits you built
-                day by day.
+                A look back at your workouts, habits, and highlights from{' '}
+                {summary.year}.
               </p>
-              <span className="wrapped-tap-hint wrapped-stagger-2">
-                Tap to continue
-              </span>
             </div>
           )}
 
@@ -920,7 +1536,11 @@ export function WrappedModal({
           )}
 
           {activeSlide === 'personality' && (
-            <PersonalitySlide summary={summary} />
+            <PersonalitySlide
+              summary={summary}
+              revealed={personalityRevealed}
+              onReveal={() => setPersonalityRevealed(true)}
+            />
           )}
 
           {activeSlide === 'goal' && summary.goalSummary && (
@@ -932,14 +1552,14 @@ export function WrappedModal({
           )}
 
           {activeSlide === 'dots' && (
-            <div className="wrapped-card is-dots">
+            <div className="wrapped-scene is-dots">
               <span className="wrapped-kicker">YEAR IN DOTS</span>
               <h2 className="wrapped-section-title">
                 All {summary.yearDots.length} days of {summary.year}
               </h2>
 
               <div
-                className="wrapped-dots-grid"
+                className="wrapped-dots-grid is-open"
                 role="img"
                 aria-label={`${summary.year} workout grid showing ${summary.totalWorkouts} workout days`}
               >
@@ -989,61 +1609,69 @@ export function WrappedModal({
           )}
 
           {activeSlide === 'phase_group' && (
-            <div className="wrapped-card is-chapter">
-              <span className="wrapped-chapter-num" aria-hidden="true">
+            <div className="wrapped-scene is-chapter">
+              <span className="wrapped-chapter-watermark" aria-hidden="true">
                 02
               </span>
-              <div className="wrapped-chapter-orb" aria-hidden="true" />
               <span className="wrapped-kicker">PART TWO</span>
-              <h2 className="wrapped-chapter-title">The Crew</h2>
+              <h2 className="wrapped-chapter-title">Your Group</h2>
               <p className="wrapped-lead wrapped-stagger-1">
                 You didn&apos;t train in a vacuum. Here&apos;s how the whole group
                 showed up together.
               </p>
-              <span className="wrapped-tap-hint wrapped-stagger-2">
-                Tap to continue
-              </span>
             </div>
           )}
 
           {activeSlide === 'group' && <GroupSlide summary={summary} />}
 
           {activeSlide === 'bestie' && summary.bestie && (
-            <BestieSlide bestie={summary.bestie} />
+            <BestieSlide
+              bestie={summary.bestie}
+              revealed={bestieRevealed}
+              onReveal={() => setBestieRevealed(true)}
+            />
           )}
 
-          {activeSlide === 'awards' && <AwardsSlide summary={summary} />}
+          {activeSlide === 'awards' && (
+            <AwardsSlide
+              year={summary.year}
+              signedInMemberId={summary.memberId}
+              spotlights={awardSpotlights}
+              introDone={awardsIntroDone}
+              spotlightIdx={awardSpotlightIdx}
+              showAllAwards={showAllAwards}
+              onStartAwards={() => setAwardsIntroDone(true)}
+              onToggleShowAll={() => setShowAllAwards((prev) => !prev)}
+            />
+          )}
 
           {activeSlide === 'phase_ahead' && (
-            <div className="wrapped-card is-chapter">
-              <span className="wrapped-chapter-num" aria-hidden="true">
+            <div className="wrapped-scene is-chapter">
+              <span className="wrapped-chapter-watermark" aria-hidden="true">
                 03
               </span>
-              <div className="wrapped-chapter-orb" aria-hidden="true" />
               <span className="wrapped-kicker">PART THREE</span>
               <h2 className="wrapped-chapter-title">What&apos;s Next</h2>
               <p className="wrapped-lead wrapped-stagger-1">
-                Lock in your {nextYear} pace and seal a note for your future self.
+                Lock in your {nextYear} pace and optionally seal a note for your
+                future self.
               </p>
-              <span className="wrapped-tap-hint wrapped-stagger-2">
-                Tap to continue
-              </span>
             </div>
           )}
 
           {activeSlide === 'next_goal' && (
-            <div className="wrapped-card wrapped-interactive">
+            <div className="wrapped-scene is-next-goal wrapped-interactive">
               <span className="wrapped-kicker">LOOKING AHEAD</span>
               <h2 className="wrapped-section-title">Set your {nextYear} goal</h2>
-              <p className="wrapped-lead">
+              <p className="wrapped-lead wrapped-next-goal-lead">
                 {summary.recommendation.customOnly
                   ? `Choose a custom target for ${nextYear}.`
-                  : `You worked out ${summary.workoutPercent}% of active days in ${summary.year}. Pick a pace for ${nextYear}:`}
+                  : `You hit ${summary.workoutPercent}% in ${summary.year}. Pick your pace:`}
               </p>
 
               {!canEditNextYearGoalInWrapped ? (
-                <div className="wrapped-stat-tile wrapped-single-tile">
-                  <span className="wrapped-stat-value">
+                <div className="wrapped-readonly-goal">
+                  <span className="wrapped-readonly-goal-value">
                     {existingNextGoal
                       ? describeGoal(existingNextGoal, nextYear)
                       : `No ${nextYear} goal set`}
@@ -1053,27 +1681,32 @@ export function WrappedModal({
                   </span>
                 </div>
               ) : (
-                <div className="wrapped-goal-options wrapped-scroll-area">
+                <div className="wrapped-goal-options is-open wrapped-scroll-area">
                   {showStickRow && existingNextGoal && (
-                    <button
-                      type="button"
-                      className="wrapped-goal-option is-stick is-selected"
-                      disabled={isSavingGoal}
-                      onClick={handleConfirmStick}
-                    >
-                      <div className="wrapped-goal-option-main">
-                        <span className="wrapped-goal-option-title">
-                          Stick with my goal
+                    <>
+                      <p className="wrapped-existing-goal-callout">
+                        You already have a {nextYear} goal set.
+                      </p>
+                      <button
+                        type="button"
+                        className="wrapped-goal-option is-open is-stick is-selected"
+                        disabled={isSavingGoal}
+                        onClick={handleConfirmStick}
+                      >
+                        <div className="wrapped-goal-option-main">
+                          <span className="wrapped-goal-option-title">
+                            Stick with my goal
+                          </span>
+                          <span className="wrapped-goal-option-sub">
+                            Keep {describeGoal(existingNextGoal, nextYear)}
+                          </span>
+                        </div>
+                        <span className="wrapped-goal-option-pill is-gold is-active">
+                          <CheckIcon size={12} />
+                          <span>Current</span>
                         </span>
-                        <span className="wrapped-goal-option-sub">
-                          Keep {describeGoal(existingNextGoal, nextYear)}
-                        </span>
-                      </div>
-                      <span className="wrapped-goal-option-pill is-active">
-                        <CheckIcon size={12} />
-                        <span>Current</span>
-                      </span>
-                    </button>
+                      </button>
+                    </>
                   )}
 
                   {summary.recommendation.options.map((opt) => {
@@ -1084,7 +1717,7 @@ export function WrappedModal({
                       <button
                         key={opt.id}
                         type="button"
-                        className={`wrapped-goal-option ${
+                        className={`wrapped-goal-option is-open ${
                           isActive ? 'is-selected' : ''
                         }`}
                         disabled={isSavingGoal}
@@ -1117,7 +1750,7 @@ export function WrappedModal({
 
                   <button
                     type="button"
-                    className={`wrapped-goal-option ${
+                    className={`wrapped-goal-option is-open ${
                       existingNextGoal && !existingMatchesPreset && !showStickRow
                         ? 'is-selected'
                         : ''
@@ -1140,11 +1773,16 @@ export function WrappedModal({
                       </span>
                     </div>
                     <span
-                      className={`wrapped-goal-option-pill ${
-                        existingNextGoal && !existingMatchesPreset ? 'is-active' : ''
-                      }`}
+                      className={
+                        existingNextGoal && !existingMatchesPreset
+                          ? 'wrapped-goal-option-pill is-active'
+                          : 'wrapped-goal-custom-action'
+                      }
                     >
-                      Edit
+                      <span>Edit</span>
+                      {!(existingNextGoal && !existingMatchesPreset) && (
+                        <ChevronRightIcon size={14} />
+                      )}
                     </span>
                   </button>
 
@@ -1158,7 +1796,7 @@ export function WrappedModal({
                         goNext();
                       }}
                     >
-                      Skip — no {nextYear} goal for now
+                      Skip, no {nextYear} goal for now
                     </button>
                   )}
                 </div>
@@ -1166,10 +1804,8 @@ export function WrappedModal({
 
               {goalToastMsg && (
                 <div className="wrapped-inline-toast" role="status">
-                  <span className="wrapped-inline-toast-text">
-                    <CheckIcon size={14} />
-                    <span>{goalToastMsg}</span>
-                  </span>
+                  <CheckIcon size={13} className="wrapped-inline-toast-icon" />
+                  <span className="wrapped-inline-toast-text">{goalToastMsg}</span>
                   {undoGoal && (
                     <button
                       type="button"
@@ -1188,37 +1824,56 @@ export function WrappedModal({
 
           {activeSlide === 'note' && (
             <div
-              className={`wrapped-card ${
+              className={`wrapped-scene is-note ${
                 noteStatus.hasNextYearNote ? 'is-note-flight' : 'wrapped-interactive'
               }`}
             >
-              <span className="wrapped-kicker">NOTE TO NEXT YEAR</span>
+              <div className="wrapped-cover-glow" aria-hidden="true" />
+              <span className="wrapped-note-watermark" aria-hidden="true">
+                {nextYear}
+              </span>
+              <SparkleStarIcon
+                size={12}
+                className="wrapped-cover-sparkle c1"
+              />
+              <SparkleStarIcon
+                size={10}
+                className="wrapped-cover-sparkle c2"
+              />
+              <SparkleStarIcon
+                size={11}
+                className="wrapped-cover-sparkle c4"
+              />
+
+              <div className="wrapped-cover-emblem">
+                <NoteEmblem />
+              </div>
 
               {noteStatus.incomingNote && (
-                <div className="wrapped-incoming-note-box">
+                <div className="wrapped-incoming-note-open">
                   <span className="wrapped-incoming-note-label">
                     FROM YOUR PAST SELF
                   </span>
                   <p className="wrapped-incoming-note-text">
-                    {noteStatus.incomingNote}
+                    &ldquo;{noteStatus.incomingNote}&rdquo;
                   </p>
                 </div>
               )}
 
               {noteStatus.hasNextYearNote ? (
-                <div className="wrapped-note-sealed-card">
+                <div className="wrapped-note-sealed-open">
                   {sealFlightPhase === 'flying' ? (
                     <div className="wrapped-owl-flight-wrap" aria-live="polite">
                       <div className="wrapped-owl-letter">
                         <div className="wrapped-seal-emblem is-winged">
-                          <MailSealIcon size={32} />
+                          <MailSealIcon size={34} />
                           <span className="wrapped-seal-lock-pip">
                             <LockIcon size={12} />
                           </span>
                         </div>
-                        <SparkleStarIcon size={12} className="wrapped-owl-sparkle s1" />
-                        <SparkleStarIcon size={10} className="wrapped-owl-sparkle s2" />
-                        <SparkleStarIcon size={14} className="wrapped-owl-sparkle s3" />
+                        <SparkleStarIcon size={14} className="wrapped-owl-sparkle s1" />
+                        <SparkleStarIcon size={11} className="wrapped-owl-sparkle s2" />
+                        <SparkleStarIcon size={15} className="wrapped-owl-sparkle s3" />
                       </div>
                       <h3 className="wrapped-seal-title wrapped-flight-caption">
                         Sending to {nextYear}...
@@ -1227,7 +1882,7 @@ export function WrappedModal({
                   ) : (
                     <>
                       <div className="wrapped-seal-emblem wrapped-stagger-1">
-                        <MailSealIcon size={28} />
+                        <MailSealIcon size={30} />
                         <span className="wrapped-seal-lock-pip">
                           <LockIcon size={11} />
                         </span>
@@ -1242,39 +1897,51 @@ export function WrappedModal({
               ) : (
                 <>
                   <h2 className="wrapped-section-title">
-                    A note for your {nextYear} Wrapped
+                    A note to future you
                   </h2>
-                  <textarea
-                    className="input-field wrapped-note-textarea"
-                    rows={4}
-                    maxLength={500}
-                    placeholder={`Write something to read in your ${nextYear} Wrapped...`}
-                    value={noteText}
-                    onChange={(e) => setNoteText(e.target.value)}
-                    disabled={isSavingNote}
-                  />
+                  <div className="wrapped-note-keepsake">
+                    <span className="wrapped-note-to-stamp">
+                      To: {nextYear} Me
+                    </span>
+                    <textarea
+                      className="wrapped-note-textarea is-open"
+                      rows={4}
+                      maxLength={500}
+                      placeholder="Drop a thought, goal, or reminder..."
+                      value={noteText}
+                      onChange={(e) => setNoteText(e.target.value)}
+                      disabled={isSavingNote}
+                    />
+                  </div>
                   <p className="wrapped-note-privacy">
-                    Shared passcode—keep it light, nothing sensitive.
+                    Shared passcode, keep it light, nothing sensitive.
                   </p>
                   {noteFeedback && (
                     <p className="wrapped-feedback is-success">{noteFeedback}</p>
                   )}
-                  <div className="wrapped-note-actions">
+                  <div className="wrapped-note-cta-stack">
                     <button
                       type="button"
-                      className="btn-secondary"
-                      disabled={isSavingNote}
-                      onClick={goNext}
-                    >
-                      Skip
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-primary"
+                      className={`wrapped-note-save-pill ${
+                        noteText.trim().length > 0 && !isSavingNote ? 'is-ready' : ''
+                      }`}
                       disabled={isSavingNote || noteText.trim().length === 0}
                       onClick={handleSaveNote}
                     >
-                      {isSavingNote ? 'Sealing...' : 'Save note'}
+                      <span>{isSavingNote ? 'Sealing...' : 'Save note'}</span>
+                      {!isSavingNote && (
+                        <span className="wrapped-start-arrow" aria-hidden="true">
+                          →
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="wrapped-note-skip-link"
+                      disabled={isSavingNote}
+                      onClick={goNext}
+                    >
+                      Skip for now
                     </button>
                   </div>
                 </>
@@ -1282,90 +1949,23 @@ export function WrappedModal({
             </div>
           )}
 
-          {activeSlide === 'recap' && (
-            <div className="wrapped-card is-poster">
-              <div className="wrapped-poster-top">
-                <span className="wrapped-poster-brand">
-                  <SparkleStarIcon size={12} />
-                  <span>{summary.year} WRAPPED</span>
-                </span>
-                <span className="wrapped-poster-member">{summary.memberName}</span>
-              </div>
-
-              <div className="wrapped-poster-hero">
-                <span className="wrapped-poster-total is-tabular">
-                  {summary.totalWorkouts}
-                </span>
-                <span className="wrapped-poster-total-label">
-                  workout{summary.totalWorkouts === 1 ? '' : 's'} ·{' '}
-                  {summary.workoutPercent}% active · {summary.avgDaysPerWeek}/wk
-                </span>
-              </div>
-
-              <div className="wrapped-poster-grid">
-                <div className="wrapped-poster-tile is-accent">
-                  <span className="wrapped-tile-label">Archetype</span>
-                  <span className="wrapped-poster-value">
-                    {summary.personality.title}
-                  </span>
-                </div>
-
-                <div className="wrapped-poster-tile is-accent">
-                  <span className="wrapped-tile-label">
-                    {summary.myAward ? 'Group Award' : 'Solo Missions'}
-                  </span>
-                  <span className="wrapped-poster-value">
-                    {summary.myAward
-                      ? summary.myAward.title
-                      : `${
-                          summary.soloEntries.find(
-                            (e) => e.memberId === summary.memberId
-                          )?.soloDays ?? 0
-                        } solo days`}
-                  </span>
-                </div>
-
-                <div className="wrapped-poster-tile">
-                  <span className="wrapped-tile-label">Best Month</span>
-                  <span className="wrapped-poster-value">
-                    {formatTieList(summary.bestMonths, true)}
-                  </span>
-                  <span className="wrapped-poster-sub">
-                    {summary.bestMonthWorkouts}{' '}
-                    {summary.bestMonthWorkouts === 1 ? 'workout' : 'workouts'}
-                  </span>
-                </div>
-
-                <div className="wrapped-poster-tile">
-                  <span className="wrapped-tile-label">
-                    {summary.bestie ? 'Workout Bestie' : 'Power Day'}
-                  </span>
-                  <span className="wrapped-poster-value">
-                    {summary.bestie
-                      ? summary.bestie.bestieName
-                      : formatTieList(summary.powerDays, true)}
-                  </span>
-                  <span className="wrapped-poster-sub">
-                    {summary.bestie
-                      ? `${summary.bestie.sharedWorkoutDays} shared days`
-                      : `${summary.powerDayPercent}% workout rate`}
-                  </span>
-                </div>
-              </div>
-
-              <div className="wrapped-poster-footer">
-                <span>
-                  {existingNextGoal
-                    ? `${nextYear} Goal: ${describeGoal(existingNextGoal, nextYear)}`
-                    : summary.goalSummary
-                    ? `${summary.year} Goal: ${summary.goalSummary.finalLabel}${
-                        summary.goalSummary.metFinalGoal ? ' ✓' : ''
-                      }`
-                    : `${summary.nonPausedDays} active days tracked`}
-                </span>
-                <span className="wrapped-poster-tag">Screenshot &amp; share</span>
-              </div>
+          {activeSlide === 'wrap_outro' && (
+            <div className="wrapped-scene is-recap-intro">
+              <div className="wrapped-poster-halo" aria-hidden="true" />
+              <SparkleStarIcon size={20} className="wrapped-recap-intro-star" />
+              <h2 className="wrapped-chapter-title">That&apos;s a wrap.</h2>
+              <p className="wrapped-recap-intro-year wrapped-stagger-2">
+                Same time next year?
+              </p>
             </div>
+          )}
+
+          {activeSlide === 'recap' && (
+            <RecapSlide
+              summary={summary}
+              existingNextGoal={existingNextGoal}
+              nextYear={nextYear}
+            />
           )}
         </main>
 
@@ -1555,6 +2155,7 @@ export function WrappedModal({
                     <th>Goal %</th>
                     <th>H1→H2</th>
                     <th>Bestie Picks</th>
+                    <th>Same-Day</th>
                     <th>Plan Kept</th>
                     <th>Goal Δ</th>
                     <th>Personality</th>
@@ -1582,6 +2183,7 @@ export function WrappedModal({
                           : '—'}
                       </td>
                       <td>{d.bestiePickedCount}</td>
+                      <td>{d.sameDayLogs}</td>
                       <td>
                         {d.planFollowThroughPct !== null
                           ? `${d.planFollowThroughPct}% (${d.plannedKeptDays}/${d.plannedDays})`

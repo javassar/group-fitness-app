@@ -18,6 +18,7 @@ export interface GroupYearLog {
   memberId: string;
   logDate: string; // YYYY-MM-DD
   status: DayStatus;
+  loggedSameDay?: boolean;
 }
 
 export type PersonalityId =
@@ -45,6 +46,7 @@ export interface WrappedGoalSummary {
   headline: string;
   changeLine: string | null;
   longestOnTrackRun: number;
+  isFullYearOnTrackStreak: boolean;
   metFinalGoal: boolean;
   goalRatio: number;
   collapsedChangeCount: number;
@@ -70,6 +72,7 @@ export interface WrappedBestieSummary {
   bestieName: string;
   matchType: 'schedule' | 'total';
   sharedWorkoutDays: number;
+  bestieWorkoutPercent: number;
   isMutual: boolean;
   message: string;
 }
@@ -119,6 +122,7 @@ export interface WrappedDiagnosticsMember {
   h2Pct: number | null;
   h1ToH2Delta: number | null;
   bestiePickedCount: number;
+  sameDayLogs: number;
   plannedDays: number;
   plannedKeptDays: number;
   planFollowThroughPct: number | null;
@@ -142,10 +146,12 @@ export interface MemberWrappedSummary {
   bestMonthWorkouts: number;
   quietestMonths: string[];
   quietestMonthWorkouts: number;
+  isMonthSteady: boolean;
   powerDays: string[];
   powerDayPercent: number;
   weakestDays: string[];
   weakestDayPercent: number;
+  isWeekdaySteady: boolean;
   personality: WrappedPersonality;
   goalSummary: WrappedGoalSummary | null;
   recommendation: WrappedNextYearRecommendation;
@@ -344,10 +350,12 @@ interface InternalMemberMetrics {
   bestMonthWorkouts: number;
   quietestMonths: string[];
   quietestMonthWorkouts: number;
+  isMonthSteady: boolean;
   powerDays: string[];
   powerDayPercent: number;
   weakestDays: string[];
   weakestDayPercent: number;
+  isWeekdaySteady: boolean;
   weekendWorkouts: number;
   weekendShare: number;
   weeklyStdDev: number;
@@ -363,6 +371,7 @@ interface InternalMemberMetrics {
   soloMissions: number;
   bestie: WrappedBestieSummary | null;
   bestiePickedCount: number;
+  sameDayLogs: number;
   plannedDays: number;
   plannedKeptDays: number;
   planFollowThroughRate: number | null;
@@ -378,10 +387,30 @@ function findGoalHitDate(
   return workedOutDatesSorted[target - 1] ?? null;
 }
 
+function describeGoalPhrase(
+  goal: Goal,
+  year: number,
+  effectiveTotalDays: number
+): string {
+  if (goal.type === 'days') {
+    return `${goal.value}-day goal`;
+  }
+  const days = computeWorkoutsTarget(goal, year, effectiveTotalDays);
+  return `${goal.value}% goal (~${days} ${days === 1 ? 'day' : 'days'})`;
+}
+
+function describeGoalShort(goal: Goal): string {
+  if (goal.type === 'days') {
+    return `${goal.value} ${goal.value === 1 ? 'day' : 'days'}`;
+  }
+  return `${goal.value}%`;
+}
+
 function computeMemberGoalSummary({
   year,
   effectiveEndDate,
   effectiveTotalDays,
+  nonPausedDays,
   workedOutDatesSorted,
   memberGoal,
   memberGoalHistory,
@@ -391,6 +420,7 @@ function computeMemberGoalSummary({
   year: number;
   effectiveEndDate: string;
   effectiveTotalDays: number;
+  nonPausedDays: number;
   workedOutDatesSorted: ReadonlyArray<string>;
   memberGoal: MemberGoal | undefined;
   memberGoalHistory: ReadonlyArray<GoalHistoryEntry>;
@@ -458,11 +488,15 @@ function computeMemberGoalSummary({
       year,
       effectiveTotalDays
     );
-    const startingLabel = describeGoal(startingGoal, year, effectiveTotalDays);
+    const startingPhrase = describeGoalPhrase(
+      startingGoal,
+      year,
+      effectiveTotalDays
+    );
 
     // Check earlier collapsed goals (excluding the final goal entry)
     const earlierEntries = collapsed.slice(0, -1);
-    let earlierMetLabel: string | null = null;
+    let earlierMetPhrase: string | null = null;
     let earlierMetDate: string | null = null;
     let earlierMetTarget = 0;
     let raisedAfterClearingEarlier = false;
@@ -478,7 +512,11 @@ function computeMemberGoalSummary({
           ? computeWorkoutsTarget(nextEntry.newGoal, year, effectiveTotalDays)
           : finalGoalTarget;
         if (hit && hit <= nextEntry.effectiveDate) {
-          earlierMetLabel = describeGoal(entry.newGoal, year, effectiveTotalDays);
+          earlierMetPhrase = describeGoalPhrase(
+            entry.newGoal,
+            year,
+            effectiveTotalDays
+          );
           earlierMetDate = hit;
           earlierMetTarget = target;
           if (finalGoalTarget > earlierMetTarget || nextTarget > target) {
@@ -487,33 +525,39 @@ function computeMemberGoalSummary({
           break;
         }
         // Fallback: if they reached the earlier target at any point and missed the higher final goal
-        if (!earlierMetLabel && hit) {
-          earlierMetLabel = describeGoal(entry.newGoal, year, effectiveTotalDays);
+        if (!earlierMetPhrase && hit) {
+          earlierMetPhrase = describeGoalPhrase(
+            entry.newGoal,
+            year,
+            effectiveTotalDays
+          );
           earlierMetDate = hit;
           earlierMetTarget = target;
         }
       }
     }
 
-    if (!metFinalGoal && earlierMetLabel && earlierMetDate) {
-      changeLine = `Along the way, you hit your goal of ${earlierMetLabel} on ${formatMonthDay(
+    const finalShort = describeGoalShort(finalGoal);
+
+    if (!metFinalGoal && earlierMetPhrase && earlierMetDate) {
+      changeLine = `Along the way, you hit your ${earlierMetPhrase} on ${formatMonthDay(
         earlierMetDate
-      )}.`;
+      )} before aiming for ${finalShort}.`;
     } else if (
       metFinalGoal &&
-      earlierMetLabel &&
+      earlierMetPhrase &&
       raisedAfterClearingEarlier &&
       finalGoalTarget > earlierMetTarget
     ) {
-      changeLine = `You cleared ${earlierMetLabel}, raised the bar, and cleared that too.`;
+      changeLine = `You cleared your ${earlierMetPhrase}, raised the bar to ${finalShort}, and cleared that too.`;
     } else if (!metFinalGoal && totalWorkouts > startingTarget) {
-      changeLine = `You still finished above your starting goal of ${startingLabel}.`;
+      changeLine = `You started with a ${startingPhrase}, raised it to ${finalShort}, and still beat your starting pace.`;
     } else if (finalGoalTarget > startingTarget) {
-      changeLine = `You started at ${startingLabel} and aimed higher.`;
+      changeLine = `You started with a ${startingPhrase} and raised it to ${finalShort}.`;
     } else if (finalGoalTarget < startingTarget) {
-      changeLine = `You started at ${startingLabel} and adjusted along the way.`;
+      changeLine = `You started with a ${startingPhrase} and adjusted to ${finalShort} along the way.`;
     } else {
-      changeLine = 'Your goal took a detour and came back.';
+      changeLine = `Your goal took a detour and settled at ${finalShort}.`;
     }
   }
 
@@ -543,6 +587,8 @@ function computeMemberGoalSummary({
     headline,
     changeLine,
     longestOnTrackRun,
+    isFullYearOnTrackStreak:
+      longestOnTrackRun > 0 && nonPausedDays > 0 && longestOnTrackRun >= nonPausedDays,
     metFinalGoal,
     goalRatio: finalGoalTarget > 0 ? totalWorkouts / finalGoalTarget : 0,
     collapsedChangeCount,
@@ -776,6 +822,10 @@ export function computeYearWrapped({
     const memberAllLogs = logsByMember.get(member.id) ?? [];
     const sortedLogDates = memberAllLogs.map((l) => l.logDate).sort();
     const firstLogDate = sortedLogDates[0] ?? null;
+    const sameDayDateSet = new Set<string>();
+    for (const l of memberAllLogs) {
+      if (l.loggedSameDay) sameDayDateSet.add(l.logDate);
+    }
     const workedOutSet = workedOutDatesByMember.get(member.id) ?? new Set<string>();
     const workedOutDatesSorted = Array.from(workedOutSet).sort();
 
@@ -970,6 +1020,7 @@ export function computeYearWrapped({
       year,
       effectiveEndDate,
       effectiveTotalDays,
+      nonPausedDays,
       workedOutDatesSorted,
       memberGoal: memberGoalMap.get(member.id),
       memberGoalHistory,
@@ -991,13 +1042,19 @@ export function computeYearWrapped({
       workoutPctRounded,
       avgPerWeek,
       bestMonths,
-      bestMonthWorkouts: maxMonthVal,
+      bestMonthWorkouts: Math.max(0, maxMonthVal),
       quietestMonths,
       quietestMonthWorkouts: Number.isFinite(minMonthVal) ? minMonthVal : 0,
+      isMonthSteady:
+        Number.isFinite(minMonthVal) && maxMonthVal >= 0
+          ? maxMonthVal - minMonthVal <= 3
+          : true,
       powerDays,
       powerDayPercent: maxDowRate >= 0 ? Math.round(maxDowRate * 100) : 0,
       weakestDays,
       weakestDayPercent: minDowRate <= 1 ? Math.round(minDowRate * 100) : 0,
+      isWeekdaySteady:
+        dowRates.length >= 2 ? maxDowRate - minDowRate <= 0.08 + EPS : true,
       weekendWorkouts,
       weekendShare,
       weeklyStdDev,
@@ -1013,6 +1070,7 @@ export function computeYearWrapped({
       soloMissions: 0,
       bestie: null,
       bestiePickedCount: 0,
+      sameDayLogs: sameDayDateSet.size,
       plannedDays,
       plannedKeptDays,
       planFollowThroughRate:
@@ -1143,6 +1201,7 @@ export function computeYearWrapped({
         bestieName: b.memberName,
         matchType: choice.matchType,
         sharedWorkoutDays: choice.sharedWorkoutDays,
+        bestieWorkoutPercent: b.workoutPctRounded,
         isMutual,
         message:
           choice.matchType === 'schedule'
@@ -1341,7 +1400,30 @@ export function computeYearWrapped({
     }
   }
 
-  // 6. On the Rise
+  // 6. Track Star (longest uninterrupted on-track goal streak)
+  {
+    const trackPool = primaryPool.filter(
+      (m) => m.goalSummary !== null && m.goalSummary.finalGoalTarget > 0
+    );
+    const winner = pickCategoryWinner({
+      candidates: trackPool,
+      getScore: (m) => m.goalSummary!.longestOnTrackRun,
+      passesMinimum: (_m, s) => s >= 14,
+    });
+    if (winner && winner.goalSummary) {
+      const streak = winner.goalSummary.longestOnTrackRun;
+      awardsByMember.set(winner.memberId, {
+        id: 'track_star',
+        title: 'Track Star',
+        memberId: winner.memberId,
+        memberName: winner.memberName,
+        reason: `Held an on-track goal streak for ${streak} consecutive days, the group's longest run.`,
+        isBackup: false,
+      });
+    }
+  }
+
+  // 7. On the Rise
   {
     const risePool = primaryPool.filter((m) => m.h1ToH2Delta !== null);
     const winner = pickCategoryWinner({
@@ -1389,7 +1471,7 @@ export function computeYearWrapped({
     const winner = pickCategoryWinner({
       candidates: primaryPool,
       getScore: (m) => m.bestiePickedCount,
-      passesMinimum: (_m, s) => s >= 2,
+      passesMinimum: (_m, s) => s >= 3,
     });
     if (winner) {
       awardsByMember.set(winner.memberId, {
@@ -1428,7 +1510,26 @@ export function computeYearWrapped({
     }
   }
 
-  // 10. Goal Shapeshifter
+  // 10. Real-Time Regular (most timely same-day logs)
+  {
+    const winner = pickCategoryWinner({
+      candidates: primaryPool,
+      getScore: (m) => m.sameDayLogs,
+      passesMinimum: (_m, s) => s >= 10,
+    });
+    if (winner) {
+      awardsByMember.set(winner.memberId, {
+        id: 'real_time_regular',
+        title: 'Real-Time Regular',
+        memberId: winner.memberId,
+        memberName: winner.memberName,
+        reason: `Logged ${winner.sameDayLogs} days on the very day they happened.`,
+        isBackup: false,
+      });
+    }
+  }
+
+  // 11. Goal Shapeshifter
   {
     const winner = pickCategoryWinner({
       candidates: primaryPool,
@@ -1452,21 +1553,6 @@ export function computeYearWrapped({
     Array.from(awardsByMember.values()).map((a) => a.title)
   );
   const assignBackupAward = (m: InternalMemberMetrics): WrappedAward => {
-    if (m.goalSummary?.metFinalGoal && !usedBackupTitles.has('Goal Getter')) {
-      usedBackupTitles.add('Goal Getter');
-      return {
-        id: 'goal_getter',
-        title: 'Goal Getter',
-        memberId: m.memberId,
-        memberName: m.memberName,
-        reason: `Checked off their ${describeGoal(
-          m.goalSummary.finalGoal,
-          year
-        )} goal (${m.totalWorkouts} workouts).`,
-        isBackup: true,
-      };
-    }
-
     // Try weekdays ordered by workout % (using tracked weekdays for this member)
     const dowBuckets = new Map<number, { worked: number; total: number }>();
     const startTrack = m.firstLogDate ?? yearStart;
@@ -1496,7 +1582,7 @@ export function computeYearWrapped({
           title: candidate,
           memberId: m.memberId,
           memberName: m.memberName,
-          reason: `Showed up ${wd.pct}% of ${wd.name}s—a standout day in their routine.`,
+          reason: `Showed up ${wd.pct}% of ${wd.name}s, a standout day in their routine.`,
           isBackup: true,
         };
       }
@@ -1608,6 +1694,7 @@ export function computeYearWrapped({
         h1ToH2Delta:
           m.h1ToH2Delta !== null ? Math.round(m.h1ToH2Delta * 100) : null,
         bestiePickedCount: m.bestiePickedCount,
+        sameDayLogs: m.sameDayLogs,
         plannedDays: m.plannedDays,
         plannedKeptDays: m.plannedKeptDays,
         planFollowThroughPct:
@@ -1643,10 +1730,12 @@ export function computeYearWrapped({
     bestMonthWorkouts: signedInMetrics.bestMonthWorkouts,
     quietestMonths: signedInMetrics.quietestMonths,
     quietestMonthWorkouts: signedInMetrics.quietestMonthWorkouts,
+    isMonthSteady: signedInMetrics.isMonthSteady,
     powerDays: signedInMetrics.powerDays,
     powerDayPercent: signedInMetrics.powerDayPercent,
     weakestDays: signedInMetrics.weakestDays,
     weakestDayPercent: signedInMetrics.weakestDayPercent,
+    isWeekdaySteady: signedInMetrics.isWeekdaySteady,
     personality: signedInMetrics.personality,
     goalSummary: signedInMetrics.goalSummary,
     recommendation,

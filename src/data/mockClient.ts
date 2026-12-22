@@ -52,15 +52,20 @@ const FICTIONAL_MEMBER_NAMES: Record<string, string> = {
   'm-joie': 'Riley',
 };
 
+export type DemoPreset = 'default' | 'high';
+
 export interface MockDataClientOptions {
   useFictionalNames?: boolean;
+  preset?: DemoPreset;
 }
 
 export class MockDataClient implements DataClient {
   private passcode: string;
+  private preset: DemoPreset;
   private members: Member[];
   // Key format: `${memberId}:${date}`
   private logs: Map<string, DayLog> = new Map();
+  private sameDayLogKeys: Set<string> = new Set();
   // Key format: `${memberId}:${year}`
   private memberGoals: Map<string, { goal: Goal; changeCount: number }> = new Map();
   private goalChanges: (GoalChange & { year: number })[] = [];
@@ -73,6 +78,7 @@ export class MockDataClient implements DataClient {
 
   constructor(passcode: string, options?: MockDataClientOptions) {
     this.passcode = passcode;
+    this.preset = options?.preset ?? 'default';
     const tz = deviceTimeZone();
 
     // Seven members named as in supabase/seed.sql (optionally mapped to fictional names for public demos)
@@ -95,13 +101,211 @@ export class MockDataClient implements DataClient {
     this.seedMockData();
   }
 
+  private seedHistoryEntries(
+    memberNameById: Map<string, string>,
+    today: string,
+    memberId: string,
+    goalYear: number,
+    entries: Array<{ date: string; goal: Goal }>,
+    seedCurrentTarget = true
+  ): void {
+    const memberName = memberNameById.get(memberId) ?? memberId;
+    const effectiveEntries =
+      goalYear === 2026 ? entries : entries.filter((e) => e.date <= today);
+    let prev: Goal | null = null;
+    let changeCount = 0;
+    for (const entry of effectiveEntries) {
+      const changedAt = `${entry.date}T12:00:00.000Z`;
+      this.goalHistory.push({
+        memberId,
+        oldGoal: prev,
+        newGoal: { ...entry.goal },
+        changedAt,
+        effectiveDate: entry.date,
+        year: goalYear,
+      });
+      if (prev !== null) {
+        changeCount += 1;
+        this.goalChanges.unshift({
+          memberId,
+          memberName,
+          oldGoal: prev,
+          newGoal: { ...entry.goal },
+          changedAt,
+          year: goalYear,
+        });
+      }
+      prev = { ...entry.goal };
+    }
+    if (prev !== null && seedCurrentTarget) {
+      this.memberGoals.set(`${memberId}:${goalYear}`, {
+        goal: prev,
+        changeCount,
+      });
+    }
+  }
+
+  private seedHighActivityPreset(
+    today: string,
+    currentYear: number,
+    memberNameById: Map<string, string>
+  ): void {
+    const rand = createDeterministicRandom(73);
+    const sameDayRates: Record<string, number> = {
+      'm-jack': 0.88,
+      'm-jackie': 0.72,
+      'm-jeannie': 0.62,
+      'm-audrey': 0.58,
+      'm-gray': 0.52,
+      'm-joie': 0.48,
+      'm-jan': 0.42,
+    };
+
+    const yearsToSeed = currentYear > 2026 ? [2026, currentYear] : [currentYear];
+
+    for (const seedYear of yearsToSeed) {
+      const endDate = seedYear < currentYear ? `${seedYear}-12-31` : today;
+      const yearDates = getDateRangeDescending(`${seedYear}-01-01`, endDate).reverse();
+
+      for (const member of this.members) {
+        const sameDayRate = sameDayRates[member.id] ?? 0.5;
+        let weekendIdx = 0;
+        let weekdayIdx = 0;
+
+        for (let i = 0; i < yearDates.length; i++) {
+          const date = yearDates[i];
+          // Leave today unlogged for the default signed-in demo member so Today buttons stay ready
+          if (date === today && member.id === DEMO_DEFAULT_MEMBER_ID) {
+            continue;
+          }
+
+          let workedOut = false;
+          if (member.id === 'm-jeannie') {
+            workedOut = (i * 82 + 5) % 100 < 82;
+          } else if (member.id === 'm-jack') {
+            workedOut = (i * 77 + 11) % 100 < 77;
+          } else if (member.id === 'm-gray') {
+            workedOut = (i * 64 + 7) % 100 < 64;
+          } else if (member.id === 'm-jackie') {
+            workedOut = (i * 54 + 19) % 100 < 54;
+          } else if (member.id === 'm-jan') {
+            const month = parseInt(date.slice(5, 7), 10);
+            workedOut =
+              month <= 6 ? (i * 41 + 3) % 100 < 41 : (i * 55 + 9) % 100 < 55;
+          } else if (member.id === 'm-joie') {
+            const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+            if (dow === 0 || dow === 6) {
+              workedOut = (weekendIdx * 85 + 1) % 100 < 85;
+              weekendIdx += 1;
+            } else {
+              workedOut = (weekdayIdx * 26 + 3) % 100 < 26;
+              weekdayIdx += 1;
+            }
+          } else {
+            workedOut = (i * 39 + 13) % 100 < 39;
+          }
+
+          const noteRoll = rand();
+          if (workedOut) {
+            const note =
+              noteRoll < 0.25
+                ? SAMPLE_NOTES_WORKOUT[Math.floor(rand() * SAMPLE_NOTES_WORKOUT.length)]
+                : null;
+            this.logs.set(`${member.id}:${date}`, {
+              date,
+              status: 'worked_out',
+              note,
+            });
+            if (rand() < sameDayRate) {
+              this.sameDayLogKeys.add(`${member.id}:${date}`);
+            }
+          } else if (rand() < 0.65) {
+            const note =
+              noteRoll < 0.18
+                ? SAMPLE_NOTES_REST[Math.floor(rand() * SAMPLE_NOTES_REST.length)]
+                : null;
+            this.logs.set(`${member.id}:${date}`, {
+              date,
+              status: 'no_workout',
+              note,
+            });
+            if (rand() < sameDayRate) {
+              this.sameDayLogKeys.add(`${member.id}:${date}`);
+            }
+          }
+        }
+      }
+    }
+
+    if (currentYear >= 2026) {
+      this.seedHistoryEntries(memberNameById, today, 'm-jeannie', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 75 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-jack', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 65 } },
+        { date: '2026-05-01', goal: { type: 'percent', value: 75 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-gray', 2026, [
+        { date: '2026-01-01', goal: { type: 'days', value: 200 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-jackie', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 40 } },
+        { date: '2026-05-01', goal: { type: 'percent', value: 55 } },
+        { date: '2026-09-01', goal: { type: 'percent', value: 50 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-jan', 2026, [
+        { date: '2026-01-01', goal: { type: 'days', value: 185 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-joie', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 40 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-audrey', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 40 } },
+        { date: '2026-06-01', goal: { type: 'percent', value: 35 } },
+      ]);
+
+      if (currentYear > 2026) {
+        this.wrappedNotes.set(
+          'm-jackie:2026',
+          'Keep showing up on busy weeks — future you will be stoked!'
+        );
+        this.seedHistoryEntries(memberNameById, today, 'm-jeannie', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 75 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-jack', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 75 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-gray', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'days', value: 210 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-jan', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'days', value: 170 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-joie', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 40 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-audrey', currentYear, [
+          { date: '2026-12-20', goal: { type: 'percent', value: 35 } },
+        ]);
+      }
+    }
+  }
+
   private seedMockData(): void {
     const today = todayLocal();
     const currentYear = parseInt(today.slice(0, 4), 10);
     const yearStart = `${currentYear}-01-01`;
+    const memberNameById = new Map(this.members.map((m) => [m.id, m.name]));
 
     // Newest first list of all days in the current year up to today
     const allDaysSoFar = getDateRangeDescending(yearStart, today);
+
+    if (this.preset === 'high') {
+      this.seedHighActivityPreset(today, currentYear, memberNameById);
+      this.seedPlannerData(today);
+      return;
+    }
+
     // Cover the most recent 60 days or since January 1, whichever is shorter
     const daysToSeed = allDaysSoFar.slice(0, 60);
 
@@ -136,9 +340,22 @@ export class MockDataClient implements DataClient {
             status: isRest ? 'no_workout' : 'worked_out',
             note: null,
           });
+          if (i % 5 < 2) {
+            this.sameDayLogKeys.add(`${member.id}:${date}`);
+          }
         }
         continue;
       }
+      const sameDayRate =
+        member.id === 'm-jack'
+          ? 0.85
+          : member.id === 'm-jackie'
+          ? 0.72
+          : member.id === 'm-audrey'
+          ? 0.62
+          : member.id === 'm-gray'
+          ? 0.55
+          : 0.45;
       for (const date of daysToSeed) {
         const roll = rand();
         if (roll < 0.55) {
@@ -153,6 +370,9 @@ export class MockDataClient implements DataClient {
             status: 'worked_out',
             note,
           });
+          if (rand() < sameDayRate) {
+            this.sameDayLogKeys.add(`${member.id}:${date}`);
+          }
         } else if (roll < 0.8) {
           // ~25% no_workout
           const noteRoll = rand();
@@ -165,6 +385,9 @@ export class MockDataClient implements DataClient {
             status: 'no_workout',
             note,
           });
+          if (rand() < sameDayRate) {
+            this.sameDayLogKeys.add(`${member.id}:${date}`);
+          }
         }
         // Remaining ~20% are left unlogged (no entry in the map)
       }
@@ -224,49 +447,20 @@ export class MockDataClient implements DataClient {
         });
       }
 
-      const memberNameById = new Map(this.members.map((m) => [m.id, m.name]));
-
       const seedHistory = (
         memberId: string,
         goalYear: number,
         entries: Array<{ date: string; goal: Goal }>,
         seedCurrentTarget = true
-      ) => {
-        const memberName = memberNameById.get(memberId) ?? memberId;
-        const effectiveEntries =
-          goalYear === 2026 ? entries : entries.filter((e) => e.date <= today);
-        let prev: Goal | null = null;
-        let changeCount = 0;
-        for (const entry of effectiveEntries) {
-          const changedAt = `${entry.date}T12:00:00.000Z`;
-          this.goalHistory.push({
-            memberId,
-            oldGoal: prev,
-            newGoal: { ...entry.goal },
-            changedAt,
-            effectiveDate: entry.date,
-            year: goalYear,
-          });
-          if (prev !== null) {
-            changeCount += 1;
-            this.goalChanges.unshift({
-              memberId,
-              memberName,
-              oldGoal: prev,
-              newGoal: { ...entry.goal },
-              changedAt,
-              year: goalYear,
-            });
-          }
-          prev = { ...entry.goal };
-        }
-        if (prev !== null && seedCurrentTarget) {
-          this.memberGoals.set(`${memberId}:${goalYear}`, {
-            goal: prev,
-            changeCount,
-          });
-        }
-      };
+      ) =>
+        this.seedHistoryEntries(
+          memberNameById,
+          today,
+          memberId,
+          goalYear,
+          entries,
+          seedCurrentTarget
+        );
 
       // Seed 2026 goals & history
       seedHistory('m-gray', 2026, [
@@ -367,7 +561,10 @@ export class MockDataClient implements DataClient {
       });
     }
 
-    // Seed sample plans across last week, this week, and next week
+    this.seedPlannerData(today);
+  }
+
+  private seedPlannerData(today: string): void {
     const prevWeek = getPlannerWeekDates(today, 'prev');
     const thisWeek = getPlannerWeekDates(today, 'this');
     const nextWeek = getPlannerWeekDates(today, 'next');
@@ -533,16 +730,24 @@ export class MockDataClient implements DataClient {
     }
 
     const trimmedNote = note ? note.trim().slice(0, 200) : null;
-    this.logs.set(`${memberId}:${date}`, {
+    const key = `${memberId}:${date}`;
+    this.logs.set(key, {
       date,
       status,
       note: trimmedNote && trimmedNote.length > 0 ? trimmedNote : null,
     });
+    if (date === memberToday) {
+      this.sameDayLogKeys.add(key);
+    } else {
+      this.sameDayLogKeys.delete(key);
+    }
   }
 
   async clearDayLog(memberId: string, date: string): Promise<void> {
     this.assertPasscode();
-    this.logs.delete(`${memberId}:${date}`);
+    const key = `${memberId}:${date}`;
+    this.logs.delete(key);
+    this.sameDayLogKeys.delete(key);
   }
 
   private pausedDates: Map<string, string | null> = new Map();
@@ -918,7 +1123,12 @@ export class MockDataClient implements DataClient {
       if (colonIdx <= 0) continue;
       const memberId = key.slice(0, colonIdx);
       if (log.date >= yearStart && log.date <= yearEnd) {
-        entries.push({ memberId, logDate: log.date, status: log.status });
+        entries.push({
+          memberId,
+          logDate: log.date,
+          status: log.status,
+          loggedSameDay: this.sameDayLogKeys.has(key),
+        });
       }
     }
     return entries.sort((a, b) =>

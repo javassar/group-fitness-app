@@ -43,6 +43,7 @@ export interface GroupYearLogEntry {
   memberId: string;
   logDate: string; // YYYY-MM-DD
   status: DayStatus;
+  loggedSameDay?: boolean;
 }
 
 export interface WrappedNoteStatus {

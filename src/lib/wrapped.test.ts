@@ -369,4 +369,290 @@ describe('computeYearWrapped', () => {
       wrappedSkipped!.groupAwards.some((a) => a.title === 'Master Plan Keeper')
     ).toBe(false);
   });
+
+  it('awards Real-Time Regular to the most timely same-day logger and never assigns Goal Getter as a backup', () => {
+    const members: Member[] = [
+      { id: 'm1', name: 'Ace', timeZone: 'UTC' },
+      { id: 'm2', name: 'Timely', timeZone: 'UTC' },
+      { id: 'm3', name: 'Steady', timeZone: 'UTC' },
+    ];
+
+    const logs: GroupYearLog[] = [];
+    // m1: works out Jan 1..40 (40 workouts -> wins Most Ripped)
+    for (let day = 1; day <= 40; day++) {
+      const logDate =
+        day <= 31
+          ? `2026-01-${String(day).padStart(2, '0')}`
+          : `2026-02-${String(day - 31).padStart(2, '0')}`;
+      logs.push({
+        memberId: 'm1',
+        logDate,
+        status: 'worked_out',
+        loggedSameDay: day <= 5,
+      });
+    }
+
+    // m3: works out Jan 1..28 (higher overlap with m1 than m2 has -> m1 & m3 pair on Bestie; meets 20-day goal -> backup, NEVER Goal Getter)
+    for (let day = 1; day <= 28; day++) {
+      logs.push({
+        memberId: 'm3',
+        logDate: `2026-01-${String(day).padStart(2, '0')}`,
+        status: 'worked_out',
+        loggedSameDay: false,
+      });
+    }
+
+    // m2: works out Jan 1..25 (same days as m1 -> 0 solo days) + 10 rest days in Apr, with 22 logged same-day -> Real-Time Regular
+    for (let day = 1; day <= 25; day++) {
+      logs.push({
+        memberId: 'm2',
+        logDate: `2026-01-${String(day).padStart(2, '0')}`,
+        status: 'worked_out',
+        loggedSameDay: day <= 15,
+      });
+    }
+    for (let day = 1; day <= 10; day++) {
+      logs.push({
+        memberId: 'm2',
+        logDate: `2026-04-${String(day).padStart(2, '0')}`,
+        status: 'no_workout',
+        loggedSameDay: day <= 7,
+      });
+    }
+
+    const wrapped = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'm2',
+      members,
+      yearLogs: logs,
+      memberGoals: [{ memberId: 'm3', goal: { type: 'days', value: 20 }, changeCount: 0 }],
+      goalHistory: [],
+      memberPauses: [],
+      referenceDate: '2026-06-30',
+    });
+
+    expect(wrapped).not.toBeNull();
+    const m2Diag = wrapped!.diagnostics.find((d) => d.memberId === 'm2');
+    expect(m2Diag?.sameDayLogs).toBe(22);
+    expect(m2Diag?.awardTitle).toBe('Real-Time Regular');
+    expect(m2Diag?.awardReason).toContain('22 days on the very day');
+    expect(wrapped!.bestie?.bestieWorkoutPercent).toBe(wrapped!.diagnostics.find((d) => d.memberId === wrapped!.bestie?.bestieMemberId)?.workoutPct);
+
+    const m3Diag = wrapped!.diagnostics.find((d) => d.memberId === 'm3');
+    expect(m3Diag?.goalMet).toBe(true);
+    expect(m3Diag?.awardTitle).not.toBe('Goal Getter');
+  });
+
+  it('folds the final goal target cleanly into goal-change narrative lines', () => {
+    const members: Member[] = [{ id: 'm1', name: 'Alex', timeZone: 'UTC' }];
+    const makeWorkouts = (count: number): GroupYearLog[] => {
+      const out: GroupYearLog[] = [];
+      for (let i = 0; i < count; i++) {
+        const d = new Date(Date.UTC(2026, 0, 1 + i));
+        out.push({
+          memberId: 'm1',
+          logDate: d.toISOString().slice(0, 10),
+          status: 'worked_out',
+        });
+      }
+      return out;
+    };
+
+    // Lowered percent goal: 40% (~146 days) -> 32%
+    const lowered = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'm1',
+      members,
+      yearLogs: makeWorkouts(120),
+      memberGoals: [{ memberId: 'm1', goal: { type: 'percent', value: 32 }, changeCount: 1 }],
+      goalHistory: [
+        {
+          memberId: 'm1',
+          oldGoal: null,
+          newGoal: { type: 'percent', value: 40 },
+          changedAt: '2026-01-01T10:00:00Z',
+          effectiveDate: '2026-01-01',
+        },
+        {
+          memberId: 'm1',
+          oldGoal: { type: 'percent', value: 40 },
+          newGoal: { type: 'percent', value: 32 },
+          changedAt: '2026-06-01T10:00:00Z',
+          effectiveDate: '2026-06-01',
+        },
+      ],
+      memberPauses: [],
+    });
+    expect(lowered?.goalSummary?.changeLine).toBe(
+      'You started with a 40% goal (~146 days) and adjusted to 32% along the way.'
+    );
+
+    // Raised percent goal without hitting earlier: 40% -> 45%
+    const raised = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'm1',
+      members,
+      yearLogs: makeWorkouts(170),
+      memberGoals: [{ memberId: 'm1', goal: { type: 'percent', value: 45 }, changeCount: 1 }],
+      goalHistory: [
+        {
+          memberId: 'm1',
+          oldGoal: null,
+          newGoal: { type: 'percent', value: 40 },
+          changedAt: '2026-01-01T10:00:00Z',
+          effectiveDate: '2026-01-01',
+        },
+        {
+          memberId: 'm1',
+          oldGoal: { type: 'percent', value: 40 },
+          newGoal: { type: 'percent', value: 45 },
+          changedAt: '2026-02-01T10:00:00Z',
+          effectiveDate: '2026-02-01',
+        },
+      ],
+      memberPauses: [],
+    });
+    expect(raised?.goalSummary?.changeLine).toBe(
+      'You started with a 40% goal (~146 days) and raised it to 45%.'
+    );
+  });
+
+  it('triggers steady month/weekday flags strictly by magnitude spread rather than tie count', () => {
+    const members: Member[] = [{ id: 'm1', name: 'Alex', timeZone: 'UTC' }];
+
+    // Scenario A: Spread of 3 across all 12 months (10..13 workouts/month -> spread = 3 <= 3 -> isMonthSteady = true)
+    // and weekdays within 8pp -> isWeekdaySteady = true
+    const uniformSteadyLogs: GroupYearLog[] = [];
+    for (let i = 0; i < 365; i++) {
+      const d = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+      const month = parseInt(d.slice(5, 7), 10);
+      const monthDay = parseInt(d.slice(8, 10), 10);
+      // 10 workouts in Jan-Jun (days 1..10), 13 workouts in Jul-Dec (days 1..13)
+      if (monthDay <= (month <= 6 ? 10 : 13)) {
+        uniformSteadyLogs.push({ memberId: 'm1', logDate: d, status: 'worked_out' });
+      }
+    }
+    const wrappedSteady = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'm1',
+      members,
+      yearLogs: uniformSteadyLogs,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+    });
+    expect(wrappedSteady!.bestMonthWorkouts - wrappedSteady!.quietestMonthWorkouts).toBe(3);
+    expect(wrappedSteady!.isMonthSteady).toBe(true);
+    expect(wrappedSteady!.powerDayPercent - wrappedSteady!.weakestDayPercent).toBeLessThanOrEqual(8);
+    expect(wrappedSteady!.isWeekdaySteady).toBe(true);
+
+    // Scenario B: 5 months tied at 12 workouts and 7 months at 8 workouts (spread = 4 > 3 -> NOT steady)
+    // and only Mon/Wed/Fri worked out (> 8pp spread -> NOT steady even with 3-way tie)
+    const tiedSpikyLogs: GroupYearLog[] = [];
+    for (let month = 1; month <= 12; month++) {
+      const target = month <= 5 ? 12 : 8; // 5-way tie at 12, spread 4 > 3
+      let added = 0;
+      for (let day = 1; day <= 28 && added < target; day++) {
+        const d = `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
+        if (dow === 1 || dow === 3 || dow === 5) {
+          tiedSpikyLogs.push({ memberId: 'm1', logDate: d, status: 'worked_out' });
+          added += 1;
+        }
+      }
+    }
+    const wrappedTiedSpiky = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'm1',
+      members,
+      yearLogs: tiedSpikyLogs,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+    });
+    expect(wrappedTiedSpiky!.bestMonths).toHaveLength(5);
+    expect(wrappedTiedSpiky!.isMonthSteady).toBe(false);
+    expect(wrappedTiedSpiky!.powerDayPercent - wrappedTiedSpiky!.weakestDayPercent).toBeGreaterThan(8);
+    expect(wrappedTiedSpiky!.isWeekdaySteady).toBe(false);
+  });
+
+  it('awards Track Star right after Goal Crusher for the longest on-track goal streak (>=14 days)', () => {
+    const members: Member[] = [
+      { id: 'm1', name: 'Ace', timeZone: 'UTC' },
+      { id: 'm2', name: 'SteadyTrack', timeZone: 'UTC' },
+      { id: 'm3', name: 'ConsistentPerson', timeZone: 'UTC' },
+    ];
+
+    const logs: GroupYearLog[] = [];
+    // m1: works out every day Jan 1..Mar 31 (90 days -> wins Most Ripped)
+    for (let i = 0; i < 90; i++) {
+      logs.push({
+        memberId: 'm1',
+        logDate: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+        status: 'worked_out',
+      });
+    }
+    // m3: steady 3x/week (Tue/Thu/Sat) -> lowest weeklyStdDev -> wins Most Consistent
+    for (let i = 0; i < 90; i++) {
+      const d = new Date(Date.UTC(2026, 0, 1 + i));
+      const dow = d.getUTCDay();
+      if (dow === 2 || dow === 4 || dow === 6) {
+        logs.push({
+          memberId: 'm3',
+          logDate: d.toISOString().slice(0, 10),
+          status: 'worked_out',
+        });
+      }
+    }
+    // m2: builds an early lead Jan 1..25 (25 workouts) + erratic 2x/week later (20 more -> 45 total, goal = 45 days)
+    // Stays on track all 90 days (longestOnTrackRun = 90) with higher weeklyStdDev than m3 and goalRatio = 1.0 (< 1.1)
+    for (let i = 0; i < 25; i++) {
+      logs.push({
+        memberId: 'm2',
+        logDate: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+        status: 'worked_out',
+      });
+    }
+    for (let i = 25; i < 90 && logs.filter((l) => l.memberId === 'm2').length < 45; i += 3) {
+      logs.push({
+        memberId: 'm2',
+        logDate: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10),
+        status: 'worked_out',
+      });
+    }
+
+    const wrapped = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'm2',
+      members,
+      yearLogs: logs,
+      memberGoals: [
+        { memberId: 'm2', goal: { type: 'days', value: 45 }, changeCount: 0 },
+        { memberId: 'm3', goal: { type: 'days', value: 120 }, changeCount: 0 },
+      ],
+      goalHistory: [
+        {
+          memberId: 'm2',
+          oldGoal: null,
+          newGoal: { type: 'days', value: 45 },
+          changedAt: '2026-01-01T00:00:00Z',
+          effectiveDate: '2026-01-01',
+        },
+        {
+          memberId: 'm3',
+          oldGoal: null,
+          newGoal: { type: 'days', value: 120 },
+          changedAt: '2026-01-01T00:00:00Z',
+          effectiveDate: '2026-01-01',
+        },
+      ],
+      memberPauses: [],
+      referenceDate: '2026-03-31',
+    });
+
+    const m2Diag = wrapped!.diagnostics.find((d) => d.memberId === 'm2');
+    expect(m2Diag?.awardTitle).toBe('Track Star');
+    expect(m2Diag?.awardReason).toContain('on-track goal streak');
+    expect(wrapped!.goalSummary?.isFullYearOnTrackStreak).toBe(true);
+  });
 });
