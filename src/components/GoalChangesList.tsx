@@ -1,20 +1,36 @@
 import { useState } from 'react';
-import type { GoalChange } from '../data/types';
+import type { GoalChange, GoalHistoryEntry } from '../data/types';
+import { parseDateParts } from '../lib/dates';
 import { describeGoalShort } from '../lib/goals';
 
 interface GoalChangesListProps {
   changes: GoalChange[];
+  goalHistory?: GoalHistoryEntry[];
 }
 
-export function GoalChangesList({ changes }: GoalChangesListProps) {
+export function GoalChangesList({ changes, goalHistory = [] }: GoalChangesListProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   if (changes.length === 0) {
     return null;
   }
 
-  const formatChangeDate = (isoStr: string) => {
-    const d = new Date(isoStr);
+  const effectiveDateByKey = new Map<string, string>();
+  for (const entry of goalHistory) {
+    effectiveDateByKey.set(`${entry.memberId}:${entry.changedAt}`, entry.effectiveDate);
+  }
+
+  const formatChangeDate = (change: GoalChange) => {
+    const effectiveDate = effectiveDateByKey.get(`${change.memberId}:${change.changedAt}`);
+    if (effectiveDate) {
+      const { year, month, day } = parseDateParts(effectiveDate);
+      return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-US', {
+        timeZone: 'UTC',
+        month: 'short',
+        day: 'numeric',
+      });
+    }
+    const d = new Date(change.changedAt);
     return d.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
@@ -47,7 +63,7 @@ export function GoalChangesList({ changes }: GoalChangesListProps) {
               <span className="goal-change-val">{describeGoalShort(c.oldGoal)}</span>{' '}
               to{' '}
               <span className="goal-change-val">{describeGoalShort(c.newGoal)}</span>{' '}
-              on {formatChangeDate(c.changedAt)}.
+              on {formatChangeDate(c)}.
             </li>
           ))}
         </ul>

@@ -36,7 +36,10 @@ begin
       l.member_id,
       l.log_date,
       l.status,
-      ((l.updated_at at time zone m.time_zone)::date = l.log_date) as logged_same_day
+      coalesce(
+        l.logged_same_day,
+        ((l.updated_at at time zone m.time_zone)::date = l.log_date)
+      ) as logged_same_day
     from day_logs l
     join members m on m.id = l.member_id
     where l.log_date between make_date(p_year, 1, 1) and make_date(p_year, 12, 31)

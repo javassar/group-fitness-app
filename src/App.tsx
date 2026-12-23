@@ -33,7 +33,11 @@ import {
   parseDateParts,
   todayLocal,
 } from './lib/dates';
-import { GOALS_START_YEAR, isLastTwoWeeksOfYear } from './lib/goals';
+import {
+  computeRequiredWeeklyPace,
+  GOALS_START_YEAR,
+  isLastTwoWeeksOfYear,
+} from './lib/goals';
 import {
   computeMemberPauseSummary,
   computeMemberYearAccounting,
@@ -97,6 +101,7 @@ import { PlannerScreen } from './screens/PlannerScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { HolidayOfferModal } from './components/HolidayOfferModal';
 import { EarlyGoalConfirmModal } from './components/EarlyGoalConfirmModal';
+import { UnfeasibleGoalModal } from './components/UnfeasibleGoalModal';
 import { TabBar, type TabType } from './components/TabBar';
 
 const NEW_YEARS_MIN_WORKOUTS = 5;
@@ -216,31 +221,33 @@ export function App() {
     currentDateRef.current = currentDate;
   }, [currentDate]);
 
+  const syncWithClock = useCallback((dateStr = currentDateRef.current) => {
+    setThemeRevision((v) => v + 1);
+    const nextOffer = getActiveHolidayOfferPrompt(toLocalDate(dateStr));
+    setHolidayOfferPrompt((prev) =>
+      prev?.key === nextOffer?.key ? prev : nextOffer
+    );
+    setHolidayPromptEnabled(
+      nextOffer !== null && getEarlyHolidayOptInKey() === nextOffer.key
+    );
+  }, []);
+
   useEffect(() => {
-    const syncWithClock = () => {
-      setThemeRevision((v) => v + 1);
-      const clockDate = toLocalDate(currentDateRef.current);
-      const nextOffer = getActiveHolidayOfferPrompt(clockDate);
-      setHolidayOfferPrompt((prev) => {
-        if (prev?.key === nextOffer?.key) return prev;
-        setHolidayPromptEnabled(
-          nextOffer !== null && getEarlyHolidayOptInKey() === nextOffer.key
-        );
-        return nextOffer;
-      });
-    };
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         syncWithClock();
       }
     };
+    const handleFocus = () => {
+      syncWithClock();
+    };
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', syncWithClock);
+    window.addEventListener('focus', handleFocus);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', syncWithClock);
+      window.removeEventListener('focus', handleFocus);
     };
-  }, []);
+  }, [syncWithClock]);
 
   const currentYear = parseInt(currentDate.slice(0, 4), 10);
   const [prevYear, setPrevYear] = useState(currentYear);
@@ -465,14 +472,18 @@ export function App() {
         return;
       }
 
-      // Check time zone sync for signed-in member
+      // Check time zone sync for signed-in member (non-fatal if browser reports an unknown zone)
       const signedInMember = memberList.find((m) => m.id === effectiveMemberId);
       const localTz = deviceTimeZone();
-      if (signedInMember && signedInMember.timeZone !== localTz) {
-        await client.setMemberTimeZone(signedInMember.id, localTz);
-        if (requestSeq !== loadSeqRef.current) return;
-        signedInMember.timeZone = localTz;
-        setMembers([...memberList]);
+      if (signedInMember && localTz && signedInMember.timeZone !== localTz) {
+        try {
+          await client.setMemberTimeZone(signedInMember.id, localTz);
+          if (requestSeq !== loadSeqRef.current) return;
+          signedInMember.timeZone = localTz;
+          setMembers([...memberList]);
+        } catch (err) {
+          if (handleAuthError(err)) return;
+        }
       }
 
       // 2. Fetch stats and member logs (including active Jan 1-7 grace days from Dec)
@@ -688,6 +699,7 @@ export function App() {
       if (nowLocal !== currentDateRef.current) {
         currentDateRef.current = nowLocal;
         setCurrentDate(nowLocal);
+        syncWithClock(nowLocal);
         // Updating currentDate recreates loadData and triggers useEffect([loadData]) for the new day/year
         return;
       }
@@ -712,6 +724,7 @@ export function App() {
       if (nowLocal !== currentDateRef.current) {
         currentDateRef.current = nowLocal;
         setCurrentDate(nowLocal);
+        syncWithClock(nowLocal);
       }
     }, 30000);
 
@@ -720,7 +733,7 @@ export function App() {
       window.removeEventListener('focus', handleForeground);
       clearInterval(rolloverInterval);
     };
-  }, [loadData]);
+  }, [loadData, syncWithClock]);
 
   // Sign out / switch member
   const handleNotYou = async () => {
@@ -1112,8 +1125,15 @@ export function App() {
     getNoGoalTodayBannerDismissed(signedInMember.id, currentYear, isDemo) ||
     sessionNoGoalDismissedKeys.includes(currentGoalScopeKey);
 
-  const signedInTodayLog = memberLogs.find((l) => l.date === currentDate) ?? null;
   const signedInRow = statsRows.find((r) => r.memberId === effectiveMemberId);
+  const effectiveCurrentDate =
+    !isDemo &&
+    hasLoadedInitial &&
+    signedInRow?.memberToday &&
+    signedInRow.memberToday.slice(0, 4) === String(currentYear)
+      ? signedInRow.memberToday
+      : currentDate;
+  const signedInTodayLog = memberLogs.find((l) => l.date === effectiveCurrentDate) ?? null;
   const signedInWorkedOutDates =
     groupWorkedOutDates.length > 0
       ? groupWorkedOutDates
@@ -1124,19 +1144,19 @@ export function App() {
   const signedInAccounting = computeMemberYearAccounting({
     year: currentYear,
     memberId: signedInMember.id,
-    memberToday: signedInRow?.memberToday ?? currentDate,
+    memberToday: signedInRow?.memberToday ?? effectiveCurrentDate,
     todayStatus: signedInRow ? signedInRow.todayStatus : (signedInTodayLog?.status ?? null),
     workedOutDates: signedInWorkedOutDates,
     memberPauses,
   });
 
   const showNextYearGoalPrompt =
-    currentYear >= GOALS_START_YEAR && isLastTwoWeeksOfYear(currentDate, currentYear);
+    currentYear >= GOALS_START_YEAR && isLastTwoWeeksOfYear(effectiveCurrentDate, currentYear);
   const nextYear = currentYear + 1;
   const signedInNextYearGoal =
     nextYearGoals.find((g) => g.memberId === effectiveMemberId) ?? null;
 
-  const currentMonth = currentDate.slice(5, 7);
+  const currentMonth = effectiveCurrentDate.slice(5, 7);
   const isJanuaryWindow =
     currentMonth === '01' && currentYear - 1 >= GOALS_START_YEAR;
   const isQ1WrappedWindow =
@@ -1156,7 +1176,7 @@ export function App() {
           plans: wrappedDataset.plans,
           planRoutines,
           referenceDate:
-            wrappedDataset.year === currentYear ? currentDate : undefined,
+            wrappedDataset.year === currentYear ? effectiveCurrentDate : undefined,
           existingNextYearGoal:
             wrappedDataset.year === currentYear
               ? (signedInNextYearGoal?.goal ?? null)
@@ -1164,7 +1184,7 @@ export function App() {
         })
       : null;
 
-  const isJan1 = currentDate === `${currentYear}-01-01`;
+  const isJan1 = effectiveCurrentDate === `${currentYear}-01-01`;
   const wrappedScopeKey = wrappedSummary
     ? `${isDemo ? 'demo' : 'live'}:${wrappedSummary.year}:${signedInMember.id}`
     : null;
@@ -1318,6 +1338,14 @@ export function App() {
 
   const viewingId = historyViewingMemberId ?? effectiveMemberId;
   const viewingMember = members.find((m) => m.id === viewingId) ?? signedInMember;
+  const viewingRow = statsRows.find((r) => r.memberId === viewingId);
+  const viewingTodayDate =
+    viewingId === signedInMember.id
+      ? effectiveCurrentDate
+      : viewingRow?.memberToday &&
+          viewingRow.memberToday.slice(0, 4) === String(currentYear)
+        ? viewingRow.memberToday
+        : effectiveCurrentDate;
 
   // Find signed-in member's today log and resolved today plan (override, skip, or routine)
   const todayLog = signedInTodayLog;
@@ -1331,7 +1359,7 @@ export function App() {
     (r) => r.memberId === signedInMember.id
   );
   const todayPlan = resolvePlanForDate(
-    currentDate,
+    effectiveCurrentDate,
     signedInPlanMap,
     signedInRoutines
   ).text;
@@ -1339,7 +1367,7 @@ export function App() {
   // Unlogged days calculation (same shared helper as HistoryScreen "Only unlogged")
   const unloggedDates = getUnloggedPastDates(
     currentYear,
-    currentDate,
+    effectiveCurrentDate,
     memberLogs.map((l) => l.date),
     signedInMember.id,
     memberPauses
@@ -1372,7 +1400,7 @@ export function App() {
   const canEditNextYearGoalInWrapped =
     wrappedSummary !== null &&
     (wrappedSummary.year === currentYear
-      ? isLastTwoWeeksOfYear(currentDate, currentYear)
+      ? isLastTwoWeeksOfYear(effectiveCurrentDate, currentYear)
       : isJan1);
 
   const dismissalScopeKey = `${isDemo ? 'demo' : 'live'}:${currentYear}:${signedInMember.id}`;
@@ -1382,13 +1410,33 @@ export function App() {
       : getUnfeasibleGoalDismissal(signedInMember.id, currentYear, isDemo);
   const isUnfeasibleAlertDismissed = isUnfeasibleGoalDismissedOnDate(
     activeUnfeasibleDismissal,
-    currentDate
+    effectiveCurrentDate
   );
 
   const handleDismissUnfeasibleAlert = (dismissal: UnfeasibleDismissal) => {
     setUnfeasibleGoalDismissal(signedInMember.id, currentYear, dismissal, isDemo);
     setSessionUnfeasibleDismissal({ key: dismissalScopeKey, dismissal });
   };
+
+  const signedInDynamicPace = signedInGoal
+    ? computeRequiredWeeklyPace(signedInGoal.goal, currentYear, signedInAccounting)
+    : null;
+  const showWrappedModal = isWrappedOpen && wrappedSummary !== null;
+  const showEarlyGoalConfirmModal =
+    needsEarlyGoalConfirm && Boolean(signedInGoal) && !showWrappedModal;
+  const showUnfeasibleGoalModal =
+    activeTab === 'today' &&
+    currentYear >= GOALS_START_YEAR &&
+    Boolean(signedInGoal) &&
+    Boolean(signedInDynamicPace?.isUnfeasible) &&
+    !isUnfeasibleAlertDismissed &&
+    !showWrappedModal &&
+    !showEarlyGoalConfirmModal;
+  const showHolidayOfferModal =
+    holidayOfferPrompt !== null &&
+    !showWrappedModal &&
+    !showEarlyGoalConfirmModal &&
+    !showUnfeasibleGoalModal;
 
   return (
     <div className="app-layout">
@@ -1422,7 +1470,7 @@ export function App() {
       <main className="app-main">
         {activeTab === 'today' && (
           <TodayScreen
-            todayDate={currentDate}
+            todayDate={effectiveCurrentDate}
             currentYear={currentYear}
             signedInMemberId={signedInMember.id}
             statsRows={statsRows}
@@ -1451,19 +1499,6 @@ export function App() {
             onEnsurePlanRange={ensurePlannerRange}
             onSaveDayLog={handleSaveDayLog}
             onClearDayLog={handleClearDayLog}
-            isAlertDismissed={isUnfeasibleAlertDismissed}
-            onRemindTomorrowAlert={() =>
-              handleDismissUnfeasibleAlert({
-                mode: 'until',
-                remindOnDate: addDays(currentDate, 1),
-              })
-            }
-            onDismissAlertForYear={() => handleDismissUnfeasibleAlert({ mode: 'year' })}
-            onChangeGoal={(skipPassage) => {
-              setSkipFrictionPassage(Boolean(skipPassage));
-              setIsPenaltyFreeGoalChange(false);
-              setIsChangingGoal(true);
-            }}
             onSetCurrentGoal={() => {
               setGoalErrorMessage(null);
               setIsSettingCurrentGoal(true);
@@ -1501,7 +1536,7 @@ export function App() {
         {activeTab === 'history' && (
           <HistoryScreen
             currentYear={currentYear}
-            todayDate={currentDate}
+            todayDate={viewingTodayDate}
             viewingMember={viewingMember}
             signedInMemberId={signedInMember.id}
             logs={viewingId === effectiveMemberId ? memberLogs : viewingMemberLogs}
@@ -1519,7 +1554,7 @@ export function App() {
         )}
         {activeTab === 'planner' && (
           <PlannerScreen
-            todayDate={currentDate}
+            todayDate={effectiveCurrentDate}
             currentYear={currentYear}
             signedInMemberId={signedInMember.id}
             statsRows={statsRows}
@@ -1539,7 +1574,7 @@ export function App() {
             client={client}
             signedInMemberId={signedInMember.id}
             passcode={effectivePasscode}
-            todayDate={currentDate}
+            todayDate={effectiveCurrentDate}
             theme={theme}
             onSelectTheme={handleSelectTheme}
             isDemo={isDemo}
@@ -1575,10 +1610,10 @@ export function App() {
         )}
       </main>
 
-      {isWrappedOpen && wrappedSummary && (
+      {showWrappedModal && wrappedSummary && (
         <WrappedModal
           summary={wrappedSummary}
-          todayDate={currentDate}
+          todayDate={effectiveCurrentDate}
           isPreview={isWrappedPreview || wrappedSummary.year === currentYear}
           canEditNextYearGoalInWrapped={canEditNextYearGoalInWrapped}
           isSavingGoal={isSaving}
@@ -1631,7 +1666,7 @@ export function App() {
         />
       )}
 
-      {needsEarlyGoalConfirm && signedInGoal && !isWrappedOpen && (
+      {showEarlyGoalConfirmModal && signedInGoal && (
         <EarlyGoalConfirmModal
           year={currentYear}
           goal={signedInGoal.goal}
@@ -1649,7 +1684,25 @@ export function App() {
         />
       )}
 
-      {holidayOfferPrompt && !needsEarlyGoalConfirm && (
+      {showUnfeasibleGoalModal && (
+        <UnfeasibleGoalModal
+          year={currentYear}
+          onAdjustGoal={() => {
+            setSkipFrictionPassage(true);
+            setIsPenaltyFreeGoalChange(false);
+            setIsChangingGoal(true);
+          }}
+          onRemindTomorrow={() =>
+            handleDismissUnfeasibleAlert({
+              mode: 'until',
+              remindOnDate: addDays(effectiveCurrentDate, 1),
+            })
+          }
+          onDismissForYear={() => handleDismissUnfeasibleAlert({ mode: 'year' })}
+        />
+      )}
+
+      {showHolidayOfferModal && holidayOfferPrompt && (
         <HolidayOfferModal
           offer={holidayOfferPrompt}
           enabled={holidayPromptEnabled}

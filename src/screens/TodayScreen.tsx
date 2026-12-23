@@ -18,7 +18,6 @@ import { InstallHint } from '../components/InstallHint';
 import { SparkleStarIcon } from '../components/Icons';
 import { StatsList } from '../components/StatsList';
 import { TodayCard, type TodayCardCelebrationHandle } from '../components/TodayCard';
-import { UnfeasibleGoalModal } from '../components/UnfeasibleGoalModal';
 import { addDays, getBacklogMinDate, resolveSelectedDateOnRollover } from '../lib/dates';
 import {
   computeGoalStatus,
@@ -53,10 +52,6 @@ interface TodayScreenProps {
   memberPauses?: MemberPause[];
   workedOutDates?: MemberWorkedOutDate[];
   goalHistory?: GoalHistoryEntry[];
-  isAlertDismissed?: boolean;
-  onRemindTomorrowAlert?: () => void;
-  onDismissAlertForYear?: () => void;
-  onChangeGoal?: (skipPassage?: boolean) => void;
   onSetCurrentGoal?: () => void;
   isNoGoalBannerDismissed?: boolean;
   onDismissNoGoalBanner?: () => void;
@@ -97,10 +92,6 @@ export function TodayScreen({
   memberPauses,
   workedOutDates,
   goalHistory,
-  isAlertDismissed,
-  onRemindTomorrowAlert,
-  onDismissAlertForYear,
-  onChangeGoal,
   onSetCurrentGoal,
   isNoGoalBannerDismissed = false,
   onDismissNoGoalBanner,
@@ -118,8 +109,6 @@ export function TodayScreen({
   onSaveDayLog,
   onClearDayLog,
 }: TodayScreenProps) {
-  const [localDismissed, setLocalDismissed] = useState(false);
-  const alertDismissed = isAlertDismissed ?? localDismissed;
   const [selectedDate, setSelectedDate] = useState(todayDate);
   const [prevTodayDate, setPrevTodayDate] = useState(todayDate);
   const [prevYear, setPrevYear] = useState(currentYear);
@@ -190,16 +179,6 @@ export function TodayScreen({
       signedInRoutines
     ).text;
   }
-
-  const handleRemindTomorrowAlert = () => {
-    setLocalDismissed(true);
-    onRemindTomorrowAlert?.();
-  };
-
-  const handleDismissAlertForYear = () => {
-    setLocalDismissed(true);
-    onDismissAlertForYear?.();
-  };
 
   const signedInWorkedOutDates = (workedOutDates ?? [])
     .filter((d) => d.memberId === signedInMemberId)
@@ -535,19 +514,6 @@ export function TodayScreen({
           </section>
         )}
 
-      {currentYear >= GOALS_START_YEAR &&
-        dynamicPace?.isUnfeasible &&
-        !alertDismissed && (
-          <UnfeasibleGoalModal
-            year={currentYear}
-            onAdjustGoal={() => {
-              onChangeGoal?.(true);
-            }}
-            onRemindTomorrow={handleRemindTomorrowAlert}
-            onDismissForYear={handleDismissAlertForYear}
-          />
-        )}
-
       <StatsList
         rows={statsRows}
         currentYear={currentYear}
@@ -561,7 +527,7 @@ export function TodayScreen({
       />
 
       {currentYear >= GOALS_START_YEAR && (
-        <GoalChangesList changes={goalChanges ?? []} />
+        <GoalChangesList changes={goalChanges ?? []} goalHistory={goalHistory} />
       )}
     </div>
   );

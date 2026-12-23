@@ -55,7 +55,7 @@ begin
         c.new_goal_type,
         c.new_goal_value,
         c.changed_at,
-        (c.changed_at at time zone m.time_zone)::date as effective_date
+        coalesce(c.effective_date, (c.changed_at at time zone m.time_zone)::date) as effective_date
       from goal_changes c
       join members m on m.id = c.member_id
       where c.year = p_year

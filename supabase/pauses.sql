@@ -12,7 +12,7 @@ create table if not exists public.member_pauses (
 
 alter table public.member_pauses enable row level security;
 
--- Fetch all pauses for a given year
+-- Fetch all pauses for a given year, carrying active prior-year pauses across Jan 1
 create or replace function public.get_member_pauses(p_passcode text, p_year int)
 returns table (
   id bigint,
@@ -31,7 +31,37 @@ begin
     select p.id, p.member_id, p.year, p.start_date, p.end_date
     from member_pauses p
     where p.year = p_year
-    order by p.start_date asc;
+
+    union all
+
+    select
+      old_p.id,
+      old_p.member_id,
+      p_year as year,
+      make_date(p_year, 1, 1) as start_date,
+      null::date as end_date
+    from member_pauses old_p
+    join members m on m.id = old_p.member_id
+    where old_p.year < p_year
+      and old_p.end_date is null
+      and extract(year from (now() at time zone m.time_zone)::date)::int >= p_year
+      and not exists (
+        select 1
+        from member_pauses cur_p
+        where cur_p.member_id = old_p.member_id
+          and cur_p.year = p_year
+          and cur_p.end_date is null
+      )
+      and old_p.id = (
+        select o2.id
+        from member_pauses o2
+        where o2.member_id = old_p.member_id
+          and o2.year < p_year
+          and o2.end_date is null
+        order by o2.year desc, o2.start_date desc
+        limit 1
+      )
+    order by start_date asc;
 end;
 $$;
 
@@ -51,6 +81,8 @@ declare
   v_today date;
   v_active_id bigint;
   v_start_date date;
+  v_carry_year int;
+  v_fill_year int;
 begin
   perform assert_passcode(p_passcode);
 
@@ -76,11 +108,50 @@ begin
     order by start_date desc
     limit 1;
 
+  select min(year)
+    into v_carry_year
+    from member_pauses
+    where member_id = p_member_id
+      and year < p_year
+      and end_date is null;
+
+  if v_carry_year is not null then
+    update member_pauses
+      set end_date = greatest(start_date, make_date(year, 12, 31))
+      where member_id = p_member_id
+        and year < p_year
+        and end_date is null;
+
+    v_fill_year := v_carry_year + 1;
+    while v_fill_year < p_year loop
+      if not exists (
+        select 1
+        from member_pauses
+        where member_id = p_member_id
+          and year = v_fill_year
+      ) then
+        insert into member_pauses (member_id, year, start_date, end_date)
+        values (
+          p_member_id,
+          v_fill_year,
+          make_date(v_fill_year, 1, 1),
+          make_date(v_fill_year, 12, 31)
+        );
+      end if;
+      v_fill_year := v_fill_year + 1;
+    end loop;
+  end if;
+
   if p_is_paused then
     -- Turn pause ON if not already paused
     if v_active_id is null then
       insert into member_pauses (member_id, year, start_date, end_date)
-      values (p_member_id, p_year, v_today, null);
+      values (
+        p_member_id,
+        p_year,
+        case when v_carry_year is not null then make_date(p_year, 1, 1) else v_today end,
+        null
+      );
     end if;
   else
     -- Turn pause OFF by closing the active pause
@@ -90,11 +161,18 @@ begin
           set end_date = (v_today - interval '1 day')::date
           where id = v_active_id;
       else
-        -- If paused and unpaused on the exact same day, delete or close it
-        update member_pauses
-          set end_date = v_today
+        -- If paused and unpaused on the exact same day, delete the pause row
+        delete from member_pauses
           where id = v_active_id;
       end if;
+    elsif v_carry_year is not null and v_today > make_date(p_year, 1, 1) then
+      insert into member_pauses (member_id, year, start_date, end_date)
+      values (
+        p_member_id,
+        p_year,
+        make_date(p_year, 1, 1),
+        (v_today - interval '1 day')::date
+      );
     end if;
   end if;
 end;

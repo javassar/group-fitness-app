@@ -9201,7 +9201,7 @@ select {
   position: fixed;
   inset: 0;
   background-color: var(--bg-app);
-  z-index: 300;
+  z-index: 1050;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -11183,8 +11183,33 @@ select {
   width: 100%;
 }
 
+.wrapped-count-reserve {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: baseline;
+}
+
+.wrapped-count-sizer,
+.wrapped-count-live {
+  grid-area: 1 / 1;
+}
+
+.wrapped-count-sizer {
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.wrapped-count-live {
+  text-align: center;
+}
+
 .wrapped-scene.is-group {
   gap: 10px;
+}
+
+.wrapped-scene.is-group.is-solo-hidden {
+  gap: 14px;
 }
 
 .wrapped-solo-open {

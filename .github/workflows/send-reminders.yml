@@ -1,0 +1,36 @@
+name: Send Hourly Workout Reminders
+
+on:
+  schedule:
+    # Run every hour so each member receives their ~8pm reminder in their own time zone
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: send-reminders
+  cancel-in-progress: false
+
+jobs:
+  trigger-reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger Vercel reminder endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Error: CRON_SECRET repository secret is not set." >&2
+            exit 1
+          fi
+
+          BASE_URL="${APP_URL:-https://group-fitness-app.vercel.app}"
+          BASE_URL="${BASE_URL%/}"
+
+          curl --fail-with-body --silent --show-error --max-time 30 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$BASE_URL/api/send-reminders"
+          echo ""

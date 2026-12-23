@@ -1024,15 +1024,20 @@ export class MockDataClient implements DataClient {
 
     const trimmedNote = note ? note.trim().slice(0, 200) : null;
     const key = `${memberId}:${date}`;
+    const existingLog = this.logs.get(key);
+    const isNoteOnlyEdit = existingLog !== undefined && existingLog.status === status;
+
     this.logs.set(key, {
       date,
       status,
       note: trimmedNote && trimmedNote.length > 0 ? trimmedNote : null,
     });
-    if (date === memberToday) {
-      this.sameDayLogKeys.add(key);
-    } else {
-      this.sameDayLogKeys.delete(key);
+    if (!isNoteOnlyEdit) {
+      if (date === memberToday) {
+        this.sameDayLogKeys.add(key);
+      } else {
+        this.sameDayLogKeys.delete(key);
+      }
     }
   }
 
@@ -1117,17 +1122,25 @@ export class MockDataClient implements DataClient {
           return;
         }
         existing.goal = { ...goal };
+        const effectiveStartDate =
+          year === currentYear && memberToday > `${year}-01-01`
+            ? `${year}-01-01`
+            : memberToday;
+        const effectiveChangedAt =
+          year === currentYear && memberToday > `${year}-01-01`
+            ? `${year}-01-01T12:00:00.000Z`
+            : nowIso;
         if (initialEntry) {
           initialEntry.newGoal = { ...goal };
-          initialEntry.changedAt = nowIso;
-          initialEntry.effectiveDate = memberToday;
+          initialEntry.changedAt = effectiveChangedAt;
+          initialEntry.effectiveDate = effectiveStartDate;
         } else {
           this.goalHistory.push({
             memberId,
             oldGoal: null,
             newGoal: { ...goal },
-            changedAt: nowIso,
-            effectiveDate: memberToday,
+            changedAt: effectiveChangedAt,
+            effectiveDate: effectiveStartDate,
             year,
           });
         }
@@ -1221,7 +1234,34 @@ export class MockDataClient implements DataClient {
 
   async getMemberPauses(year: number): Promise<MemberPause[]> {
     this.assertPasscode();
-    return this.memberPauses.filter((p) => p.year === year);
+    const results = this.memberPauses.filter((p) => p.year === year);
+    const todayYear = parseInt(todayLocal().slice(0, 4), 10);
+    if (todayYear < year) {
+      return results;
+    }
+
+    for (const member of this.members) {
+      const hasCurrentActive = results.some(
+        (p) => p.memberId === member.id && p.endDate === null
+      );
+      if (hasCurrentActive) continue;
+
+      const carried = this.memberPauses
+        .filter((p) => p.memberId === member.id && p.year < year && p.endDate === null)
+        .sort((a, b) =>
+          a.year !== b.year ? b.year - a.year : b.startDate.localeCompare(a.startDate)
+        )[0];
+      if (carried) {
+        results.push({
+          id: carried.id,
+          memberId: member.id,
+          year,
+          startDate: `${year}-01-01`,
+          endDate: null,
+        });
+      }
+    }
+    return results;
   }
 
   async setMemberPause(memberId: string, year: number, isPaused: boolean): Promise<void> {
@@ -1230,13 +1270,39 @@ export class MockDataClient implements DataClient {
     const activePause = this.memberPauses.find(
       (p) => p.memberId === memberId && p.year === year && p.endDate === null
     );
+    const carriedPauses = this.memberPauses.filter(
+      (p) => p.memberId === memberId && p.year < year && p.endDate === null
+    );
+    const carryMinYear =
+      carriedPauses.length > 0
+        ? Math.min(...carriedPauses.map((p) => p.year))
+        : null;
+
+    if (carryMinYear !== null) {
+      for (const oldPause of carriedPauses) {
+        const yearEnd = `${oldPause.year}-12-31`;
+        oldPause.endDate = oldPause.startDate > yearEnd ? oldPause.startDate : yearEnd;
+      }
+      for (let fillYear = carryMinYear + 1; fillYear < year; fillYear++) {
+        if (
+          !this.memberPauses.some((p) => p.memberId === memberId && p.year === fillYear)
+        ) {
+          this.memberPauses.push({
+            memberId,
+            year: fillYear,
+            startDate: `${fillYear}-01-01`,
+            endDate: `${fillYear}-12-31`,
+          });
+        }
+      }
+    }
 
     if (isPaused) {
       if (!activePause) {
         this.memberPauses.push({
           memberId,
           year,
-          startDate: today,
+          startDate: carryMinYear !== null ? `${year}-01-01` : today,
           endDate: null,
         });
       }
@@ -1250,6 +1316,13 @@ export class MockDataClient implements DataClient {
             this.memberPauses.splice(idx, 1);
           }
         }
+      } else if (carryMinYear !== null && today > `${year}-01-01`) {
+        this.memberPauses.push({
+          memberId,
+          year,
+          startDate: `${year}-01-01`,
+          endDate: getYesterday(today),
+        });
       }
     }
   }

@@ -17,6 +17,7 @@ create table if not exists public.goal_changes (
   old_goal_value int,
   new_goal_type text not null,
   new_goal_value int not null,
+  effective_date date,
   changed_at timestamptz not null default now()
 );
 
@@ -62,6 +63,7 @@ declare
   v_days_in_year int;
   v_old member_goals%rowtype;
   v_is_pre_year_goal boolean;
+  v_effective_date date;
 begin
   perform assert_passcode(p_passcode);
 
@@ -106,6 +108,12 @@ begin
         return;
       end if;
 
+      v_effective_date := case
+        when p_year = v_current_year and v_today >= make_date(p_year, 1, 1)
+          then make_date(p_year, 1, 1)
+        else v_today
+      end;
+
       update member_goals
         set goal_type = p_goal_type, goal_value = p_goal_value, set_at = now()
         where member_id = p_member_id and year = p_year;
@@ -113,16 +121,33 @@ begin
       update goal_changes
         set new_goal_type = p_goal_type,
             new_goal_value = p_goal_value,
-            changed_at = now()
+            effective_date = v_effective_date,
+            changed_at = case
+              when p_year = v_current_year and v_today > make_date(p_year, 1, 1)
+                then ((make_date(p_year, 1, 1) + time '12:00:00') at time zone v_time_zone)
+              else now()
+            end
         where member_id = p_member_id
           and year = p_year
           and old_goal_type is null;
 
       if not found then
         insert into goal_changes
-          (member_id, year, old_goal_type, old_goal_value, new_goal_type, new_goal_value)
-        values
-          (p_member_id, p_year, null, null, p_goal_type, p_goal_value);
+          (member_id, year, old_goal_type, old_goal_value, new_goal_type, new_goal_value, effective_date, changed_at)
+        values (
+          p_member_id,
+          p_year,
+          null,
+          null,
+          p_goal_type,
+          p_goal_value,
+          v_effective_date,
+          case
+            when p_year = v_current_year and v_today > make_date(p_year, 1, 1)
+              then ((make_date(p_year, 1, 1) + time '12:00:00') at time zone v_time_zone)
+            else now()
+          end
+        );
       end if;
     else
       if v_old.goal_type = p_goal_type and v_old.goal_value = p_goal_value then
@@ -132,17 +157,17 @@ begin
         set goal_type = p_goal_type, goal_value = p_goal_value, set_at = now()
         where member_id = p_member_id and year = p_year;
       insert into goal_changes
-        (member_id, year, old_goal_type, old_goal_value, new_goal_type, new_goal_value)
+        (member_id, year, old_goal_type, old_goal_value, new_goal_type, new_goal_value, effective_date)
       values
-        (p_member_id, p_year, v_old.goal_type, v_old.goal_value, p_goal_type, p_goal_value);
+        (p_member_id, p_year, v_old.goal_type, v_old.goal_value, p_goal_type, p_goal_value, v_today);
     end if;
   else
     insert into member_goals (member_id, year, goal_type, goal_value)
     values (p_member_id, p_year, p_goal_type, p_goal_value);
     insert into goal_changes
-      (member_id, year, old_goal_type, old_goal_value, new_goal_type, new_goal_value)
+      (member_id, year, old_goal_type, old_goal_value, new_goal_type, new_goal_value, effective_date)
     values
-      (p_member_id, p_year, null, null, p_goal_type, p_goal_value);
+      (p_member_id, p_year, null, null, p_goal_type, p_goal_value, v_today);
   end if;
 end;
 $$;

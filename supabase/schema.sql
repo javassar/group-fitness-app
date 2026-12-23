@@ -14,6 +14,7 @@ create table if not exists public.day_logs (
   log_date date not null,
   status text not null check (status in ('worked_out', 'no_workout')),
   note text check (note is null or char_length(note) <= 200),
+  logged_same_day boolean,
   updated_at timestamptz not null default now(),
   primary key (member_id, log_date)
 );
@@ -160,6 +161,9 @@ set search_path = public, extensions
 as $$
 declare
   v_today date;
+  v_existing_status text;
+  v_existing_same_day boolean;
+  v_logged_same_day boolean;
 begin
   perform assert_passcode(p_passcode);
   if p_status not in ('worked_out', 'no_workout') then
@@ -179,11 +183,23 @@ begin
      ) then
     raise exception 'date out of allowed range';
   end if;
-  insert into day_logs (member_id, log_date, status, note, updated_at)
-  values (p_member_id, p_log_date, p_status, nullif(btrim(p_note), ''), now())
+  select l.status, l.logged_same_day
+    into v_existing_status, v_existing_same_day
+    from day_logs l
+    where l.member_id = p_member_id and l.log_date = p_log_date;
+
+  if found and v_existing_status = p_status then
+    v_logged_same_day := coalesce(v_existing_same_day, p_log_date = v_today);
+  else
+    v_logged_same_day := (p_log_date = v_today);
+  end if;
+
+  insert into day_logs (member_id, log_date, status, note, logged_same_day, updated_at)
+  values (p_member_id, p_log_date, p_status, nullif(btrim(p_note), ''), v_logged_same_day, now())
   on conflict (member_id, log_date)
   do update set status = excluded.status,
                 note = excluded.note,
+                logged_same_day = excluded.logged_same_day,
                 updated_at = now();
 end;
 $$;

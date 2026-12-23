@@ -222,4 +222,92 @@ describe('MockDataClient realistic demo preset', () => {
     expect(wrapped!.diagnostics.filter((d) => d.workoutPct >= 75).length).toBeGreaterThanOrEqual(2);
     expect(wrapped!.diagnostics.filter((d) => d.plannedDays >= 100).length).toBeGreaterThanOrEqual(2);
   });
+
+  it('carries active pauses across Dec 31 -> Jan 1 and preserves Jan 1 goal effectiveDate on Jan 2+ confirm', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-12-28T12:00:00Z'));
+
+    const client = new MockDataClient('test', { useFictionalNames: true });
+    const members = await client.listMembers();
+    const targetMember = members.find((m) => m.id === 'm-jackie') ?? members[0];
+
+    await client.setMemberPause(targetMember.id, 2027, true);
+    await client.setGoal(targetMember.id, 2028, { type: 'percent', value: 45 });
+
+    // Advance into leap year 2028 on Jan 5
+    vi.setSystemTime(new Date('2028-01-05T12:00:00Z'));
+
+    const pauses2028BeforeResume = await client.getMemberPauses(2028);
+    const activeCarry = pauses2028BeforeResume.find(
+      (p) => p.memberId === targetMember.id && p.endDate === null
+    );
+    expect(activeCarry).toBeDefined();
+    expect(activeCarry?.startDate).toBe('2028-01-01');
+
+    // Resume on Jan 5 -> 2027 closes Dec 31, 2028 closes Jan 4
+    await client.setMemberPause(targetMember.id, 2028, false);
+    const pauses2027AfterResume = await client.getMemberPauses(2027);
+    const pauses2028AfterResume = await client.getMemberPauses(2028);
+    expect(
+      pauses2027AfterResume.some(
+        (p) => p.memberId === targetMember.id && p.endDate === '2027-12-31'
+      )
+    ).toBe(true);
+    expect(
+      pauses2028AfterResume.some(
+        (p) =>
+          p.memberId === targetMember.id &&
+          p.startDate === '2028-01-01' &&
+          p.endDate === '2028-01-04'
+      )
+    ).toBe(true);
+
+    // Confirming Dec 2027 goal on Jan 5, 2028 pins effectiveDate back to 2028-01-01 with 0 changes
+    await client.setGoal(targetMember.id, 2028, { type: 'percent', value: 45 });
+    const goalsAfterConfirm = await client.getGoals(2028);
+    const historyAfterConfirm = await client.getGoalHistory(2028);
+    const initial2028 = historyAfterConfirm.find(
+      (h) => h.memberId === targetMember.id && h.oldGoal === null
+    );
+    expect(
+      goalsAfterConfirm.find((g) => g.memberId === targetMember.id)?.changeCount
+    ).toBe(0);
+    expect(initial2028?.effectiveDate).toBe('2028-01-01');
+
+    // Subsequent edit later in 2028 records a real goal change
+    vi.setSystemTime(new Date('2028-02-01T12:00:00Z'));
+    await client.setGoal(targetMember.id, 2028, { type: 'percent', value: 50 });
+    const goalsAfterEdit = await client.getGoals(2028);
+    expect(
+      goalsAfterEdit.find((g) => g.memberId === targetMember.id)?.changeCount
+    ).toBe(1);
+  });
+
+  it('preserves loggedSameDay on later note-only edits and recomputes on status changes', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'));
+
+    const client = new MockDataClient('test', { useFictionalNames: true });
+    const targetMemberId = 'm-jackie';
+
+    // Log Dec 20 on Dec 20 -> same day = true
+    await client.setDayLog(targetMemberId, '2026-12-20', 'worked_out', null);
+
+    // Move to Dec 22 and edit only the note -> keeps loggedSameDay = true
+    vi.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+    await client.setDayLog(targetMemberId, '2026-12-20', 'worked_out', 'Leg day');
+    let logs = await client.getGroupYearLogs(2026);
+    expect(
+      logs.find((l) => l.memberId === targetMemberId && l.logDate === '2026-12-20')
+        ?.loggedSameDay
+    ).toBe(true);
+
+    // Change status on Dec 22 -> recomputes loggedSameDay = false
+    await client.setDayLog(targetMemberId, '2026-12-20', 'no_workout', 'Actually rested');
+    logs = await client.getGroupYearLogs(2026);
+    expect(
+      logs.find((l) => l.memberId === targetMemberId && l.logDate === '2026-12-20')
+        ?.loggedSameDay
+    ).toBe(false);
+  });
 });

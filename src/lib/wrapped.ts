@@ -2559,7 +2559,7 @@ export function computeYearWrapped({
     recommendation,
     bestie: signedInMetrics.bestie,
     combinedWorkouts,
-    combinedYearsEquivalent: (combinedWorkouts / 365).toFixed(1),
+    combinedYearsEquivalent: (combinedWorkouts / daysInYear(year)).toFixed(1),
     soloEntries,
     groupAwards,
     myAward: awardsByMember.get(signedInMemberId) ?? null,

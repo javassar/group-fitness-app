@@ -57,7 +57,7 @@ Wrapped presents an open-canvas, full-viewport story experience with drifting ra
      6. Returned to starting value / equivalent target: `"Your goal took a detour and settled at Z."`
    - **Year in Dots (`dots`):** 12-month × 365/366-day matrix differentiating worked-out, paused, and rest/unlogged days.
 3. **Part Two · Your Group (`phase_group`, chapter divider shown when group slides apply):** Oversized translucent `02` watermark with `"Your Group"`:
-   - **You and the Group (`group`):** Animated combined group workout total (`"Together you logged N workouts."` + years-of-daily-workouts equivalent, without showing individual percentage shares) plus **Solo Missions** (days only one member trained, sized cleanly to show crew rows with minimal scrolling and a crown on the leader(s)).
+   - **You and the Group (`group`):** Animated combined group workout total (`"Together you logged N workouts."` with pre-reserved final width so line wrapping does not shift during count-up + years-of-daily-workouts equivalent, without showing individual percentage shares), plus **Solo Missions** (days only one member trained, sized cleanly to show crew rows with minimal scrolling and a crown on the leader(s))—shown only when nobody in the group wins the `Solo Adventurer` award.
    - **Your Workout Bestie (`bestie`):** Skipped cleanly for members with `< 20` workouts. Uses the same ~7-second suspense-then-reveal step split as Personality. Among members with `>= 20` workouts:
      - Compute the phi coefficient over shared tracked, non-paused days (hidden from UI).
      - Highest phi `>= 0.1` → **schedule match**: `"You and [name] tend to work out on the same days. You both worked out on [number] days."`

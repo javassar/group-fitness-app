@@ -626,50 +626,69 @@ function GoalSlide({
 
 function GroupSlide({ summary }: { summary: MemberWrappedSummary }) {
   const countedCombined = useCountUp(summary.combinedWorkouts, 760, 100);
-  const needsScrollCue = summary.soloEntries.length > 8;
+  const hasSoloAdventurerAward = summary.groupAwards.some(
+    (award) => award.id === 'solo_adventurer'
+  );
+  const showSoloMissionsTable = !hasSoloAdventurerAward;
+  const needsScrollCue = showSoloMissionsTable && summary.soloEntries.length > 8;
 
   return (
-    <div className="wrapped-scene is-group">
+    <div
+      className={`wrapped-scene is-group ${
+        showSoloMissionsTable ? '' : 'is-solo-hidden'
+      }`}
+    >
       <span className="wrapped-kicker">YOU AND THE GROUP</span>
       <h2 className="wrapped-group-headline">
         Together you logged{' '}
-        <span className="wrapped-inline-accent is-tabular">{countedCombined}</span>{' '}
+        <span className="wrapped-count-reserve is-tabular">
+          <span className="wrapped-count-sizer" aria-hidden="true">
+            {summary.combinedWorkouts}
+          </span>
+          <span className="wrapped-count-live wrapped-inline-accent">
+            {countedCombined}
+          </span>
+        </span>{' '}
         workouts.
       </h2>
       <p className="wrapped-lead">
         That&apos;s about {summary.combinedYearsEquivalent} years of daily workouts.
       </p>
 
-      <div className="wrapped-hairline-divider" />
+      {showSoloMissionsTable && (
+        <>
+          <div className="wrapped-hairline-divider" />
 
-      <div className={`wrapped-scroll-wrap ${needsScrollCue ? 'has-fade' : ''}`}>
-        <div className="wrapped-solo-open wrapped-scroll-area">
-          <div className="wrapped-solo-header">
-            <span>SOLO MISSIONS</span>
-            <span>Days only one trained</span>
+          <div className={`wrapped-scroll-wrap ${needsScrollCue ? 'has-fade' : ''}`}>
+            <div className="wrapped-solo-open wrapped-scroll-area">
+              <div className="wrapped-solo-header">
+                <span>SOLO MISSIONS</span>
+                <span>Days only one trained</span>
+              </div>
+              <ul className="wrapped-solo-list">
+                {summary.soloEntries.map((entry) => (
+                  <li
+                    key={entry.memberId}
+                    className={`wrapped-solo-row ${
+                      entry.memberId === summary.memberId ? 'is-self' : ''
+                    }`}
+                  >
+                    <span className="wrapped-solo-name">
+                      {entry.hasCrown && (
+                        <CrownIcon size={15} className="wrapped-crown-icon" />
+                      )}
+                      <span>{entry.memberName}</span>
+                    </span>
+                    <span className="wrapped-solo-count">
+                      {entry.soloDays} {entry.soloDays === 1 ? 'day' : 'days'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-          <ul className="wrapped-solo-list">
-            {summary.soloEntries.map((entry) => (
-              <li
-                key={entry.memberId}
-                className={`wrapped-solo-row ${
-                  entry.memberId === summary.memberId ? 'is-self' : ''
-                }`}
-              >
-                <span className="wrapped-solo-name">
-                  {entry.hasCrown && (
-                    <CrownIcon size={15} className="wrapped-crown-icon" />
-                  )}
-                  <span>{entry.memberName}</span>
-                </span>
-                <span className="wrapped-solo-count">
-                  {entry.soloDays} {entry.soloDays === 1 ? 'day' : 'days'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }
