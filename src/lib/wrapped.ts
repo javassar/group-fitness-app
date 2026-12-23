@@ -23,9 +23,13 @@ export interface GroupYearLog {
 
 export type PersonalityId =
   | 'weekend_warrior'
+  | 'weekday_grinder'
   | 'metronome'
   | 'streaker'
   | 'comeback_kid'
+  | 'wave_rider'
+  | 'late_bloomer'
+  | 'lone_wolf'
   | 'just_getting_started'
   | 'all_rounder';
 
@@ -39,6 +43,7 @@ export interface WrappedPersonality {
 export interface WrappedGoalSummary {
   finalGoal: Goal;
   finalGoalTarget: number;
+  finalGoalPct: number;
   finalLabel: string;
   hitDate: string | null;
   alreadyMetAtSet: boolean;
@@ -47,6 +52,7 @@ export interface WrappedGoalSummary {
   changeLine: string | null;
   longestOnTrackRun: number;
   isFullYearOnTrackStreak: boolean;
+  loweredLateBelowH1Longest: boolean;
   metFinalGoal: boolean;
   goalRatio: number;
   collapsedChangeCount: number;
@@ -333,6 +339,13 @@ function computeLongestOnTrackRunFromGaps(
   return maxRun;
 }
 
+export interface ComebackEvent {
+  breakDays: number;
+  workouts: number;
+  startDate: string;
+  endDate: string;
+}
+
 interface InternalMemberMetrics {
   memberId: string;
   memberName: string;
@@ -359,10 +372,15 @@ interface InternalMemberMetrics {
   weekendWorkouts: number;
   weekendShare: number;
   weeklyStdDev: number;
+  trackedWeeksCount: number;
+  activeWeeks1Plus: number;
+  activeWeeks2Plus: number;
+  activeWeeks3Plus: number;
   streak4PlusWorkouts: number;
   comebacks7Plus5In14: number;
   longestBreakDays: number;
   bestComebackWorkouts: number;
+  secondaryComebacks: ComebackEvent[];
   h1Pct: number | null;
   h2Pct: number | null;
   h1ToH2Delta: number | null;
@@ -371,9 +389,13 @@ interface InternalMemberMetrics {
   soloMissions: number;
   bestie: WrappedBestieSummary | null;
   bestiePickedCount: number;
+  bestiePickedSharedDays: number;
   sameDayLogs: number;
+  loggedRestDays: number;
+  sameDayRestRate: number;
   plannedDays: number;
   plannedKeptDays: number;
+  plannedKeptWeeks: number;
   planFollowThroughRate: number | null;
   collapsedGoalChanges: number;
 }
@@ -577,9 +599,68 @@ function computeMemberGoalSummary({
     ? computeLongestOnTrackRunFromGaps(history.gaps, year)
     : 0;
 
+  const D = daysInYear(year);
+  const finalGoalPct =
+    finalGoal.type === 'percent'
+      ? finalGoal.value
+      : D > 0
+      ? (finalGoal.value / D) * 100
+      : 0;
+
+  // Goal Crusher TB1: check if user lowered their goal in H2 (>= Jul 1) and ended below their longest-active H1 goal
+  let h1LongestTarget: number | null = null;
+  let hasMidOrLateLowering = false;
+  if (collapsed.length > 0) {
+    const h1Start = `${year}-01-01`;
+    const h1Cap = `${year}-06-30` < effectiveEndDate ? `${year}-06-30` : effectiveEndDate;
+    if (h1Cap >= h1Start) {
+      const h1EndExcl = addDays(h1Cap, 1);
+      const daysByTarget = new Map<number, number>();
+      for (let idx = 0; idx < collapsed.length; idx++) {
+        const entry = collapsed[idx];
+        const segStart = entry.effectiveDate < h1Start ? h1Start : entry.effectiveDate;
+        const nextDate = collapsed[idx + 1]?.effectiveDate;
+        const segEndExcl =
+          nextDate && nextDate < h1EndExcl ? nextDate : h1EndExcl;
+        if (segStart < segEndExcl) {
+          const target = computeWorkoutsTarget(entry.newGoal, year, effectiveTotalDays);
+          const spanDays = Math.round(
+            (utcMs(segEndExcl) - utcMs(segStart)) / ONE_DAY_MS
+          );
+          daysByTarget.set(target, (daysByTarget.get(target) ?? 0) + spanDays);
+        }
+        if (idx > 0 && entry.effectiveDate >= `${year}-07-01`) {
+          const prevTarget = computeWorkoutsTarget(
+            collapsed[idx - 1].newGoal,
+            year,
+            effectiveTotalDays
+          );
+          const curTarget = computeWorkoutsTarget(
+            entry.newGoal,
+            year,
+            effectiveTotalDays
+          );
+          if (curTarget < prevTarget) {
+            hasMidOrLateLowering = true;
+          }
+        }
+      }
+      let bestDuration = -1;
+      for (const [target, dur] of daysByTarget.entries()) {
+        if (dur > bestDuration) {
+          bestDuration = dur;
+          h1LongestTarget = target;
+        }
+      }
+    }
+  }
+  const loweredLateBelowH1Longest =
+    hasMidOrLateLowering && h1LongestTarget !== null && finalGoalTarget < h1LongestTarget;
+
   return {
     finalGoal,
     finalGoalTarget,
+    finalGoalPct,
     finalLabel,
     hitDate,
     alreadyMetAtSet,
@@ -589,6 +670,7 @@ function computeMemberGoalSummary({
     longestOnTrackRun,
     isFullYearOnTrackStreak:
       longestOnTrackRun > 0 && nonPausedDays > 0 && longestOnTrackRun >= nonPausedDays,
+    loweredLateBelowH1Longest,
     metFinalGoal,
     goalRatio: finalGoalTarget > 0 ? totalWorkouts / finalGoalTarget : 0,
     collapsedChangeCount,
@@ -602,6 +684,8 @@ function determinePersonality({
   hasTwoTrackedWeeks,
   streak4PlusWorkouts,
   comebacks7Plus5In14,
+  h1ToH2Delta,
+  soloMissions,
 }: {
   totalWorkouts: number;
   weekendShare: number;
@@ -609,13 +693,15 @@ function determinePersonality({
   hasTwoTrackedWeeks: boolean;
   streak4PlusWorkouts: number;
   comebacks7Plus5In14: number;
+  h1ToH2Delta: number | null;
+  soloMissions: number;
 }): WrappedPersonality {
-  if (totalWorkouts > 0 && weekendShare >= 0.4) {
+  if (totalWorkouts < 20) {
     return {
-      id: 'weekend_warrior',
-      title: 'Weekend Warrior',
-      description: 'You saved your biggest pushes for Saturday and Sunday.',
-      reasonStat: `${Math.round(weekendShare * 100)}% of your workouts fell on weekends.`,
+      id: 'just_getting_started',
+      title: 'Just Getting Started',
+      description: 'You put workouts on the board and built a foothold.',
+      reasonStat: `${totalWorkouts} workout${totalWorkouts === 1 ? '' : 's'} logged this year.`,
     };
   }
   if (hasTwoTrackedWeeks && weeklyStdDev <= 1.0) {
@@ -644,12 +730,46 @@ function determinePersonality({
       reasonStat: `You bounced back from ${comebacks7Plus5In14} week-long breaks with 5+ workouts in two weeks.`,
     };
   }
-  if (totalWorkouts < 20) {
+  if (hasTwoTrackedWeeks && weeklyStdDev >= 1.6) {
     return {
-      id: 'just_getting_started',
-      title: 'Just Getting Started',
-      description: 'You put workouts on the board and built a foothold.',
-      reasonStat: `${totalWorkouts} workout${totalWorkouts === 1 ? '' : 's'} logged this year.`,
+      id: 'wave_rider',
+      title: 'Wave Rider',
+      description: 'You moved in high-energy bursts, riding big waves of momentum.',
+      reasonStat: `Weekly pace swung by ${weeklyStdDev.toFixed(2)} workouts across the calendar.`,
+    };
+  }
+  if (weekendShare <= 0.15) {
+    return {
+      id: 'weekday_grinder',
+      title: 'Weekday Grinder',
+      description: 'Monday through Friday is your arena, and weekends stay off-duty.',
+      reasonStat: `${Math.round((1 - weekendShare) * 100)}% of your workouts landed on weekdays.`,
+    };
+  }
+  if (weekendShare >= 0.4) {
+    return {
+      id: 'weekend_warrior',
+      title: 'Weekend Warrior',
+      description: 'You saved your biggest pushes for Saturday and Sunday.',
+      reasonStat: `${Math.round(weekendShare * 100)}% of your workouts fell on weekends.`,
+    };
+  }
+  if (h1ToH2Delta !== null && h1ToH2Delta >= 0.2) {
+    return {
+      id: 'late_bloomer',
+      title: 'Late Bloomer',
+      description: 'You built quietly early on, then caught fire in the second half.',
+      reasonStat: `Jumped +${Math.round(h1ToH2Delta * 100)} percentage points from H1 to H2.`,
+    };
+  }
+  if (soloMissions >= 12 && soloMissions / totalWorkouts >= 0.45) {
+    return {
+      id: 'lone_wolf',
+      title: 'Lone Wolf',
+      description: "You don't wait around for company to get your sessions in.",
+      reasonStat: `${Math.round(
+        (soloMissions / totalWorkouts) * 100
+      )}% of your workouts were solo missions (${soloMissions} days).`,
     };
   }
   return {
@@ -823,9 +943,17 @@ export function computeYearWrapped({
     const sortedLogDates = memberAllLogs.map((l) => l.logDate).sort();
     const firstLogDate = sortedLogDates[0] ?? null;
     const sameDayDateSet = new Set<string>();
+    const restDateSet = new Set<string>();
+    const sameDayRestDateSet = new Set<string>();
     for (const l of memberAllLogs) {
       if (l.loggedSameDay) sameDayDateSet.add(l.logDate);
+      if (l.status === 'no_workout') {
+        restDateSet.add(l.logDate);
+        if (l.loggedSameDay) sameDayRestDateSet.add(l.logDate);
+      }
     }
+    const sameDayRestRate =
+      restDateSet.size > 0 ? sameDayRestDateSet.size / restDateSet.size : 0;
     const workedOutSet = workedOutDatesByMember.get(member.id) ?? new Set<string>();
     const workedOutDatesSorted = Array.from(workedOutSet).sort();
 
@@ -880,6 +1008,7 @@ export function computeYearWrapped({
     let h2Days = 0;
     let plannedDays = 0;
     let plannedKeptDays = 0;
+    const plannedKeptWeekSet = new Set<string>();
     const emptyPlanMap = new Map<string, Plan>();
     const memberPlanMap = plansByMember.get(member.id) ?? emptyPlanMap;
     const memberRoutineEntries = routinesByMember.get(member.id) ?? [];
@@ -898,15 +1027,18 @@ export function computeYearWrapped({
         if (dow === 0 || dow === 6) weekendWorkouts += 1;
       }
 
+      const weekKey = getWeekSunday(d);
       if (
         (memberPlanMap.size > 0 || memberRoutineEntries.length > 0) &&
         resolvePlanForDate(d, memberPlanMap, memberRoutineEntries).text !== null
       ) {
         plannedDays += 1;
-        if (isWorkedOut) plannedKeptDays += 1;
+        if (isWorkedOut) {
+          plannedKeptDays += 1;
+          plannedKeptWeekSet.add(weekKey);
+        }
       }
 
-      const weekKey = getWeekSunday(d);
       weeklyMap.set(weekKey, (weeklyMap.get(weekKey) ?? 0) + (isWorkedOut ? 1 : 0));
 
       if (d <= halfBoundary) {
@@ -940,7 +1072,10 @@ export function computeYearWrapped({
 
     const weeklyValues = Array.from(weeklyMap.values());
     const weeklyStdDev = stdDevPopulation(weeklyValues);
-    const hasTwoTrackedWeeks = weeklyValues.length >= 2;
+    const trackedWeeksCount = weeklyValues.length;
+    const activeWeeks1Plus = weeklyValues.filter((v) => v >= 1).length;
+    const activeWeeks2Plus = weeklyValues.filter((v) => v >= 2).length;
+    const activeWeeks3Plus = weeklyValues.filter((v) => v >= 3).length;
 
     // Runs >= 4 consecutive worked_out days
     let streak4PlusWorkouts = 0;
@@ -968,7 +1103,10 @@ export function computeYearWrapped({
     let comebacks7Plus5In14 = 0;
     let longestBreakDays = 0;
     let bestComebackWorkouts = 0;
+    let primaryComebackStart = '';
+    let primaryComebackEnd = '';
     let lastComebackEnd = '';
+    const rawComebacks: ComebackEvent[] = [];
 
     for (let i = 1; i < workedOutDatesSorted.length; i++) {
       const prevW = workedOutDatesSorted[i - 1];
@@ -983,11 +1121,23 @@ export function computeYearWrapped({
         if (d >= nextW && d <= windowEnd) windowCount += 1;
       }
 
-      if (breakDays > longestBreakDays) {
+      if (breakDays >= 5 && windowCount >= 3) {
+        rawComebacks.push({
+          breakDays,
+          workouts: windowCount,
+          startDate: nextW,
+          endDate: windowEnd,
+        });
+      }
+
+      if (
+        breakDays > longestBreakDays ||
+        (breakDays === longestBreakDays && windowCount > bestComebackWorkouts)
+      ) {
         longestBreakDays = breakDays;
         bestComebackWorkouts = windowCount;
-      } else if (breakDays === longestBreakDays && windowCount > bestComebackWorkouts) {
-        bestComebackWorkouts = windowCount;
+        primaryComebackStart = nextW;
+        primaryComebackEnd = windowEnd;
       }
 
       if (breakDays >= 7 && windowCount >= 5 && nextW > lastComebackEnd) {
@@ -996,20 +1146,32 @@ export function computeYearWrapped({
       }
     }
 
+    // Build ordered non-overlapping secondary comebacks (>= 5d break, >= 3w in 14d) for Comeback Master tiebreakers
+    const secondaryComebacks: ComebackEvent[] = [];
+    const sortedSecondaryCandidates = rawComebacks
+      .filter((cb) => {
+        if (!primaryComebackStart) return true;
+        return cb.endDate < primaryComebackStart || cb.startDate > primaryComebackEnd;
+      })
+      .sort((a, b) => {
+        if (b.workouts !== a.workouts) return b.workouts - a.workouts;
+        if (b.breakDays !== a.breakDays) return b.breakDays - a.breakDays;
+        return a.startDate.localeCompare(b.startDate);
+      });
+    for (const cb of sortedSecondaryCandidates) {
+      const overlapsChosen = secondaryComebacks.some(
+        (chosen) => !(cb.endDate < chosen.startDate || cb.startDate > chosen.endDate)
+      );
+      if (!overlapsChosen) {
+        secondaryComebacks.push(cb);
+      }
+    }
+
     const weekendShare = totalWorkouts > 0 ? weekendWorkouts / totalWorkouts : 0;
     const h1Pct = h1Days > 0 ? h1Workouts / h1Days : null;
     const h2Pct = h2Days > 0 ? h2Workouts / h2Days : null;
     const h1ToH2Delta =
       h1Pct !== null && h2Pct !== null ? h2Pct - h1Pct : null;
-
-    const personality = determinePersonality({
-      totalWorkouts,
-      weekendShare,
-      weeklyStdDev,
-      hasTwoTrackedWeeks,
-      streak4PlusWorkouts,
-      comebacks7Plus5In14,
-    });
 
     const effectiveTotalDays = Math.max(
       0,
@@ -1027,6 +1189,13 @@ export function computeYearWrapped({
       memberPauses,
       memberId: member.id,
     });
+
+    const placeholderPersonality: WrappedPersonality = {
+      id: 'all_rounder',
+      title: 'All-Rounder',
+      description: '',
+      reasonStat: '',
+    };
 
     metricsMap.set(member.id, {
       memberId: member.id,
@@ -1058,21 +1227,30 @@ export function computeYearWrapped({
       weekendWorkouts,
       weekendShare,
       weeklyStdDev,
+      trackedWeeksCount,
+      activeWeeks1Plus,
+      activeWeeks2Plus,
+      activeWeeks3Plus,
       streak4PlusWorkouts,
       comebacks7Plus5In14,
       longestBreakDays,
       bestComebackWorkouts,
+      secondaryComebacks,
       h1Pct,
       h2Pct,
       h1ToH2Delta,
-      personality,
+      personality: placeholderPersonality,
       goalSummary,
       soloMissions: 0,
       bestie: null,
       bestiePickedCount: 0,
+      bestiePickedSharedDays: 0,
       sameDayLogs: sameDayDateSet.size,
+      loggedRestDays: restDateSet.size,
+      sameDayRestRate,
       plannedDays,
       plannedKeptDays,
+      plannedKeptWeeks: plannedKeptWeekSet.size,
       planFollowThroughRate:
         plannedDays > 0 ? plannedKeptDays / plannedDays : null,
       collapsedGoalChanges: goalSummary?.collapsedChangeCount ?? 0,
@@ -1105,13 +1283,31 @@ export function computeYearWrapped({
     }
   }
 
+  for (const m of metricsMap.values()) {
+    m.personality = determinePersonality({
+      totalWorkouts: m.totalWorkouts,
+      weekendShare: m.weekendShare,
+      weeklyStdDev: m.weeklyStdDev,
+      hasTwoTrackedWeeks: m.trackedWeeksCount >= 2,
+      streak4PlusWorkouts: m.streak4PlusWorkouts,
+      comebacks7Plus5In14: m.comebacks7Plus5In14,
+      h1ToH2Delta: m.h1ToH2Delta,
+      soloMissions: m.soloMissions,
+    });
+  }
+
   // Bestie computation for every member with >= 20 workouts
   const bestieCandidates = Array.from(metricsMap.values()).filter(
     (m) => m.totalWorkouts >= 20
   );
   const rawBestieChoices = new Map<
     string,
-    { targetId: string; matchType: 'schedule' | 'total'; sharedWorkoutDays: number }
+    {
+      targetId: string;
+      matchType: 'schedule' | 'total';
+      sharedWorkoutDays: number;
+      actualSharedWorkoutDays: number;
+    }
   >();
 
   if (bestieCandidates.length >= 2) {
@@ -1122,6 +1318,7 @@ export function computeYearWrapped({
 
       let closestPctDiff = Infinity;
       let closestPctPartner: InternalMemberMetrics | null = null;
+      let closestPctSharedWorkouts = 0;
 
       for (const b of bestieCandidates) {
         if (b.memberId === a.memberId) continue;
@@ -1170,6 +1367,7 @@ export function computeYearWrapped({
         ) {
           closestPctDiff = pctDiff;
           closestPctPartner = b;
+          closestPctSharedWorkouts = sumXY;
         }
       }
 
@@ -1178,12 +1376,14 @@ export function computeYearWrapped({
           targetId: bestPhiPartner.memberId,
           matchType: 'schedule',
           sharedWorkoutDays: bestPhiSharedWorkouts,
+          actualSharedWorkoutDays: bestPhiSharedWorkouts,
         });
       } else if (closestPctPartner) {
         rawBestieChoices.set(a.memberId, {
           targetId: closestPctPartner.memberId,
           matchType: 'total',
           sharedWorkoutDays: 0,
+          actualSharedWorkoutDays: closestPctSharedWorkouts,
         });
       }
     }
@@ -1193,6 +1393,7 @@ export function computeYearWrapped({
       const b = metricsMap.get(choice.targetId);
       if (!a || !b) continue;
       b.bestiePickedCount += 1;
+      b.bestiePickedSharedDays += choice.actualSharedWorkoutDays;
 
       const reverse = rawBestieChoices.get(b.memberId);
       const isMutual = reverse?.targetId === a.memberId;
@@ -1244,20 +1445,18 @@ export function computeYearWrapped({
     }
   }
 
-  const pickCategoryWinner = ({
+  const getUnassignedCategoryLeaders = ({
     candidates,
     getScore,
     higherIsBetter = true,
     passesMinimum,
-    tieBreakScore,
   }: {
     candidates: InternalMemberMetrics[];
     getScore: (m: InternalMemberMetrics) => number;
     higherIsBetter?: boolean;
     passesMinimum: (m: InternalMemberMetrics, score: number) => boolean;
-    tieBreakScore?: (m: InternalMemberMetrics) => number;
-  }): InternalMemberMetrics | null => {
-    if (candidates.length === 0) return null;
+  }): InternalMemberMetrics[] => {
+    if (candidates.length === 0) return [];
     let bestScore = higherIsBetter ? -Infinity : Infinity;
     for (const c of candidates) {
       const s = getScore(c);
@@ -1266,283 +1465,887 @@ export function computeYearWrapped({
       }
     }
     const EPS = 1e-9;
-    let leaders = candidates.filter(
+    const leaders = candidates.filter(
       (c) => Math.abs(getScore(c) - bestScore) <= EPS
     );
     if (leaders.length === 0 || !passesMinimum(leaders[0], bestScore)) {
-      return null;
+      return [];
     }
-    if (tieBreakScore && leaders.length > 1) {
-      let bestTie = -Infinity;
-      for (const l of leaders) {
-        const ts = tieBreakScore(l);
-        if (ts > bestTie) bestTie = ts;
-      }
-      leaders = leaders.filter((l) => Math.abs(tieBreakScore(l) - bestTie) <= EPS);
-    }
-    const unassignedLeaders = leaders.filter((c) => !awardsByMember.has(c.memberId));
-    if (unassignedLeaders.length === 0) {
-      return null;
-    }
-    unassignedLeaders.sort((a, b) => {
-      if (Math.abs(a.workoutPctExact - b.workoutPctExact) > EPS) {
-        return a.workoutPctExact - b.workoutPctExact;
-      }
-      return a.memberName.localeCompare(b.memberName);
-    });
-    return unassignedLeaders[0];
+    return leaders.filter((c) => !awardsByMember.has(c.memberId));
   };
+
+  /**
+   * Resolves a 3+-winner tiebreak chain.
+   * For each step:
+   * - If 2 tie for #1 on the tiebreaker metric, both co-win.
+   * - If 1 leads #1 and 1 sits alone at #2 (with #3+ trailing), both #1 and #2 co-win ONLY when:
+   *   1) |#1 - #2| <= closeLimit (preset closeness standard for the metric),
+   *   2) |#1 - #3| > closeLimit (#3 isn't also clustered inside the close band), and
+   *   3) |#2 - #3| > |#1 - #2| (#2 is strictly closer to #1 than to #3).
+   *   Otherwise solo #1 wins cleanly.
+   * - If 3+ tie for #1 on this metric, passes that tied group to the next step (or ditches / keeps all).
+   */
+  const resolveCloseTopTwo = (
+    pool: InternalMemberMetrics[],
+    steps: ReadonlyArray<{
+      getValue: (m: InternalMemberMetrics) => number;
+      higherIsBetter: boolean;
+      getCloseLimit: (bestValue: number) => number;
+    }>,
+    onAllTiedAtEnd: 'ditch' | 'keep_all' = 'ditch'
+  ): { winners: InternalMemberMetrics[]; stepIndex: number } => {
+    let remaining = [...pool];
+    const EPS = 1e-9;
+    for (let stepIndex = 0; stepIndex < steps.length; stepIndex++) {
+      const step = steps[stepIndex];
+      if (remaining.length <= 2) return { winners: remaining, stepIndex };
+      const sorted = [...remaining].sort((a, b) =>
+        step.higherIsBetter
+          ? step.getValue(b) - step.getValue(a)
+          : step.getValue(a) - step.getValue(b)
+      );
+      const groups: InternalMemberMetrics[][] = [];
+      for (const item of sorted) {
+        const val = step.getValue(item);
+        const lastGroup = groups[groups.length - 1];
+        if (lastGroup && Math.abs(step.getValue(lastGroup[0]) - val) <= EPS) {
+          lastGroup.push(item);
+        } else {
+          groups.push([item]);
+        }
+      }
+      const firstGroup = groups[0] ?? [];
+      if (firstGroup.length === 2) return { winners: firstGroup, stepIndex };
+      if (firstGroup.length === 1) {
+        const secondGroup = groups[1] ?? [];
+        const thirdGroup = groups[2] ?? [];
+        if (secondGroup.length === 1 && thirdGroup.length > 0) {
+          const v1 = step.getValue(firstGroup[0]);
+          const v2 = step.getValue(secondGroup[0]);
+          const v3 = step.getValue(thirdGroup[0]);
+          const gap12 = Math.abs(v1 - v2);
+          const gap23 = Math.abs(v2 - v3);
+          const gap13 = Math.abs(v1 - v3);
+          const closeLimit = step.getCloseLimit(v1);
+          if (
+            gap12 <= closeLimit + EPS &&
+            gap13 > closeLimit + EPS &&
+            gap23 > gap12 + EPS
+          ) {
+            return { winners: [firstGroup[0], secondGroup[0]], stepIndex };
+          }
+        }
+        return { winners: firstGroup, stepIndex };
+      }
+      // 3+ tied for #1 on this tiebreak metric
+      remaining = firstGroup;
+    }
+    const lastStep = Math.max(0, steps.length - 1);
+    if (remaining.length <= 2) return { winners: remaining, stepIndex: lastStep };
+    return {
+      winners: onAllTiedAtEnd === 'keep_all' ? remaining : [],
+      stepIndex: lastStep,
+    };
+  };
+
+  const formatOrdinalWord = (n: number): string => {
+    if (n === 2) return 'second';
+    if (n === 3) return 'third';
+    if (n === 4) return 'fourth';
+    if (n === 5) return 'fifth';
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+    const mod10 = n % 10;
+    if (mod10 === 1) return `${n}st`;
+    if (mod10 === 2) return `${n}nd`;
+    if (mod10 === 3) return `${n}rd`;
+    return `${n}th`;
+  };
+
+  const formatTiebreakReason = ({
+    tieCount,
+    winnerCount,
+    soloPhrase,
+    coWinPhrase,
+  }: {
+    tieCount: number;
+    winnerCount: number;
+    soloPhrase: string;
+    coWinPhrase: string;
+  }): string =>
+    winnerCount > 1
+      ? `Won a ${tieCount}-way tie by co-winning the tiebreaker for ${coWinPhrase}.`
+      : `Won a tie by ${soloPhrase}.`;
 
   // Step 2 & 3: Primary awards in spec order
   const primaryPool = allActive.filter((m) => m.totalWorkouts >= 20);
 
-  // 1. Most Ripped
+  // 1. Most Ripped (allows ties of any size, including 3+ way ties)
   {
-    const winner = pickCategoryWinner({
+    const winners = getUnassignedCategoryLeaders({
       candidates: primaryPool,
       getScore: (m) => m.workoutPctExact,
       passesMinimum: () => true,
     });
-    if (winner) {
+    for (const winner of winners) {
       awardsByMember.set(winner.memberId, {
         id: 'most_ripped',
         title: 'Most Ripped',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Worked out ${winner.workoutPctRounded}% of active days (${winner.totalWorkouts} days), topping the group.`,
+        reason:
+          winners.length > 1
+            ? `Tied for top group rate at ${winner.workoutPctRounded}% of active days (${winner.totalWorkouts} days).`
+            : `Worked out ${winner.workoutPctRounded}% of active days (${winner.totalWorkouts} days), topping the group.`,
         isBackup: false,
       });
     }
   }
 
-  // 2. Most Consistent
+  // 2. Most Consistent (3-decimal precision; 3+ ties break by totalWorkouts with close-margin top-2 check, or keep remaining ties)
   {
-    const winner = pickCategoryWinner({
+    const round3 = (v: number) => Math.round(v * 1000) / 1000;
+    const leaders = getUnassignedCategoryLeaders({
       candidates: primaryPool,
-      getScore: (m) => m.weeklyStdDev,
+      getScore: (m) => round3(m.weeklyStdDev),
       higherIsBetter: false,
       passesMinimum: (_m, s) => s <= 1.5,
     });
-    if (winner) {
+    const usedTiebreaker = leaders.length >= 3;
+    const winners = usedTiebreaker
+      ? resolveCloseTopTwo(
+          leaders,
+          [
+            {
+              getValue: (m) => m.totalWorkouts,
+              higherIsBetter: true,
+              getCloseLimit: (best) => Math.max(2, best * 0.05),
+            },
+          ],
+          'keep_all'
+        ).winners
+      : leaders;
+    for (const winner of winners) {
+      const sd3 = round3(winner.weeklyStdDev).toFixed(3);
       awardsByMember.set(winner.memberId, {
         id: 'most_consistent',
         title: 'Most Consistent',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Held weekly variation to just ${winner.weeklyStdDev.toFixed(
-          2
-        )} workouts, steadier than anyone else.`,
+        reason: usedTiebreaker
+          ? winners.length >= 3
+            ? `Shared a ${winners.length}-way tie at ${sd3} weekly variation across ${winner.totalWorkouts} workout days.`
+            : formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'logging the most workout days',
+                coWinPhrase: 'most workout days',
+              })
+          : winners.length > 1
+          ? `Tied at ${sd3} weekly variation across ${winner.totalWorkouts} workout days.`
+          : `Held weekly variation to just ${sd3} workouts, steadier than anyone else.`,
         isBackup: false,
       });
     }
   }
 
-  // 3. Best Comeback
+  // 3. Comeback Master (2-way tie OK; 3+ ties iterate through 2nd..nth non-overlapping comebacks >=3d break & >=3w)
   {
     const comebackPool = primaryPool.filter((m) => m.longestBreakDays >= 10);
-    const winner = pickCategoryWinner({
+    const leaders = getUnassignedCategoryLeaders({
       candidates: comebackPool,
       getScore: (m) => m.bestComebackWorkouts,
       passesMinimum: (m, s) => m.longestBreakDays >= 10 && s >= 5,
     });
-    if (winner) {
+
+    let winners = leaders;
+    let tieRoundUsed: number | null = null; // 0 => 2nd comeback, 1 => 3rd, etc.
+
+    if (leaders.length >= 3) {
+      let remaining = leaders;
+      let k = 0;
+      while (remaining.length >= 3) {
+        const eligible = remaining.filter((m) => m.secondaryComebacks.length > k);
+        if (eligible.length === 0) {
+          remaining = [];
+          break;
+        }
+        let bestK = -1;
+        for (const m of eligible) {
+          if (m.secondaryComebacks[k].workouts > bestK) {
+            bestK = m.secondaryComebacks[k].workouts;
+          }
+        }
+        remaining = eligible.filter(
+          (m) => m.secondaryComebacks[k].workouts === bestK
+        );
+        tieRoundUsed = k;
+        if (remaining.length <= 2) break;
+        k += 1;
+      }
+      winners = remaining;
+    }
+
+    const tieOrdinal =
+      tieRoundUsed !== null ? formatOrdinalWord(tieRoundUsed + 2) : null;
+    for (const winner of winners) {
       awardsByMember.set(winner.memberId, {
         id: 'best_comeback',
-        title: 'Best Comeback',
+        title: 'Comeback Master',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Came back from a ${winner.longestBreakDays}-day break with ${winner.bestComebackWorkouts} workouts in two weeks.`,
+        reason: tieOrdinal
+          ? formatTiebreakReason({
+              tieCount: leaders.length,
+              winnerCount: winners.length,
+              soloPhrase: `having the better ${tieOrdinal} comeback`,
+              coWinPhrase: `${tieOrdinal}-best comeback`,
+            })
+          : winners.length > 1
+          ? `Tied for top comeback after a ${winner.longestBreakDays}-day break (${winner.bestComebackWorkouts} workouts in two weeks).`
+          : `Came back from a ${winner.longestBreakDays}-day break with ${winner.bestComebackWorkouts} workouts in two weeks.`,
         isBackup: false,
       });
     }
   }
 
-  // 4. Solo Adventurer
+  // 4. Goal Crusher (2-way tie OK; 3+ ties run TB1 -> TB2 -> ditch)
   {
-    const winner = pickCategoryWinner({
-      candidates: primaryPool,
-      getScore: (m) => m.soloMissions,
-      passesMinimum: (_m, s) => s >= 5,
-    });
-    if (winner) {
-      awardsByMember.set(winner.memberId, {
-        id: 'solo_adventurer',
-        title: 'Solo Adventurer',
-        memberId: winner.memberId,
-        memberName: winner.memberName,
-        reason: `Logged ${winner.soloMissions} solo workout days when nobody else trained.`,
-        isBackup: false,
-      });
-    }
-  }
-
-  // 5. Goal Crusher
-  {
+    const EPS = 1e-9;
     const goalPool = primaryPool.filter(
       (m) => m.goalSummary !== null && m.goalSummary.finalGoalTarget > 0
     );
-    const winner = pickCategoryWinner({
+    const leaders = getUnassignedCategoryLeaders({
       candidates: goalPool,
       getScore: (m) => m.goalSummary!.goalRatio,
       passesMinimum: (_m, s) => s >= 1.1,
     });
-    if (winner && winner.goalSummary) {
+
+    let winners = leaders;
+    let usedTb1 = false;
+    let usedTb2 = false;
+    if (leaders.length >= 3) {
+      const afterTb1 = leaders.filter(
+        (m) => !m.goalSummary!.loweredLateBelowH1Longest
+      );
+      usedTb1 = afterTb1.length > 0 && afterTb1.length < leaders.length;
+      const pool = afterTb1.length > 0 ? afterTb1 : leaders;
+
+      if (pool.length >= 3) {
+        // Tiebreaker 2: disqualify users whose final goal is 30+ percentage points below max in remaining pool
+        let maxPoolPct = -1;
+        for (const m of pool) {
+          if (m.goalSummary!.finalGoalPct > maxPoolPct) {
+            maxPoolPct = m.goalSummary!.finalGoalPct;
+          }
+        }
+        const afterTb2 = pool.filter(
+          (m) => maxPoolPct - m.goalSummary!.finalGoalPct < 30 - EPS
+        );
+        usedTb2 = afterTb2.length < pool.length;
+        winners = afterTb2.length <= 2 ? afterTb2 : [];
+      } else {
+        winners = pool;
+      }
+    }
+
+    for (const winner of winners) {
+      if (!winner.goalSummary) continue;
+      const pct = Math.round(winner.goalSummary.goalRatio * 100);
+      const tieReason =
+        usedTb1 && usedTb2
+          ? winners.length > 1
+            ? "Co-won a tie because they didn't lower their goal in the latter half of the year (or if they did, they raised it back up by the end of the year), and because they had the bigger goal."
+            : "Won two tiebreakers because they didn't lower their goal in the latter half of the year (or if they did, they raised it back up by the end of the year) and because they had the bigger final goal."
+          : usedTb1
+          ? winners.length > 1
+            ? "Co-won a tie because they didn't lower their goal in the latter half of the year (or if they did, they raised it back up by the end of the year)."
+            : "Won a tie because they didn't lower their goal in the latter half of the year (or if they did, they raised it back up by the end of the year)."
+          : usedTb2
+          ? formatTiebreakReason({
+              tieCount: leaders.length,
+              winnerCount: winners.length,
+              soloPhrase: 'having the bigger goal',
+              coWinPhrase: 'the bigger goal',
+            })
+          : null;
       awardsByMember.set(winner.memberId, {
         id: 'goal_crusher',
         title: 'Goal Crusher',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Hit ${Math.round(
-          winner.goalSummary.goalRatio * 100
-        )}% of their goal, surpassing their target by the widest margin.`,
+        reason:
+          tieReason ??
+          (winners.length > 1
+            ? `Tied at ${pct}% of their goal (${winner.goalSummary.finalLabel}).`
+            : `Hit ${pct}% of their goal, surpassing their target by the widest margin.`),
         isBackup: false,
       });
     }
   }
 
-  // 6. Track Star (longest uninterrupted on-track goal streak)
+  // 5. Track Star (longest uninterrupted on-track goal streak)
   {
     const trackPool = primaryPool.filter(
       (m) => m.goalSummary !== null && m.goalSummary.finalGoalTarget > 0
     );
-    const winner = pickCategoryWinner({
+    const leaders = getUnassignedCategoryLeaders({
       candidates: trackPool,
       getScore: (m) => m.goalSummary!.longestOnTrackRun,
       passesMinimum: (_m, s) => s >= 14,
     });
-    if (winner && winner.goalSummary) {
+    const isAllFullYear =
+      leaders.length > 0 &&
+      leaders.every((m) => m.goalSummary?.isFullYearOnTrackStreak);
+    const usedTrackTb = leaders.length >= 3 && !isAllFullYear;
+    let usedGoalSizeTb = false;
+    let winners = leaders;
+    if (usedTrackTb) {
+      const resolved = resolveCloseTopTwo(
+        leaders,
+        [
+          {
+            getValue: (m) => m.collapsedGoalChanges,
+            higherIsBetter: false,
+            getCloseLimit: () => 1,
+          },
+          {
+            getValue: (m) => m.goalSummary!.finalGoalPct,
+            higherIsBetter: true,
+            getCloseLimit: (best) => Math.max(2, best * 0.05),
+          },
+        ],
+        'keep_all'
+      );
+      winners = resolved.winners;
+      usedGoalSizeTb = resolved.stepIndex === 1;
+    }
+    for (const winner of winners) {
+      if (!winner.goalSummary) continue;
       const streak = winner.goalSummary.longestOnTrackRun;
       awardsByMember.set(winner.memberId, {
         id: 'track_star',
         title: 'Track Star',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Held an on-track goal streak for ${streak} consecutive days, the group's longest run.`,
+        reason: usedTrackTb
+          ? winners.length >= 3
+            ? `Shared a ${winners.length}-way tie for longest on-track streak at ${streak} consecutive days.`
+            : usedGoalSizeTb
+            ? formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'having fewer goal changes and a bigger final goal',
+                coWinPhrase: 'fewest goal changes and highest final goal',
+              })
+            : formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'having fewer goal changes',
+                coWinPhrase: 'fewest goal changes',
+              })
+          : winners.length > 1
+          ? isAllFullYear
+            ? winners.length >= 3
+              ? `Shared a ${winners.length}-way tie by staying on track for the entire year (${streak} consecutive days).`
+              : `Tied by staying on track for the entire year (${streak} consecutive days).`
+            : `Tied for the longest on-track streak at ${streak} consecutive days.`
+          : `Held an on-track goal streak for ${streak} consecutive days, the group's longest run.`,
         isBackup: false,
       });
     }
   }
 
-  // 7. On the Rise
+  // 6. On the Rise (2-way tie OK; 3+ ties break by highest H2 rate with close-margin top-2 check, else ditch)
   {
     const risePool = primaryPool.filter((m) => m.h1ToH2Delta !== null);
-    const winner = pickCategoryWinner({
+    const leaders = getUnassignedCategoryLeaders({
       candidates: risePool,
       getScore: (m) => m.h1ToH2Delta!,
       passesMinimum: (_m, s) => s >= 0.1,
     });
-    if (winner && winner.h1ToH2Delta !== null) {
+    const usedTiebreaker = leaders.length >= 3;
+    const winners = usedTiebreaker
+      ? resolveCloseTopTwo(
+          leaders,
+          [
+            {
+              getValue: (m) => m.h2Pct ?? 0,
+              higherIsBetter: true,
+              getCloseLimit: () => 0.05,
+            },
+          ],
+          'ditch'
+        ).winners
+      : leaders;
+    for (const winner of winners) {
+      if (winner.h1ToH2Delta === null) continue;
+      const jumpPct = Math.round(winner.h1ToH2Delta * 100);
       awardsByMember.set(winner.memberId, {
         id: 'on_the_rise',
         title: 'On the Rise',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Jumped +${Math.round(
-          winner.h1ToH2Delta * 100
-        )} percentage points from the first half of the year to the second.`,
+        reason: usedTiebreaker
+          ? formatTiebreakReason({
+              tieCount: leaders.length,
+              winnerCount: winners.length,
+              soloPhrase: 'having the higher workout rate in the second half of the year',
+              coWinPhrase: 'higher workout rate in the second half of the year',
+            })
+          : winners.length > 1
+          ? `Tied for a +${jumpPct} percentage-point jump from the first half of the year to the second.`
+          : `Jumped +${jumpPct} percentage points from the first half of the year to the second.`,
         isBackup: false,
       });
     }
   }
 
-  // 7. Weekend Champion
+  // 7. Bold Aim (highest finalGoalPct >= 40% among metFinalGoal; ditches on 3+ global tie or if any global leader already won an award)
   {
-    const winner = pickCategoryWinner({
+    const EPS = 1e-9;
+    const boldPool = primaryPool.filter(
+      (m) =>
+        m.goalSummary !== null &&
+        m.goalSummary.metFinalGoal &&
+        m.goalSummary.finalGoalTarget > 0 &&
+        m.goalSummary.finalGoalPct >= 40
+    );
+    if (boldPool.length > 0) {
+      let maxGoalPct = -1;
+      for (const m of boldPool) {
+        if (m.goalSummary!.finalGoalPct > maxGoalPct) {
+          maxGoalPct = m.goalSummary!.finalGoalPct;
+        }
+      }
+      const globalLeaders = boldPool.filter(
+        (m) => Math.abs(m.goalSummary!.finalGoalPct - maxGoalPct) <= EPS
+      );
+      const canAward =
+        globalLeaders.length >= 1 &&
+        globalLeaders.length <= 2 &&
+        globalLeaders.every((m) => !awardsByMember.has(m.memberId));
+      if (canAward) {
+        for (const winner of globalLeaders) {
+          const shortGoal = describeGoalShort(winner.goalSummary!.finalGoal);
+          awardsByMember.set(winner.memberId, {
+            id: 'bold_aim',
+            title: 'Bold Aim',
+            memberId: winner.memberId,
+            memberName: winner.memberName,
+            reason:
+              globalLeaders.length > 1
+                ? `Tied for the group's boldest achieved goal at ${shortGoal}.`
+                : `Set and crushed a ${shortGoal} goal, the boldest target met in the group.`,
+            isBackup: false,
+          });
+        }
+      }
+    }
+  }
+
+  // 8. Weekend Champion (2-way tie OK; 3+ ties break by most weekend sessions with close-margin top-2 check, else ditch)
+  {
+    const leaders = getUnassignedCategoryLeaders({
       candidates: primaryPool,
       getScore: (m) => m.weekendShare,
       passesMinimum: (_m, s) => s >= 0.4,
     });
-    if (winner) {
+    const usedTiebreaker = leaders.length >= 3;
+    const winners = usedTiebreaker
+      ? resolveCloseTopTwo(
+          leaders,
+          [
+            {
+              getValue: (m) => m.weekendWorkouts,
+              higherIsBetter: true,
+              getCloseLimit: (best) => Math.max(2, best * 0.05),
+            },
+          ],
+          'ditch'
+        ).winners
+      : leaders;
+    for (const winner of winners) {
+      const sharePct = Math.round(winner.weekendShare * 100);
       awardsByMember.set(winner.memberId, {
         id: 'weekend_champion',
         title: 'Weekend Champion',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Put ${Math.round(
-          winner.weekendShare * 100
-        )}% of their workouts on Saturdays and Sundays (${winner.weekendWorkouts} weekend sessions).`,
+        reason: usedTiebreaker
+          ? formatTiebreakReason({
+              tieCount: leaders.length,
+              winnerCount: winners.length,
+              soloPhrase: 'logging the most weekend workouts',
+              coWinPhrase: 'most weekend workouts',
+            })
+          : winners.length > 1
+          ? `Tied at ${sharePct}% weekend workout share (${winner.weekendWorkouts} weekend sessions).`
+          : `Put ${sharePct}% of their workouts on Saturdays and Sundays (${winner.weekendWorkouts} weekend sessions).`,
         isBackup: false,
       });
     }
   }
 
-  // 8. Favorite Bestie
+  // 9. Early Finisher (earliest hitDate on final goal >= 30% and !alreadyMetAtSet; 3+ ties break by finalGoalPct then totalWorkouts, else ditch)
   {
-    const winner = pickCategoryWinner({
+    const earlyPool = primaryPool.filter(
+      (m) =>
+        m.goalSummary !== null &&
+        m.goalSummary.metFinalGoal &&
+        !m.goalSummary.alreadyMetAtSet &&
+        m.goalSummary.hitDate !== null &&
+        m.goalSummary.finalGoalPct >= 30
+    );
+    const leaders = getUnassignedCategoryLeaders({
+      candidates: earlyPool,
+      getScore: (m) => -utcMs(m.goalSummary!.hitDate!),
+      passesMinimum: () => true,
+    });
+    let winners = leaders;
+    let tieStepIdx: number | null = null;
+    if (leaders.length >= 3) {
+      const resolved = resolveCloseTopTwo(
+        leaders,
+        [
+          {
+            getValue: (m) => m.goalSummary!.finalGoalPct,
+            higherIsBetter: true,
+            getCloseLimit: (best) => Math.max(2, best * 0.05),
+          },
+          {
+            getValue: (m) => m.totalWorkouts,
+            higherIsBetter: true,
+            getCloseLimit: (best) => Math.max(2, best * 0.05),
+          },
+        ],
+        'ditch'
+      );
+      winners = resolved.winners;
+      tieStepIdx = resolved.stepIndex;
+    }
+    for (const winner of winners) {
+      if (!winner.goalSummary?.hitDate) continue;
+      const hitLabel = formatMonthDay(winner.goalSummary.hitDate);
+      const shortGoal = describeGoalShort(winner.goalSummary.finalGoal);
+      awardsByMember.set(winner.memberId, {
+        id: 'early_finisher',
+        title: 'Early Finisher',
+        memberId: winner.memberId,
+        memberName: winner.memberName,
+        reason:
+          tieStepIdx === 0
+            ? formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'finishing a bigger goal on the same day',
+                coWinPhrase: 'a bigger goal finished on the same day',
+              })
+            : tieStepIdx === 1
+            ? formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'logging more total workouts after finishing',
+                coWinPhrase: 'most total workouts after finishing',
+              })
+            : winners.length > 1
+            ? `Tied for earliest goal finish on ${hitLabel} (${shortGoal} goal).`
+            : `Crossed the finish line on ${hitLabel}, earliest in the group (${shortGoal} goal).`,
+        isBackup: false,
+      });
+    }
+  }
+
+  // 10. Solo Adventurer (2-way tie OK; 3+ ties break by highest solo share with close-margin top-2 check, else ditch)
+  {
+    const leaders = getUnassignedCategoryLeaders({
+      candidates: primaryPool,
+      getScore: (m) => m.soloMissions,
+      passesMinimum: (_m, s) => s >= 5,
+    });
+    const getSoloShare = (m: InternalMemberMetrics) =>
+      m.totalWorkouts > 0 ? m.soloMissions / m.totalWorkouts : 0;
+    const usedTiebreaker = leaders.length >= 3;
+    const winners = usedTiebreaker
+      ? resolveCloseTopTwo(
+          leaders,
+          [
+            {
+              getValue: getSoloShare,
+              higherIsBetter: true,
+              getCloseLimit: () => 0.05,
+            },
+          ],
+          'ditch'
+        ).winners
+      : leaders;
+
+    if (winners.length === 2) {
+      const [first, second] = winners;
+      for (const [winner, coWinner] of [
+        [first, second],
+        [second, first],
+      ] as const) {
+        awardsByMember.set(winner.memberId, {
+          id: 'solo_adventurer',
+          title: 'Solo Adventurer',
+          memberId: winner.memberId,
+          memberName: winner.memberName,
+          reason: usedTiebreaker
+            ? `Won a ${leaders.length}-way tie with ${coWinner.memberName} by co-winning the solo-share tiebreaker. Going solo together.`
+            : `Tied with ${coWinner.memberName} at ${winner.soloMissions} solo days, somehow going solo together.`,
+          isBackup: false,
+        });
+      }
+    } else if (winners.length === 1) {
+      const winner = winners[0];
+      awardsByMember.set(winner.memberId, {
+        id: 'solo_adventurer',
+        title: 'Solo Adventurer',
+        memberId: winner.memberId,
+        memberName: winner.memberName,
+        reason: usedTiebreaker
+          ? formatTiebreakReason({
+              tieCount: leaders.length,
+              winnerCount: winners.length,
+              soloPhrase: 'having the highest share of solo workouts',
+              coWinPhrase: 'highest solo workout share',
+            })
+          : `Logged ${winner.soloMissions} solo workout days when nobody else trained.`,
+        isBackup: false,
+      });
+    }
+  }
+
+  // 9. Favorite Bestie (2-way tie OK; 3+ ties break by most shared workout days with close-margin top-2 check, else ditch)
+  {
+    const leaders = getUnassignedCategoryLeaders({
       candidates: primaryPool,
       getScore: (m) => m.bestiePickedCount,
       passesMinimum: (_m, s) => s >= 3,
     });
-    if (winner) {
+    const usedTiebreaker = leaders.length >= 3;
+    const winners = usedTiebreaker
+      ? resolveCloseTopTwo(
+          leaders,
+          [
+            {
+              getValue: (m) => m.bestiePickedSharedDays,
+              higherIsBetter: true,
+              getCloseLimit: (best) => Math.max(2, best * 0.05),
+            },
+          ],
+          'ditch'
+        ).winners
+      : leaders;
+    for (const winner of winners) {
       awardsByMember.set(winner.memberId, {
         id: 'favorite_bestie',
         title: 'Favorite Bestie',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Matched as workout bestie by ${winner.bestiePickedCount} group members.`,
+        reason: usedTiebreaker
+          ? formatTiebreakReason({
+              tieCount: leaders.length,
+              winnerCount: winners.length,
+              soloPhrase: 'sharing more workout days with their matches',
+              coWinPhrase: 'most shared workout days with their matches',
+            })
+          : winners.length > 1
+          ? `Tied as workout bestie pick for ${winner.bestiePickedCount} group members.`
+          : `Matched as workout bestie by ${winner.bestiePickedCount} group members.`,
         isBackup: false,
       });
     }
   }
 
-  // 9. Master Plan Keeper
+  // 10. Master Plan Keeper (2-way tie OK; 3+ ties break by plannedKeptDays then plannedKeptWeeks with close-margin top-2 check, else ditch)
   {
     const planPool = primaryPool.filter(
       (m) => m.plannedDays >= 20 && m.planFollowThroughRate !== null
     );
-    const winner = pickCategoryWinner({
+    const leaders = getUnassignedCategoryLeaders({
       candidates: planPool,
       getScore: (m) => m.planFollowThroughRate!,
       passesMinimum: (_m, s) => s >= 0.7,
-      tieBreakScore: (m) => m.plannedKeptDays,
     });
-    if (winner && winner.planFollowThroughRate !== null) {
+    let winners = leaders;
+    let tiebreakKind: 'kept_days' | 'kept_weeks' | null = null;
+    if (leaders.length >= 3) {
+      const resolved = resolveCloseTopTwo(
+        leaders,
+        [
+          {
+            getValue: (m) => m.plannedKeptDays,
+            higherIsBetter: true,
+            getCloseLimit: (best) => Math.max(2, best * 0.05),
+          },
+          {
+            getValue: (m) => m.plannedKeptWeeks,
+            higherIsBetter: true,
+            getCloseLimit: (best) => Math.max(2, best * 0.05),
+          },
+        ],
+        'ditch'
+      );
+      winners = resolved.winners;
+      tiebreakKind = resolved.stepIndex === 0 ? 'kept_days' : 'kept_weeks';
+    }
+    for (const winner of winners) {
+      if (winner.planFollowThroughRate === null) continue;
+      const pct = Math.round(winner.planFollowThroughRate * 100);
       awardsByMember.set(winner.memberId, {
         id: 'master_plan_keeper',
         title: 'Master Plan Keeper',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Worked out on ${Math.round(
-          winner.planFollowThroughRate * 100
-        )}% of planned days (${winner.plannedKeptDays} of ${winner.plannedDays}).`,
+        reason:
+          tiebreakKind === 'kept_weeks'
+            ? formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'keeping planned workouts across the most weeks',
+                coWinPhrase: 'keeping plans across the most weeks',
+              })
+            : tiebreakKind === 'kept_days'
+            ? formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'keeping the most planned workouts',
+                coWinPhrase: 'most kept planned workouts',
+              })
+            : winners.length > 1
+            ? `Tied at ${pct}% of planned days (${winner.plannedKeptDays} of ${winner.plannedDays}).`
+            : `Worked out on ${pct}% of planned days (${winner.plannedKeptDays} of ${winner.plannedDays}).`,
         isBackup: false,
       });
     }
   }
 
-  // 10. Real-Time Regular (most timely same-day logs)
+  // 11. Real-Time Regular (2-way tie OK; 3+ ties break by rest-day rate for members with >= 5 logged rest days, else ditch)
   {
-    const winner = pickCategoryWinner({
+    const MIN_REST_DAYS_FOR_TIEBREAK = 5;
+    const leaders = getUnassignedCategoryLeaders({
       candidates: primaryPool,
       getScore: (m) => m.sameDayLogs,
       passesMinimum: (_m, s) => s >= 10,
     });
-    if (winner) {
+    const usedTiebreaker = leaders.length >= 3;
+    let winners = leaders;
+    if (usedTiebreaker) {
+      const eligible = leaders.filter(
+        (m) => m.loggedRestDays >= MIN_REST_DAYS_FOR_TIEBREAK
+      );
+      if (eligible.length === 0) {
+        winners = [];
+      } else if (eligible.length <= 2) {
+        winners = eligible;
+      } else {
+        winners = resolveCloseTopTwo(
+          eligible,
+          [
+            {
+              getValue: (m) => m.sameDayRestRate,
+              higherIsBetter: true,
+              getCloseLimit: () => 0.05,
+            },
+          ],
+          'ditch'
+        ).winners;
+      }
+    }
+    for (const winner of winners) {
       awardsByMember.set(winner.memberId, {
         id: 'real_time_regular',
         title: 'Real-Time Regular',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Logged ${winner.sameDayLogs} days on the very day they happened.`,
+        reason: usedTiebreaker
+          ? formatTiebreakReason({
+              tieCount: leaders.length,
+              winnerCount: winners.length,
+              soloPhrase: 'being the more consistent logger specifically on rest-days',
+              coWinPhrase: 'on-time logging specifically on rest-days',
+            })
+          : winners.length > 1
+          ? `Tied at ${winner.sameDayLogs} days logged on the very day they happened.`
+          : `Logged ${winner.sameDayLogs} days on the very day they happened.`,
         isBackup: false,
       });
     }
   }
 
-  // 11. Goal Shapeshifter
+  // 14. Year-Rounder (highest % of tracked weeks with >=1 workout, min >=12 tracked weeks & >=85%; 3+ ties break by >=2/wk, >=3/wk, then total active weeks)
   {
-    const winner = pickCategoryWinner({
-      candidates: primaryPool,
-      getScore: (m) => m.collapsedGoalChanges,
-      passesMinimum: (_m, s) => s >= 3,
+    const yearRoundPool = primaryPool.filter((m) => m.trackedWeeksCount >= 12);
+    const getWeek1Pct = (m: InternalMemberMetrics) =>
+      m.trackedWeeksCount > 0 ? m.activeWeeks1Plus / m.trackedWeeksCount : 0;
+    const leaders = getUnassignedCategoryLeaders({
+      candidates: yearRoundPool,
+      getScore: getWeek1Pct,
+      passesMinimum: (_m, s) => s >= 0.85,
     });
-    if (winner) {
+    let winners = leaders;
+    let tieStepIdx: number | null = null;
+    if (leaders.length >= 3) {
+      const resolved = resolveCloseTopTwo(
+        leaders,
+        [
+          {
+            getValue: (m) =>
+              m.trackedWeeksCount > 0 ? m.activeWeeks2Plus / m.trackedWeeksCount : 0,
+            higherIsBetter: true,
+            getCloseLimit: () => 0.05,
+          },
+          {
+            getValue: (m) =>
+              m.trackedWeeksCount > 0 ? m.activeWeeks3Plus / m.trackedWeeksCount : 0,
+            higherIsBetter: true,
+            getCloseLimit: () => 0.05,
+          },
+          {
+            getValue: (m) => m.activeWeeks1Plus,
+            higherIsBetter: true,
+            getCloseLimit: (best) => Math.max(2, best * 0.05),
+          },
+        ],
+        'ditch'
+      );
+      winners = resolved.winners;
+      tieStepIdx = resolved.stepIndex;
+    }
+    for (const winner of winners) {
+      const activePct = Math.round(getWeek1Pct(winner) * 100);
       awardsByMember.set(winner.memberId, {
-        id: 'goal_shapeshifter',
-        title: 'Goal Shapeshifter',
+        id: 'year_rounder',
+        title: 'Year-Rounder',
         memberId: winner.memberId,
         memberName: winner.memberName,
-        reason: `Recalibrated their goal ${winner.collapsedGoalChanges} times over the year.`,
+        reason:
+          tieStepIdx === 0
+            ? formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'logging 2+ workouts in more weeks',
+                coWinPhrase: 'more weeks with 2+ workouts',
+              })
+            : tieStepIdx === 1
+            ? formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'logging 3+ workouts in more weeks',
+                coWinPhrase: 'more weeks with 3+ workouts',
+              })
+            : tieStepIdx === 2
+            ? formatTiebreakReason({
+                tieCount: leaders.length,
+                winnerCount: winners.length,
+                soloPhrase: 'staying active across more total weeks',
+                coWinPhrase: 'more total active weeks',
+              })
+            : winners.length > 1
+            ? `Tied by staying active across ${winner.activeWeeks1Plus} of ${winner.trackedWeeksCount} tracked weeks (${activePct}%).`
+            : `Showed up in ${winner.activeWeeks1Plus} of ${winner.trackedWeeksCount} tracked weeks (${activePct}%).`,
         isBackup: false,
       });
     }
@@ -1553,61 +2356,76 @@ export function computeYearWrapped({
     Array.from(awardsByMember.values()).map((a) => a.title)
   );
   const assignBackupAward = (m: InternalMemberMetrics): WrappedAward => {
-    // Try weekdays ordered by workout % (using tracked weekdays for this member)
+    // Compare tracked weekday rates vs tracked month rates together so each member gets their strongest unused slot
     const dowBuckets = new Map<number, { worked: number; total: number }>();
+    const monthBuckets = new Map<number, { worked: number; total: number }>();
     const startTrack = m.firstLogDate ?? yearStart;
     for (const d of allDates) {
       if (d < startTrack || m.excludedPausedSet.has(d)) continue;
       const dow = new Date(utcMs(d)).getUTCDay();
-      const entry = dowBuckets.get(dow) ?? { worked: 0, total: 0 };
-      entry.total += 1;
-      if (m.workedOutSet.has(d)) entry.worked += 1;
-      dowBuckets.set(dow, entry);
-    }
-    const rankedWeekdays = Array.from(dowBuckets.entries())
-      .filter(([, v]) => v.total > 0)
-      .map(([dow, v]) => ({
-        name: WEEKDAY_NAMES[dow],
-        pct: Math.round((v.worked / v.total) * 100),
-        rate: v.worked / v.total,
-      }))
-      .sort((a, b) => b.rate - a.rate);
+      const dowEntry = dowBuckets.get(dow) ?? { worked: 0, total: 0 };
+      dowEntry.total += 1;
+      if (m.workedOutSet.has(d)) dowEntry.worked += 1;
+      dowBuckets.set(dow, dowEntry);
 
-    for (const wd of rankedWeekdays) {
-      const candidate = `${wd.name} Specialist`;
-      if (!usedBackupTitles.has(candidate)) {
-        usedBackupTitles.add(candidate);
+      const monthIdx = parseDateParts(d).month - 1;
+      const monthEntry = monthBuckets.get(monthIdx) ?? { worked: 0, total: 0 };
+      monthEntry.total += 1;
+      if (m.workedOutSet.has(d)) monthEntry.worked += 1;
+      monthBuckets.set(monthIdx, monthEntry);
+    }
+
+    const candidates: Array<{
+      id: 'weekday_specialist' | 'month_mvp';
+      title: string;
+      rate: number;
+      worked: number;
+      reason: string;
+    }> = [];
+
+    for (const [dow, v] of dowBuckets.entries()) {
+      if (v.total <= 0) continue;
+      const name = WEEKDAY_NAMES[dow];
+      const rate = v.worked / v.total;
+      const pct = Math.round(rate * 100);
+      candidates.push({
+        id: 'weekday_specialist',
+        title: `${name} Specialist`,
+        rate,
+        worked: v.worked,
+        reason: `Showed up ${pct}% of ${name}s, a standout day in their routine.`,
+      });
+    }
+
+    for (const [monthIdx, v] of monthBuckets.entries()) {
+      if (v.total <= 0 || monthIdx > endMonthIndex) continue;
+      const name = MONTH_NAMES[monthIdx];
+      const rate = v.worked / v.total;
+      const pct = Math.round(rate * 100);
+      candidates.push({
+        id: 'month_mvp',
+        title: `${name} MVP`,
+        rate,
+        worked: v.worked,
+        reason: `Showed up ${pct}% of ${name} (${v.worked} workout${v.worked === 1 ? '' : 's'}).`,
+      });
+    }
+
+    candidates.sort((a, b) => {
+      if (Math.abs(b.rate - a.rate) > 1e-9) return b.rate - a.rate;
+      if (b.worked !== a.worked) return b.worked - a.worked;
+      return a.title.localeCompare(b.title);
+    });
+
+    for (const candidate of candidates) {
+      if (!usedBackupTitles.has(candidate.title)) {
+        usedBackupTitles.add(candidate.title);
         return {
-          id: 'weekday_specialist',
-          title: candidate,
+          id: candidate.id,
+          title: candidate.title,
           memberId: m.memberId,
           memberName: m.memberName,
-          reason: `Showed up ${wd.pct}% of ${wd.name}s, a standout day in their routine.`,
-          isBackup: true,
-        };
-      }
-    }
-
-    // Try months ordered by workout days
-    const monthBuckets = new Array<number>(12).fill(0);
-    for (const d of m.workedOutDatesSorted) {
-      monthBuckets[parseDateParts(d).month - 1] += 1;
-    }
-    const rankedMonths = monthBuckets
-      .map((count, idx) => ({ name: MONTH_NAMES[idx], count }))
-      .filter((_, idx) => idx <= endMonthIndex)
-      .sort((a, b) => b.count - a.count);
-
-    for (const mo of rankedMonths) {
-      const candidate = `${mo.name} MVP`;
-      if (!usedBackupTitles.has(candidate)) {
-        usedBackupTitles.add(candidate);
-        return {
-          id: 'month_mvp',
-          title: candidate,
-          memberId: m.memberId,
-          memberName: m.memberName,
-          reason: `Logged ${mo.count} workouts in ${mo.name}.`,
+          reason: candidate.reason,
           isBackup: true,
         };
       }
@@ -1681,7 +2499,7 @@ export function computeYearWrapped({
         workoutPct: m.workoutPctRounded,
         avgPerWeek: Math.round(m.avgPerWeek * 10) / 10,
         weekendShare: Math.round(m.weekendShare * 100),
-        weeklyStdDev: Math.round(m.weeklyStdDev * 100) / 100,
+        weeklyStdDev: Math.round(m.weeklyStdDev * 1000) / 1000,
         streak4PlusWorkouts: m.streak4PlusWorkouts,
         comebacks7Plus5In14: m.comebacks7Plus5In14,
         longestBreakDays: m.longestBreakDays,

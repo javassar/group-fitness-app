@@ -62,10 +62,18 @@ export function PersonalityDoodle({
       return <StreakerDoodle />;
     case 'weekend_warrior':
       return <WeekendWarriorDoodle />;
+    case 'weekday_grinder':
+      return <WeekdayGrinderDoodle />;
     case 'metronome':
       return <MetronomeDoodle />;
     case 'comeback_kid':
       return <ComebackKidDoodle />;
+    case 'wave_rider':
+      return <WaveRiderDoodle />;
+    case 'late_bloomer':
+      return <LateBloomerDoodle />;
+    case 'lone_wolf':
+      return <LoneWolfDoodle />;
     case 'just_getting_started':
       return <GettingStartedDoodle />;
     case 'all_rounder':
@@ -81,6 +89,10 @@ export function AwardDoodle({ awardId }: { awardId: string }) {
       return <MetronomeDoodle />;
     case 'best_comeback':
       return <ComebackKidDoodle />;
+    case 'bold_aim':
+      return <BoldAimDoodle />;
+    case 'early_finisher':
+      return <EarlyFinisherDoodle />;
     case 'solo_adventurer':
       return <SoloAdventurerDoodle />;
     case 'goal_crusher':
@@ -95,8 +107,8 @@ export function AwardDoodle({ awardId }: { awardId: string }) {
       return <FavoriteBestieDoodle />;
     case 'master_plan_keeper':
       return <PlanKeeperDoodle />;
-    case 'goal_shapeshifter':
-      return <ShapeshifterDoodle />;
+    case 'year_rounder':
+      return <YearRounderDoodle />;
     case 'special_guest':
       return <SpecialGuestDoodle />;
     case 'real_time_regular':
@@ -265,27 +277,55 @@ function ComebackKidDoodle({ className = '' }: DoodleProps) {
   );
 }
 
-/* Sprout & starting runner for Just Getting Started */
+/* Striking a match into a glowing flame for Just Getting Started */
 function GettingStartedDoodle({ className = '' }: DoodleProps) {
   return (
-    <div className={`wrapped-doodle-stage ${className}`}>
-      <svg viewBox="0 0 140 105" className="wrapped-doodle-svg" aria-hidden="true">
-        <line x1="28" y1="90" x2="112" y2="90" className="doodle-stroke-muted" strokeWidth="2" />
-        <g className="doodle-anim-sprout">
-          <path d="M70 90 L70 46" className="doodle-stroke-gold" strokeWidth="2.6" />
-          <path
-            d="M70 62 C52 58, 46 42, 66 44"
-            fill="none"
-            className="doodle-stroke"
-            strokeWidth="2.3"
-          />
-          <path
-            d="M70 52 C88 46, 94 30, 74 34"
-            fill="none"
-            className="doodle-stroke"
-            strokeWidth="2.3"
-          />
-          <circle cx="70" cy="24" r="4.5" className="doodle-fill-gold" />
+    <div className={`wrapped-doodle-stage is-wide ${className}`}>
+      <svg
+        viewBox="0 0 180 100"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {/* Matchbox striker strip */}
+        <rect
+          x="52"
+          y="76"
+          width="76"
+          height="10"
+          rx="3"
+          fill="none"
+          className="doodle-stroke-muted"
+          strokeWidth="1.9"
+        />
+        <line x1="62" y1="81" x2="72" y2="81" className="doodle-stroke-muted" strokeWidth="1.5" />
+        <line x1="80" y1="81" x2="90" y2="81" className="doodle-stroke-muted" strokeWidth="1.5" />
+        <line x1="98" y1="81" x2="108" y2="81" className="doodle-stroke-muted" strokeWidth="1.5" />
+
+        {/* Ignition strike sparks above the strip */}
+        <g className="doodle-anim-match-sparks">
+          <line x1="112" y1="67" x2="105" y2="61" className="doodle-stroke-gold" strokeWidth="1.9" />
+          <line x1="119" y1="65" x2="120" y2="57" className="doodle-stroke-gold" strokeWidth="1.9" />
+          <line x1="126" y1="68" x2="133" y2="62" className="doodle-stroke-gold" strokeWidth="1.9" />
+        </g>
+
+        {/* Matchstick + match head + dancing flame */}
+        <g className="doodle-anim-match">
+          <g className="doodle-anim-match-flame">
+            <path
+              d="M116 14 C121 21, 125 27, 125 32.5 C125 37.5, 121 41, 116 41 C111 41, 107 37.5, 107 32.5 C107 27, 111 21, 116 14 Z"
+              className="doodle-fill-gold"
+            />
+            <path
+              d="M116 23 C118.6 27, 120.2 30.5, 120.2 33.5 C120.2 36.2, 118.4 38, 116 38 C113.6 38, 111.8 36.2, 111.8 33.5 C111.8 30.5, 113.4 27, 116 23 Z"
+              fill="#FFFFFF"
+              fillOpacity="0.72"
+            />
+          </g>
+          <line x1="68" y1="68" x2="112" y2="42" className="doodle-stroke" strokeWidth="2.8" />
+          <circle cx="116" cy="40" r="4.6" className="doodle-fill-gold" />
+          <circle cx="116" cy="40" r="4.6" fill="none" className="doodle-stroke" strokeWidth="1.5" />
         </g>
       </svg>
     </div>
@@ -700,34 +740,6 @@ function PlanKeeperDoodle({ className = '' }: DoodleProps) {
   );
 }
 
-/* Morphing / juggling concentric target rings */
-function ShapeshifterDoodle({ className = '' }: DoodleProps) {
-  return (
-    <div className={`wrapped-doodle-stage ${className}`}>
-      <svg viewBox="0 0 140 108" className="wrapped-doodle-svg" aria-hidden="true">
-        <circle
-          cx="70"
-          cy="54"
-          r="34"
-          fill="none"
-          className="doodle-stroke-muted doodle-anim-ring-outer"
-          strokeWidth="2"
-          strokeDasharray="8 5"
-        />
-        <circle
-          cx="70"
-          cy="54"
-          r="22"
-          fill="none"
-          className="doodle-stroke doodle-anim-ring-mid"
-          strokeWidth="2.4"
-        />
-        <circle cx="70" cy="54" r="9" className="doodle-fill-gold doodle-anim-sprout" />
-      </svg>
-    </div>
-  );
-}
-
 /* Spotlight beam sweeping across a waving figure */
 function SpecialGuestDoodle({ className = '' }: DoodleProps) {
   return (
@@ -818,6 +830,236 @@ function TrackStarDoodle({ className = '' }: DoodleProps) {
           d="M142 14 L145.6 23.4 L155 27 L145.6 30.6 L142 40 L138.4 30.6 L129 27 L138.4 23.4 Z"
           className="doodle-fill-gold doodle-anim-track-star"
         />
+      </svg>
+    </div>
+  );
+}
+
+/* Rolling ocean waves & cresting rider for Wave Rider */
+function WaveRiderDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage is-wide ${className}`}>
+      <svg
+        viewBox="0 0 180 100"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M14 76 Q 38 62, 62 74 T 110 74 T 166 72"
+          fill="none"
+          className="doodle-stroke-muted"
+          strokeWidth="2"
+        />
+        <g className="doodle-anim-surf">
+          <path
+            d="M18 58 Q 48 34, 78 54 T 138 52 Q 154 44, 166 52"
+            fill="none"
+            className="doodle-stroke-gold"
+            strokeWidth="2.8"
+          />
+          <circle cx="88" cy="24" r="5.5" fill="none" className="doodle-stroke" strokeWidth="2.1" />
+          <path d="M86 30 L82 43 M74 37 L98 35 M72 47 L96 42" className="doodle-stroke" strokeWidth="2.1" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/* Five glowing Mon-Fri rhythm pillars for Weekday Grinder */
+function WeekdayGrinderDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage is-wide ${className}`}>
+      <svg
+        viewBox="0 0 180 100"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <line x1="16" y1="84" x2="164" y2="84" className="doodle-stroke-muted" strokeWidth="1.8" />
+        {/* Sun & Sat rest dashes */}
+        <line x1="22" y1="78" x2="32" y2="78" className="doodle-stroke-muted" strokeWidth="2.2" />
+        <line x1="148" y1="78" x2="158" y2="78" className="doodle-stroke-muted" strokeWidth="2.2" />
+        {/* Mon-Fri active bars */}
+        <g className="doodle-anim-bars">
+          <rect x="42" y="42" width="11" height="36" rx="4" fill="none" className="doodle-stroke-gold" strokeWidth="2.2" />
+          <rect x="63" y="30" width="11" height="48" rx="4" fill="none" className="doodle-stroke" strokeWidth="2.2" />
+          <rect x="84" y="24" width="11" height="54" rx="4" fill="none" className="doodle-stroke-gold" strokeWidth="2.4" />
+          <rect x="105" y="34" width="11" height="44" rx="4" fill="none" className="doodle-stroke" strokeWidth="2.2" />
+          <rect x="126" y="38" width="11" height="40" rx="4" fill="none" className="doodle-stroke-gold" strokeWidth="2.2" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/* Radiant unfolding blossom for Late Bloomer */
+function LateBloomerDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage ${className}`}>
+      <svg
+        viewBox="0 0 140 108"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M70 94 Q 68 74, 70 52" fill="none" className="doodle-stroke-gold" strokeWidth="2.4" />
+        <path d="M70 76 C 54 74, 52 62, 66 64" fill="none" className="doodle-stroke-muted" strokeWidth="2" />
+        <g className="doodle-anim-bloom">
+          <ellipse cx="70" cy="26" rx="6.5" ry="13" fill="none" className="doodle-stroke-gold" strokeWidth="2.1" />
+          <ellipse cx="70" cy="26" rx="6.5" ry="13" transform="rotate(60 70 42)" fill="none" className="doodle-stroke" strokeWidth="2" />
+          <ellipse cx="70" cy="26" rx="6.5" ry="13" transform="rotate(-60 70 42)" fill="none" className="doodle-stroke" strokeWidth="2" />
+          <ellipse cx="70" cy="26" rx="6.5" ry="13" transform="rotate(120 70 42)" fill="none" className="doodle-stroke-gold" strokeWidth="1.9" />
+          <ellipse cx="70" cy="26" rx="6.5" ry="13" transform="rotate(-120 70 42)" fill="none" className="doodle-stroke-gold" strokeWidth="1.9" />
+          <circle cx="70" cy="42" r="5.5" className="doodle-fill-gold" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/* Lone mountain peak & crescent moon for Lone Wolf */
+function LoneWolfDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage is-wide ${className}`}>
+      <svg
+        viewBox="0 0 180 100"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {/* Mountain ridge */}
+        <polyline
+          points="16,86 58,44 82,64 114,32 164,86"
+          fill="none"
+          className="doodle-stroke"
+          strokeWidth="2.3"
+        />
+        <polyline
+          points="100,47 114,32 128,48"
+          fill="none"
+          className="doodle-stroke-gold"
+          strokeWidth="2.2"
+        />
+        {/* Crescent moon & twinkle */}
+        <path
+          d="M42 20 A11 11 0 1 0 56 33 A8.5 8.5 0 1 1 42 20 Z"
+          className="doodle-fill-gold doodle-anim-spark"
+          style={{ transformOrigin: '48px 26px' }}
+        />
+        <circle
+          cx="144"
+          cy="24"
+          r="2.2"
+          className="doodle-fill-gold doodle-anim-dot-pop"
+          style={{ transformOrigin: '144px 24px' }}
+        />
+      </svg>
+    </div>
+  );
+}
+
+/* Concentric bullseye + flying arrow for Bold Aim */
+function BoldAimDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage is-wide ${className}`}>
+      <svg
+        viewBox="0 0 180 100"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="128" cy="52" r="28" fill="none" className="doodle-stroke" strokeWidth="2.1" />
+        <circle cx="128" cy="52" r="18" fill="none" className="doodle-stroke-gold" strokeWidth="2" />
+        <circle cx="128" cy="52" r="7.5" className="doodle-fill-gold" />
+        {/* Impact sparks */}
+        <g className="doodle-anim-target-hit">
+          <line x1="128" y1="16" x2="128" y2="10" className="doodle-stroke-gold" strokeWidth="2" />
+          <line x1="158" y1="30" x2="164" y2="25" className="doodle-stroke-gold" strokeWidth="2" />
+          <line x1="158" y1="74" x2="164" y2="79" className="doodle-stroke-gold" strokeWidth="2" />
+        </g>
+        {/* Flying arrow */}
+        <g className="doodle-anim-arrow">
+          <line x1="30" y1="52" x2="124" y2="52" className="doodle-stroke" strokeWidth="2.6" />
+          <polyline points="114,45 125,52 114,59" fill="none" className="doodle-stroke-gold" strokeWidth="2.4" />
+          <polyline points="24,46 34,52 24,58" fill="none" className="doodle-stroke-gold" strokeWidth="2" />
+          <polyline points="32,46 42,52 32,58" fill="none" className="doodle-stroke" strokeWidth="1.9" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/* Early bird plucking a tiny worm for Early Finisher */
+function EarlyFinisherDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage is-wide ${className}`}>
+      <svg
+        viewBox="0 0 180 100"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <line x1="20" y1="84" x2="160" y2="84" className="doodle-stroke-muted" strokeWidth="2" />
+        {/* Tiny wriggling gold worm on the ground */}
+        <path
+          d="M114 82 Q 120 75, 126 82 T 138 80"
+          fill="none"
+          className="doodle-stroke-gold doodle-anim-worm"
+          strokeWidth="2.5"
+        />
+        {/* Early bird hopping & dipping beak */}
+        <g className="doodle-anim-bird">
+          {/* Tail & body */}
+          <path
+            d="M46 52 L34 45 L42 57 C 46 68, 66 72, 82 64 C 90 60, 92 48, 86 42 C 78 36, 56 40, 46 52 Z"
+            fill="none"
+            className="doodle-stroke"
+            strokeWidth="2.3"
+          />
+          {/* Wing */}
+          <path d="M56 54 Q 68 48, 76 58" fill="none" className="doodle-stroke-gold" strokeWidth="2" />
+          {/* Eye */}
+          <circle cx="80" cy="46" r="1.8" className="doodle-fill-gold" />
+          {/* Beak reaching toward worm */}
+          <polyline points="88,46 104,54 88,52" fill="none" className="doodle-stroke-gold" strokeWidth="2.2" />
+          {/* Legs */}
+          <line x1="64" y1="68" x2="62" y2="84" className="doodle-stroke" strokeWidth="2" />
+          <line x1="73" y1="67" x2="75" y2="84" className="doodle-stroke" strokeWidth="2" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/* 52-tick full circle orbit ring for Year-Rounder */
+function YearRounderDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage ${className}`}>
+      <svg
+        viewBox="0 0 140 108"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="70" cy="54" r="34" fill="none" className="doodle-stroke-muted" strokeWidth="1.8" strokeDasharray="3 5" />
+        <circle cx="70" cy="54" r="24" fill="none" className="doodle-stroke-gold" strokeWidth="2.1" />
+        {/* 4 seasonal cardinal ticks */}
+        <line x1="70" y1="14" x2="70" y2="21" className="doodle-stroke-gold" strokeWidth="2.3" />
+        <line x1="110" y1="54" x2="103" y2="54" className="doodle-stroke-gold" strokeWidth="2.3" />
+        <line x1="70" y1="94" x2="70" y2="87" className="doodle-stroke-gold" strokeWidth="2.3" />
+        <line x1="30" y1="54" x2="37" y2="54" className="doodle-stroke-gold" strokeWidth="2.3" />
+        {/* Continuous 360-degree orbiting dot */}
+        <g className="doodle-anim-year-orbit">
+          <circle cx="70" cy="20" r="4.8" className="doodle-fill-gold" />
+        </g>
       </svg>
     </div>
   );
@@ -930,5 +1172,123 @@ export function NoteEmblem({ className = '' }: DoodleProps) {
         className="doodle-fill-gold"
       />
     </svg>
+  );
+}
+
+const GALLERY_PERSONALITIES: ReadonlyArray<{ id: PersonalityId; label: string }> = [
+  { id: 'metronome', label: 'Metronome' },
+  { id: 'streaker', label: 'Streaker' },
+  { id: 'comeback_kid', label: 'Comeback Kid' },
+  { id: 'wave_rider', label: 'Wave Rider' },
+  { id: 'weekday_grinder', label: 'Weekday Grinder' },
+  { id: 'weekend_warrior', label: 'Weekend Warrior' },
+  { id: 'late_bloomer', label: 'Late Bloomer' },
+  { id: 'lone_wolf', label: 'Lone Wolf' },
+  { id: 'just_getting_started', label: 'Just Getting Started' },
+  { id: 'all_rounder', label: 'All-Rounder' },
+];
+
+const GALLERY_AWARDS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: 'most_ripped', label: 'Most Ripped' },
+  { id: 'most_consistent', label: 'Most Consistent' },
+  { id: 'best_comeback', label: 'Comeback Master' },
+  { id: 'goal_crusher', label: 'Goal Crusher' },
+  { id: 'track_star', label: 'Track Star' },
+  { id: 'on_the_rise', label: 'On the Rise' },
+  { id: 'bold_aim', label: 'Bold Aim' },
+  { id: 'weekend_champion', label: 'Weekend Champion' },
+  { id: 'early_finisher', label: 'Early Finisher' },
+  { id: 'solo_adventurer', label: 'Solo Adventurer' },
+  { id: 'favorite_bestie', label: 'Favorite Bestie' },
+  { id: 'master_plan_keeper', label: 'Master Plan Keeper' },
+  { id: 'real_time_regular', label: 'Real-Time Regular' },
+  { id: 'year_rounder', label: 'Year-Rounder' },
+  { id: 'special_guest', label: 'Special Guest' },
+  { id: 'weekday_specialist', label: 'Backup (Calendar)' },
+];
+
+/** Developer-only gallery displaying every Personality, Award, and Emblem doodle side by side. */
+export function WrappedDoodleGallery({
+  embedded = false,
+  onClose,
+}: {
+  embedded?: boolean;
+  onClose?: () => void;
+}) {
+  return (
+    <div className={`doodle-gallery-root ${embedded ? 'is-embedded' : 'is-standalone'}`}>
+      {!embedded && (
+        <div className="doodle-gallery-topbar">
+          <div>
+            <h1 className="doodle-gallery-title">Wrapped Animations Gallery</h1>
+            <p className="doodle-gallery-sub">
+              Dev preview of all 10 Personality doodles, 16 Award doodles, and UI emblems.
+            </p>
+          </div>
+          {onClose && (
+            <button type="button" className="doodle-gallery-back" onClick={onClose}>
+              Back to app
+            </button>
+          )}
+        </div>
+      )}
+
+      <section className="doodle-gallery-section">
+        <h3 className="doodle-gallery-heading">Workout Personalities ({GALLERY_PERSONALITIES.length})</h3>
+        <div className="doodle-gallery-grid">
+          {GALLERY_PERSONALITIES.map((item) => (
+            <div key={item.id} className="doodle-gallery-card">
+              <div className="doodle-gallery-stage">
+                <PersonalityDoodle personalityId={item.id} />
+              </div>
+              <span className="doodle-gallery-label">{item.label}</span>
+              <code className="doodle-gallery-id">{item.id}</code>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="doodle-gallery-section">
+        <h3 className="doodle-gallery-heading">Group &amp; Backup Awards ({GALLERY_AWARDS.length})</h3>
+        <div className="doodle-gallery-grid">
+          {GALLERY_AWARDS.map((item) => (
+            <div key={item.id} className="doodle-gallery-card">
+              <div className="doodle-gallery-stage">
+                <AwardDoodle awardId={item.id} />
+              </div>
+              <span className="doodle-gallery-label">{item.label}</span>
+              <code className="doodle-gallery-id">{item.id}</code>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="doodle-gallery-section">
+        <h3 className="doodle-gallery-heading">Wrapped Emblems (3)</h3>
+        <div className="doodle-gallery-grid">
+          <div className="doodle-gallery-card">
+            <div className="doodle-gallery-stage">
+              <CoverEmblem />
+            </div>
+            <span className="doodle-gallery-label">Cover Emblem</span>
+            <code className="doodle-gallery-id">CoverEmblem</code>
+          </div>
+          <div className="doodle-gallery-card">
+            <div className="doodle-gallery-stage">
+              <NoteEmblem />
+            </div>
+            <span className="doodle-gallery-label">Note Emblem</span>
+            <code className="doodle-gallery-id">NoteEmblem</code>
+          </div>
+          <div className="doodle-gallery-card">
+            <div className="doodle-gallery-stage">
+              <FlameSparkIcon />
+            </div>
+            <span className="doodle-gallery-label">Flame Spark</span>
+            <code className="doodle-gallery-id">FlameSparkIcon</code>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

@@ -65,6 +65,7 @@ import {
   getUnfeasibleGoalDismissal,
   getWrappedAutoOpened,
   getWrappedDismissedFromToday,
+  isDoodleGalleryQueryParam,
   isUnfeasibleGoalDismissedOnDate,
   isWrappedPreviewQueryParam,
   resolveEffectiveTheme,
@@ -85,6 +86,7 @@ import {
 import { computeYearWrapped } from './lib/wrapped';
 import { applyTheme, type HolidayOffer, type ThemeId } from './lib/themes';
 import { WrappedModal } from './components/WrappedModal';
+import { WrappedDoodleGallery } from './components/WrappedDoodles';
 import { PasscodeScreen } from './screens/PasscodeScreen';
 import { NamePickerScreen } from './screens/NamePickerScreen';
 import { GoalSetupScreen } from './screens/GoalSetupScreen';
@@ -1017,6 +1019,24 @@ export function App() {
       )}
     </div>
   ) : null;
+
+  const [showDoodleGallery, setShowDoodleGallery] = useState(() =>
+    isDoodleGalleryQueryParam()
+  );
+
+  // If developer gallery (?doodleGallery=1) is requested, show all Wrapped animations immediately
+  if (showDoodleGallery) {
+    return (
+      <WrappedDoodleGallery
+        onClose={() => {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('doodleGallery');
+          window.history.replaceState({}, '', url.toString());
+          setShowDoodleGallery(false);
+        }}
+      />
+    );
+  }
 
   // If no passcode stored and not in demo mode, show Passcode screen
   if (!effectivePasscode) {

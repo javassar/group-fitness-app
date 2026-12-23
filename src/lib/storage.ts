@@ -538,3 +538,14 @@ export function isWrappedPreviewQueryParam(
     return false;
   }
 }
+
+export function isDoodleGalleryQueryParam(
+  search: string = typeof window !== 'undefined' ? window.location.search : ''
+): boolean {
+  try {
+    const params = new URLSearchParams(search);
+    return params.get('doodleGallery') === '1';
+  } catch {
+    return false;
+  }
+}

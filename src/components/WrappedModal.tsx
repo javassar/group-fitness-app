@@ -32,6 +32,7 @@ import {
   FloatingKettlebell,
   NoteEmblem,
   PersonalityDoodle,
+  WrappedDoodleGallery,
 } from './WrappedDoodles';
 
 interface WrappedModalProps {
@@ -1038,6 +1039,7 @@ export function WrappedModal({
 
   const [slideIndex, setSlideIndex] = useState(0);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [diagTab, setDiagTab] = useState<'numbers' | 'animations'>('numbers');
 
   const hasRhythmFlipSide = !summary.isMonthSteady || !summary.isWeekdaySteady;
 
@@ -2125,78 +2127,112 @@ export function WrappedModal({
         >
           <div className="wrapped-diag-card">
             <div className="wrapped-diag-header">
-              <h2>{summary.year} Rules &amp; Member Numbers</h2>
-              <button
-                type="button"
-                className="wrapped-close-btn"
-                onClick={() => setShowDiagnostics(false)}
-                aria-label="Close table"
-              >
-                <XIcon size={18} />
-              </button>
+              <h2>
+                {diagTab === 'animations'
+                  ? 'Wrapped Animations Gallery'
+                  : `${summary.year} Rules & Member Numbers`}
+              </h2>
+              <div className="wrapped-diag-header-actions">
+                <div className="wrapped-diag-tabs" role="tablist" aria-label="Preview view">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={diagTab === 'numbers'}
+                    className={`wrapped-diag-tab ${diagTab === 'numbers' ? 'is-active' : ''}`}
+                    onClick={() => setDiagTab('numbers')}
+                  >
+                    Numbers
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={diagTab === 'animations'}
+                    className={`wrapped-diag-tab ${diagTab === 'animations' ? 'is-active' : ''}`}
+                    onClick={() => setDiagTab('animations')}
+                  >
+                    Animations
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="wrapped-close-btn"
+                  onClick={() => setShowDiagnostics(false)}
+                  aria-label="Close table"
+                >
+                  <XIcon size={18} />
+                </button>
+              </div>
             </div>
-            <p className="wrapped-diag-sub">
-              Read-only breakdown of each active member&apos;s metrics, Personality,
-              and Award.
-            </p>
-            <div className="wrapped-diag-table-wrap">
-              <table className="wrapped-diag-table">
-                <thead>
-                  <tr>
-                    <th>Member</th>
-                    <th>Workouts</th>
-                    <th>Active %</th>
-                    <th>Wknd %</th>
-                    <th>Wk SD</th>
-                    <th>4+ Run</th>
-                    <th>CBacks</th>
-                    <th>Longest Brk</th>
-                    <th>Solo</th>
-                    <th>Goal %</th>
-                    <th>H1→H2</th>
-                    <th>Bestie Picks</th>
-                    <th>Same-Day</th>
-                    <th>Plan Kept</th>
-                    <th>Goal Δ</th>
-                    <th>Personality</th>
-                    <th>Award</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.diagnostics.map((d) => (
-                    <tr key={d.memberId}>
-                      <td>{d.memberName}</td>
-                      <td>{d.totalWorkouts}</td>
-                      <td>{d.workoutPct}%</td>
-                      <td>{d.weekendShare}%</td>
-                      <td>{d.weeklyStdDev}</td>
-                      <td>{d.streak4PlusWorkouts}</td>
-                      <td>{d.comebacks7Plus5In14}</td>
-                      <td>
-                        {d.longestBreakDays}d ({d.bestComebackWorkouts}w)
-                      </td>
-                      <td>{d.soloMissions}</td>
-                      <td>{d.goalRatio !== null ? `${d.goalRatio}%` : '—'}</td>
-                      <td>
-                        {d.h1ToH2Delta !== null
-                          ? `${d.h1ToH2Delta >= 0 ? '+' : ''}${d.h1ToH2Delta}pt`
-                          : '—'}
-                      </td>
-                      <td>{d.bestiePickedCount}</td>
-                      <td>{d.sameDayLogs}</td>
-                      <td>
-                        {d.planFollowThroughPct !== null
-                          ? `${d.planFollowThroughPct}% (${d.plannedKeptDays}/${d.plannedDays})`
-                          : '—'}
-                      </td>
-                      <td>{d.collapsedGoalChanges}</td>
-                      <td>{d.personalityTitle}</td>
-                      <td title={d.awardReason}>{d.awardTitle}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {diagTab === 'animations' ? (
+              <div className="wrapped-diag-table-wrap">
+                <WrappedDoodleGallery embedded />
+              </div>
+            ) : (
+              <>
+                <p className="wrapped-diag-sub">
+                  Read-only breakdown of each active member&apos;s metrics, Personality,
+                  and Award.
+                </p>
+                <div className="wrapped-diag-table-wrap">
+                  <table className="wrapped-diag-table">
+                    <thead>
+                      <tr>
+                        <th>Member</th>
+                        <th>Workouts</th>
+                        <th>Active %</th>
+                        <th>Wknd %</th>
+                        <th>Wk SD</th>
+                        <th>4+ Run</th>
+                        <th>CBacks</th>
+                        <th>Longest Brk</th>
+                        <th>Solo</th>
+                        <th>Goal %</th>
+                        <th>H1→H2</th>
+                        <th>Bestie Picks</th>
+                        <th>Same-Day</th>
+                        <th>Plan Kept</th>
+                        <th>Goal Δ</th>
+                        <th>Personality</th>
+                        <th>Award</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {summary.diagnostics.map((d) => (
+                        <tr key={d.memberId}>
+                          <td>{d.memberName}</td>
+                          <td>{d.totalWorkouts}</td>
+                          <td>{d.workoutPct}%</td>
+                          <td>{d.weekendShare}%</td>
+                          <td>{d.weeklyStdDev}</td>
+                          <td>{d.streak4PlusWorkouts}</td>
+                          <td>{d.comebacks7Plus5In14}</td>
+                          <td>
+                            {d.longestBreakDays}d ({d.bestComebackWorkouts}w)
+                          </td>
+                          <td>{d.soloMissions}</td>
+                          <td>{d.goalRatio !== null ? `${d.goalRatio}%` : '—'}</td>
+                          <td>
+                            {d.h1ToH2Delta !== null
+                              ? `${d.h1ToH2Delta >= 0 ? '+' : ''}${d.h1ToH2Delta}pt`
+                              : '—'}
+                          </td>
+                          <td>{d.bestiePickedCount}</td>
+                          <td>{d.sameDayLogs}</td>
+                          <td>
+                            {d.planFollowThroughPct !== null
+                              ? `${d.planFollowThroughPct}% (${d.plannedKeptDays}/${d.plannedDays})`
+                              : '—'}
+                          </td>
+                          <td>{d.collapsedGoalChanges}</td>
+                          <td>{d.personalityTitle}</td>
+                          <td title={d.awardReason}>{d.awardTitle}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

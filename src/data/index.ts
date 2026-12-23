@@ -22,7 +22,9 @@ export function getDemoPresetQueryParam(search?: string): DemoPreset {
     search ?? (typeof window !== 'undefined' ? window.location.search : '');
   if (!query) return 'default';
   const value = new URLSearchParams(query).get('demoPreset')?.trim().toLowerCase();
-  return value === 'high' ? 'high' : 'default';
+  if (value === 'high') return 'high';
+  if (value === 'realistic') return 'realistic';
+  return 'default';
 }
 
 export function createDataClient(

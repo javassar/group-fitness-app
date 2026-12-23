@@ -52,7 +52,7 @@ const FICTIONAL_MEMBER_NAMES: Record<string, string> = {
   'm-joie': 'Riley',
 };
 
-export type DemoPreset = 'default' | 'high';
+export type DemoPreset = 'default' | 'high' | 'realistic';
 
 export interface MockDataClientOptions {
   useFictionalNames?: boolean;
@@ -291,6 +291,294 @@ export class MockDataClient implements DataClient {
     }
   }
 
+  private seedRealisticPreset(
+    today: string,
+    currentYear: number,
+    memberNameById: Map<string, string>
+  ): void {
+    const rand = createDeterministicRandom(2026);
+    const sameDayRates: Record<string, number> = {
+      'm-jack': 0.92, // Real-Time Regular
+      'm-jeannie': 0.82,
+      'm-jackie': 0.74,
+      'm-joie': 0.64,
+      'm-gray': 0.56,
+      'm-jan': 0.52,
+      'm-audrey': 0.34, // Weekend backlogger
+    };
+
+    const realisticPauses: Array<{
+      id: number;
+      memberId: string;
+      startDate: string;
+      endDate: string;
+    }> = [
+      { id: 1, memberId: 'm-jeannie', startDate: '2026-04-12', endDate: '2026-04-16' },
+      { id: 2, memberId: 'm-jackie', startDate: '2026-07-18', endDate: '2026-07-25' },
+      { id: 3, memberId: 'm-audrey', startDate: '2026-10-05', endDate: '2026-10-10' },
+    ];
+    if (currentYear >= 2026) {
+      for (const p of realisticPauses) {
+        if (p.startDate <= today) {
+          this.memberPauses.push({
+            id: p.id,
+            memberId: p.memberId,
+            year: 2026,
+            startDate: p.startDate,
+            endDate: p.endDate <= today ? p.endDate : today,
+          });
+        }
+      }
+    }
+
+    const isPausedDate = (memberId: string, date: string): boolean =>
+      realisticPauses.some(
+        (p) => p.memberId === memberId && date >= p.startDate && date <= p.endDate
+      );
+
+    const yearsToSeed = currentYear > 2026 ? [2026, currentYear] : [currentYear];
+    const morganPlans = ['upper body lift', '5k run', 'leg day', 'tempo run', 'full body', 'long run'];
+    const taylorPlans = ['yoga', 'run+lift', 'pilates', 'strength', 'cycling', 'trail walk'];
+
+    for (const seedYear of yearsToSeed) {
+      const endDate = seedYear < currentYear ? `${seedYear}-12-31` : today;
+      const yearDates = getDateRangeDescending(`${seedYear}-01-01`, endDate).reverse();
+
+      for (const member of this.members) {
+        const sameDayRate = sameDayRates[member.id] ?? 0.55;
+
+        for (let i = 0; i < yearDates.length; i++) {
+          const date = yearDates[i];
+          if (date === today && member.id === DEMO_DEFAULT_MEMBER_ID) {
+            continue;
+          }
+          if (seedYear === 2026 && isPausedDate(member.id, date)) {
+            continue;
+          }
+
+          const dUtc = new Date(`${date}T00:00:00Z`);
+          const dow = dUtc.getUTCDay(); // 0=Sun..6=Sat
+          const month = parseInt(date.slice(5, 7), 10);
+          const dayOfMonth = parseInt(date.slice(8, 10), 10);
+          const weekIndex = Math.floor(i / 7);
+          const r1 = rand();
+          const r2 = rand();
+
+          let workedOut = false;
+          if (member.id === 'm-jeannie') {
+            // Morgan (~82%): trains Mon-Sat heavily + ~28% Sundays -> streaks + high consistency
+            workedOut = dow === 0 ? r1 < 0.28 : r1 < 0.91;
+          } else if (member.id === 'm-jack') {
+            // Jordan (~77%): strong Mon-Fri weekday grinder (90% weekdays, 45% weekends)
+            workedOut = dow === 0 || dow === 6 ? r1 < 0.45 : r1 < 0.90;
+          } else if (member.id === 'm-jackie') {
+            // Taylor (~58%): Tue/Thu/Sat/Sun + ~half Wed/Fri, dips slightly in busy October
+            const coreDay = dow === 2 || dow === 4 || dow === 6 || dow === 0;
+            const octFactor = month === 10 ? 0.85 : 1;
+            workedOut = (coreDay ? r1 < 0.82 : r1 < 0.30) && r2 < octFactor + 0.05;
+          } else if (member.id === 'm-gray') {
+            // Sam (~53%): busy stretches + two real comebacks in 2026 (Mar 10-23 & Aug 10-20)
+            const inSpringBreak = seedYear === 2026 && date >= '2026-03-10' && date <= '2026-03-23';
+            const inSummerBreak = seedYear === 2026 && date >= '2026-08-10' && date <= '2026-08-20';
+            const inComebackPush =
+              seedYear === 2026 &&
+              ((date >= '2026-03-24' && date <= '2026-04-06') ||
+                (date >= '2026-08-21' && date <= '2026-09-03'));
+            if (inSpringBreak || inSummerBreak) {
+              workedOut = false;
+            } else if (inComebackPush) {
+              workedOut = r1 < 0.82;
+            } else {
+              workedOut = weekIndex % 2 === 0 ? r1 < 0.72 : r1 < 0.42;
+            }
+          } else if (member.id === 'm-jan') {
+            // Casey (~47%): quiet H1 (~31%), strong H2 ramp-up (~63%) -> Late Bloomer / On the Rise
+            workedOut = month <= 6 ? r1 < 0.31 : r1 < 0.63;
+          } else if (member.id === 'm-joie') {
+            // Riley (~42%): Weekend Warrior (~88% Sat/Sun, ~24% Mon-Fri)
+            workedOut = dow === 0 || dow === 6 ? r1 < 0.88 : r1 < 0.24;
+          } else {
+            // Alex (~39%): steady ~39%, often trains Sun/Wed on quieter slots
+            const soloBiasDay = dow === 0 || dow === 3;
+            workedOut = soloBiasDay ? r1 < 0.56 : r1 < 0.33;
+          }
+
+          const noteRoll = rand();
+          if (workedOut) {
+            const note =
+              noteRoll < 0.28
+                ? SAMPLE_NOTES_WORKOUT[Math.floor(rand() * SAMPLE_NOTES_WORKOUT.length)]
+                : null;
+            this.logs.set(`${member.id}:${date}`, {
+              date,
+              status: 'worked_out',
+              note,
+            });
+            if (rand() < sameDayRate) {
+              this.sameDayLogKeys.add(`${member.id}:${date}`);
+            }
+          } else if (rand() < 0.70) {
+            const note =
+              noteRoll < 0.20
+                ? SAMPLE_NOTES_REST[Math.floor(rand() * SAMPLE_NOTES_REST.length)]
+                : null;
+            this.logs.set(`${member.id}:${date}`, {
+              date,
+              status: 'no_workout',
+              note,
+            });
+            if (rand() < sameDayRate) {
+              this.sameDayLogKeys.add(`${member.id}:${date}`);
+            }
+          }
+
+          // Heavy planner #1 (Morgan): plans ~80% of Mon-Sat across the year with high follow-through
+          if (seedYear === 2026 && member.id === 'm-jeannie') {
+            if (dow !== 0 && (workedOut ? r2 < 0.88 : dayOfMonth % 7 === 0)) {
+              this.plans.set(`${member.id}:${date}`, {
+                memberId: member.id,
+                date,
+                text: morganPlans[(i + dow) % morganPlans.length],
+                updatedAt: `${date}T08:00:00.000Z`,
+              });
+            }
+          }
+
+          // Heavy planner #2 (Taylor): plans Tue/Thu/Sat/Sun + half Wed (~175+ planned days) with realistic follow-through
+          if (seedYear === 2026 && member.id === 'm-jackie') {
+            const taylorPlannedDay =
+              dow === 2 || dow === 4 || dow === 6 || dow === 0 || (dow === 3 && weekIndex % 2 === 0);
+            if (taylorPlannedDay && (workedOut ? r2 < 0.86 : dayOfMonth % 5 === 0)) {
+              this.plans.set(`${member.id}:${date}`, {
+                memberId: member.id,
+                date,
+                text: taylorPlans[(i + month) % taylorPlans.length],
+                updatedAt: `${date}T09:00:00.000Z`,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    const thisWeek = getPlannerWeekDates(today, 'this');
+    const nextWeek = getPlannerWeekDates(today, 'next');
+    const putPlan = (memberId: string, date: string, text: string) => {
+      if (!this.plans.has(`${memberId}:${date}`)) {
+        this.plans.set(`${memberId}:${date}`, {
+          memberId,
+          date,
+          text,
+          updatedAt: `${date}T12:00:00.000Z`,
+        });
+      }
+    };
+    thisWeek.forEach((d, idx) => {
+      if (idx > 0) putPlan('m-jeannie', d.date, morganPlans[idx % morganPlans.length]);
+      if (idx % 2 === 0) putPlan('m-jackie', d.date, taylorPlans[idx % taylorPlans.length]);
+    });
+    nextWeek.forEach((d, idx) => {
+      if (idx > 0) putPlan('m-jeannie', d.date, morganPlans[(idx + 1) % morganPlans.length]);
+      if (idx === 1 || idx === 3 || idx === 5) putPlan('m-jackie', d.date, taylorPlans[idx % taylorPlans.length]);
+    });
+    putPlan('m-audrey', thisWeek[2].date, 'pilates');
+    putPlan('m-audrey', nextWeek[0].date, 'pilates');
+
+    const routineStamp = `${today}T12:00:00.000Z`;
+    this.planRoutines.push(
+      {
+        id: `r-demo-${this.nextRoutineSeq++}`,
+        memberId: 'm-jeannie',
+        text: 'morning run + lift',
+        frequency: 'weekly',
+        weekdays: [1, 3, 5],
+        monthlyOrdinal: null,
+        startDate: today,
+        createdAt: routineStamp,
+        updatedAt: routineStamp,
+      },
+      {
+        id: `r-demo-${this.nextRoutineSeq++}`,
+        memberId: 'm-jackie',
+        text: 'run',
+        frequency: 'weekly',
+        weekdays: [2, 4],
+        monthlyOrdinal: null,
+        startDate: today,
+        createdAt: routineStamp,
+        updatedAt: routineStamp,
+      },
+      {
+        id: `r-demo-${this.nextRoutineSeq++}`,
+        memberId: 'm-jackie',
+        text: 'long run',
+        frequency: 'biweekly',
+        weekdays: [6],
+        monthlyOrdinal: null,
+        startDate: today,
+        createdAt: routineStamp,
+        updatedAt: routineStamp,
+      }
+    );
+
+    if (currentYear >= 2026) {
+      this.seedHistoryEntries(memberNameById, today, 'm-jeannie', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 75 } },
+        { date: '2026-06-01', goal: { type: 'percent', value: 80 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-jack', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 65 } },
+        { date: '2026-05-01', goal: { type: 'percent', value: 75 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-jackie', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 45 } },
+        { date: '2026-04-01', goal: { type: 'percent', value: 60 } },
+        { date: '2026-07-15', goal: { type: 'percent', value: 55 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-gray', 2026, [
+        { date: '2026-01-01', goal: { type: 'days', value: 180 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-jan', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 42 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-joie', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 35 } },
+      ]);
+      this.seedHistoryEntries(memberNameById, today, 'm-audrey', 2026, [
+        { date: '2026-01-01', goal: { type: 'percent', value: 40 } },
+        { date: '2026-06-15', goal: { type: 'percent', value: 35 } },
+      ]);
+
+      if (currentYear > 2026) {
+        this.wrappedNotes.set(
+          'm-jackie:2026',
+          'Proud of sticking to the planner all year — keep the streak rolling!'
+        );
+        this.seedHistoryEntries(memberNameById, today, 'm-jeannie', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 80 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-jack', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 75 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-jackie', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 55 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-gray', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'days', value: 185 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-jan', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 50 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-joie', currentYear, [
+          { date: `${currentYear}-01-01`, goal: { type: 'percent', value: 40 } },
+        ]);
+        this.seedHistoryEntries(memberNameById, today, 'm-audrey', currentYear, [
+          { date: '2026-12-20', goal: { type: 'percent', value: 35 } },
+        ]);
+      }
+    }
+  }
+
   private seedMockData(): void {
     const today = todayLocal();
     const currentYear = parseInt(today.slice(0, 4), 10);
@@ -303,6 +591,11 @@ export class MockDataClient implements DataClient {
     if (this.preset === 'high') {
       this.seedHighActivityPreset(today, currentYear, memberNameById);
       this.seedPlannerData(today);
+      return;
+    }
+
+    if (this.preset === 'realistic') {
+      this.seedRealisticPreset(today, currentYear, memberNameById);
       return;
     }
 

@@ -54,6 +54,7 @@ describe('MockDataClient public demo mode', () => {
     expect(getDemoPresetQueryParam('?demo=1')).toBe('default');
     expect(getDemoPresetQueryParam('?demo=1&demoPreset=high')).toBe('high');
     expect(getDemoPresetQueryParam('?demo=1&demoPreset=HIGH')).toBe('high');
+    expect(getDemoPresetQueryParam('?demo=1&demoPreset=realistic')).toBe('realistic');
     expect(getDemoPresetQueryParam('?demo=1&demoPreset=unknown')).toBe('default');
   });
 });
@@ -144,5 +145,81 @@ describe('MockDataClient high-activity demo preset', () => {
     }
     expect(wrapped!.diagnostics.filter((d) => d.workoutPct >= 75).length).toBeGreaterThanOrEqual(2);
     expect(goals.length).toBeGreaterThanOrEqual(7);
+  });
+});
+
+describe('MockDataClient realistic demo preset', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('gives all 7 members >= 35%, at least 2 members >= 75%, and >= 2 heavy planner users in 2026 Wrapped', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-22T12:00:00Z'));
+
+    const client = new MockDataClient('test', {
+      useFictionalNames: true,
+      preset: 'realistic',
+    });
+    const year = 2026;
+    const [members, rows, workedOutDates, pauses] = await Promise.all([
+      client.listMembers(),
+      client.getGroupStats(year),
+      client.getGroupWorkedOutDates(year),
+      client.getMemberPauses(year),
+    ]);
+    const percents = rows.map((row) => {
+      const accounting = computeMemberYearAccounting({
+        year,
+        memberId: row.memberId,
+        memberToday: row.memberToday,
+        todayStatus: row.todayStatus,
+        workedOutDates: workedOutDates
+          .filter((d) => d.memberId === row.memberId)
+          .map((d) => d.logDate),
+        memberPauses: pauses,
+      });
+      return {
+        name: row.name,
+        percent: computeStats(year, row, accounting).percent ?? 0,
+      };
+    });
+
+    for (const item of percents) {
+      expect(item.percent, `${item.name} YTD percent`).toBeGreaterThanOrEqual(0.35);
+    }
+    expect(percents.filter((p) => p.percent >= 0.75).length).toBeGreaterThanOrEqual(2);
+
+    vi.setSystemTime(new Date('2027-01-01T12:00:00Z'));
+    const wrappedClient = new MockDataClient('test', {
+      useFictionalNames: true,
+      preset: 'realistic',
+    });
+    const [yearLogs, goals2026, history2026, pauses2026, plans2026, routines2026] = await Promise.all([
+      wrappedClient.getGroupYearLogs(2026),
+      wrappedClient.getGoals(2026),
+      wrappedClient.getGoalHistory(2026),
+      wrappedClient.getMemberPauses(2026),
+      wrappedClient.getPlans('2026-01-01', '2026-12-31'),
+      wrappedClient.getPlanRoutines(),
+    ]);
+    const wrapped = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: DEMO_DEFAULT_MEMBER_ID,
+      members,
+      yearLogs,
+      memberGoals: goals2026,
+      goalHistory: history2026,
+      memberPauses: pauses2026,
+      plans: plans2026,
+      planRoutines: routines2026,
+    });
+
+    expect(wrapped).not.toBeNull();
+    for (const d of wrapped!.diagnostics) {
+      expect(d.workoutPct, `${d.memberName} Wrapped %`).toBeGreaterThanOrEqual(35);
+    }
+    expect(wrapped!.diagnostics.filter((d) => d.workoutPct >= 75).length).toBeGreaterThanOrEqual(2);
+    expect(wrapped!.diagnostics.filter((d) => d.plannedDays >= 100).length).toBeGreaterThanOrEqual(2);
   });
 });
