@@ -919,6 +919,8 @@ export class MockDataClient implements DataClient {
         monthlyOrdinal,
         startDate: today,
         endDate: null,
+        isActive: true,
+        isDeleted: false,
         createdAt: stamp,
         updatedAt: stamp,
       });
@@ -1441,13 +1443,15 @@ export class MockDataClient implements DataClient {
       if (!existing) {
         throw new Error('routine not found');
       }
-      if (existing.endDate !== null && existing.endDate < today) {
+      if (existing.isDeleted || existing.isActive === false || (existing.endDate !== null && existing.endDate < today)) {
         throw new Error('archived routine cannot be edited');
       }
       if (existing.startDate < today) {
         const cutoff = addDays(startDate, -1);
         existing.endDate =
           existing.endDate !== null && existing.endDate < cutoff ? existing.endDate : cutoff;
+        existing.isActive = false;
+        existing.isDeleted = true;
         existing.updatedAt = nowIso;
       } else {
         existing.text = cleanText;
@@ -1456,6 +1460,8 @@ export class MockDataClient implements DataClient {
         existing.monthlyOrdinal =
           routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null;
         existing.startDate = startDate;
+        existing.isActive = true;
+        existing.isDeleted = false;
         existing.updatedAt = nowIso;
         return existing.id;
       }
@@ -1472,6 +1478,8 @@ export class MockDataClient implements DataClient {
         routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null,
       startDate,
       endDate: null,
+      isActive: true,
+      isDeleted: false,
       createdAt: nowIso,
       updatedAt: nowIso,
     });
@@ -1490,6 +1498,8 @@ export class MockDataClient implements DataClient {
       const cutoff = addDays(today, -1);
       existing.endDate =
         existing.endDate !== null && existing.endDate < cutoff ? existing.endDate : cutoff;
+      existing.isActive = false;
+      existing.isDeleted = true;
       existing.updatedAt = new Date().toISOString();
       return;
     }
@@ -1497,6 +1507,71 @@ export class MockDataClient implements DataClient {
     this.planRoutines = this.planRoutines.filter(
       (r) => !(r.id === routineId && r.memberId === memberId)
     );
+  }
+
+  async setPlanRoutineActive(
+    memberId: string,
+    routineId: string,
+    isActive: boolean
+  ): Promise<void> {
+    this.assertPasscode();
+    const member = this.members.find((m) => m.id === memberId);
+    if (!member) {
+      throw new Error('unknown member');
+    }
+    const today = todayLocal();
+    const existing = this.planRoutines.find(
+      (r) => r.id === routineId && r.memberId === memberId && !r.isDeleted
+    );
+    if (!existing) {
+      throw new Error('routine not found');
+    }
+    const nowIso = new Date().toISOString();
+
+    if (!isActive) {
+      if (existing.startDate < today) {
+        const cutoff = addDays(today, -1);
+        existing.endDate =
+          existing.endDate !== null && existing.endDate < cutoff ? existing.endDate : cutoff;
+      } else {
+        existing.endDate = null;
+      }
+      existing.isActive = false;
+      existing.updatedAt = nowIso;
+      return;
+    }
+
+    const nextStart = getEffectiveRoutineStartDate(
+      existing.startDate,
+      today,
+      existing.frequency
+    );
+    if (existing.endDate !== null && existing.startDate < today) {
+      // Keep the prior historical range for Wrapped/History and hide it from the popup.
+      existing.isActive = false;
+      existing.isDeleted = true;
+      existing.updatedAt = nowIso;
+
+      this.planRoutines.push({
+        id: `r-mock-${this.nextRoutineSeq++}`,
+        memberId,
+        text: existing.text,
+        frequency: existing.frequency,
+        weekdays: [...existing.weekdays],
+        monthlyOrdinal: existing.monthlyOrdinal,
+        startDate: nextStart,
+        endDate: null,
+        isActive: true,
+        isDeleted: false,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+    } else {
+      existing.startDate = nextStart;
+      existing.endDate = null;
+      existing.isActive = true;
+      existing.updatedAt = nowIso;
+    }
   }
 
   async replaceMemberRoutines(
@@ -1517,16 +1592,21 @@ export class MockDataClient implements DataClient {
       }
       const cutoff = addDays(minStart ?? today, -1);
       const nowIso = new Date().toISOString();
-      this.planRoutines = this.planRoutines.filter(
-        (r) => !(r.memberId === memberId && r.startDate > cutoff)
-      );
       for (const r of this.planRoutines) {
         if (
-          r.memberId === memberId &&
-          r.startDate <= cutoff &&
-          (r.endDate === null || r.endDate > cutoff)
+          r.memberId !== memberId ||
+          r.isDeleted ||
+          r.isActive === false ||
+          (r.endDate !== null && r.endDate < today)
         ) {
+          continue;
+        }
+        if (r.startDate > cutoff) {
+          r.isActive = false;
+          r.updatedAt = nowIso;
+        } else if (r.endDate === null || r.endDate > cutoff) {
           r.endDate = cutoff;
+          r.isActive = cutoff >= today;
           r.updatedAt = nowIso;
         }
       }

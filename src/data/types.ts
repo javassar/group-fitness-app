@@ -87,7 +87,9 @@ export interface PlanRoutine {
   weekdays: number[]; // 0 (Sun) .. 6 (Sat)
   monthlyOrdinal: MonthlyOrdinal | null;
   startDate: string; // YYYY-MM-DD
-  endDate: string | null; // YYYY-MM-DD inclusive cutoff when edited/deleted after startDate
+  endDate: string | null; // YYYY-MM-DD inclusive cutoff when ended after startDate
+  isActive?: boolean; // false when explicitly terminated / turned off
+  isDeleted?: boolean; // true when permanently removed or superseded by edit/reactivation
   createdAt: string;
   updatedAt: string;
 }
@@ -125,6 +127,7 @@ export interface DataClient {
   getPlanRoutines(): Promise<PlanRoutine[]>;
   upsertPlanRoutine(memberId: string, routine: PlanRoutineInput): Promise<string>;
   deletePlanRoutine(memberId: string, routineId: string): Promise<void>;
+  setPlanRoutineActive(memberId: string, routineId: string, isActive: boolean): Promise<void>;
   replaceMemberRoutines(
     memberId: string,
     routines: PlanRoutineInput[],

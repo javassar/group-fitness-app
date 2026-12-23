@@ -13,7 +13,7 @@ import {
   type MemberStatusHistory,
 } from '../lib/goalStatus';
 import { CheckIcon, SparkleStarIcon } from './Icons';
-import { ProgressBar } from './ProgressBar';
+import { ProgressBar, ProgressBarInfoModal } from './ProgressBar';
 
 interface GoalCardProps {
   goal: Goal;
@@ -53,6 +53,7 @@ export function GoalCard({
   onConfigureNextYearGoal,
 }: GoalCardProps) {
   const [isPaceInfoOpen, setIsPaceInfoOpen] = useState(false);
+  const [isProgressInfoOpen, setIsProgressInfoOpen] = useState(false);
 
   useEffect(() => {
     if (!isPaceInfoOpen) return;
@@ -164,6 +165,8 @@ export function GoalCard({
           goal={goal}
           isCelebrating={isCelebrating}
           isGoalMet={goalMet}
+          ariaLabel={`Your ${year} goal progress bar: ${workoutDays} of ${daysCounted} days. Tap to see how it works.`}
+          onClick={() => setIsProgressInfoOpen(true)}
         />
 
         <div className="goal-card-footer">
@@ -204,6 +207,23 @@ export function GoalCard({
           </div>
         )}
       </section>
+
+      <ProgressBarInfoModal
+        target={
+          isProgressInfoOpen
+            ? {
+                memberName: 'You',
+                isSelf: true,
+                year,
+                workoutDays,
+                daysCounted,
+                goal,
+                excludedPausedDaysCount,
+              }
+            : null
+        }
+        onClose={() => setIsProgressInfoOpen(false)}
+      />
 
       {isPaceInfoOpen && (
         <div

@@ -54,6 +54,7 @@ interface PlannerScreenProps {
   onEnsurePlanRange: (startDate: string, endDate: string) => Promise<void>;
   onSaveRoutine: (routine: PlanRoutineInput) => Promise<void>;
   onDeleteRoutine: (routineId: string) => Promise<void>;
+  onSetRoutineActive: (routineId: string, isActive: boolean) => Promise<void>;
   onReplaceMemberRoutines: (
     routines: PlanRoutineInput[],
     replaceExisting: boolean,
@@ -76,6 +77,7 @@ export function PlannerScreen({
   onEnsurePlanRange,
   onSaveRoutine,
   onDeleteRoutine,
+  onSetRoutineActive,
   onReplaceMemberRoutines,
   drafts: draftsProp,
   onDraftsChange,
@@ -114,6 +116,13 @@ export function PlannerScreen({
 
   const myRoutines = planRoutines.filter((r) => r.memberId === signedInMemberId);
   const activeRoutines = myRoutines.filter((r) => isRoutineActive(r, todayDate));
+  const visibleRoutines = myRoutines
+    .filter((r) => !r.isDeleted)
+    .sort((a, b) => {
+      const aActive = isRoutineActive(a, todayDate) ? 0 : 1;
+      const bActive = isRoutineActive(b, todayDate) ? 0 : 1;
+      return aActive - bActive;
+    });
   const myRoutinesRef = useRef(myRoutines);
 
   const onSavePlanRef = useRef(onSavePlan);
@@ -1013,12 +1022,13 @@ export function PlannerScreen({
 
       {showRoutinesModal && (
         <RoutinesModal
-          routines={activeRoutines}
+          routines={visibleRoutines}
           todayDate={todayDate}
           viewedWeekDays={weekDays}
           weekOffset={weekOffset}
           onSaveRoutine={onSaveRoutine}
           onDeleteRoutine={onDeleteRoutine}
+          onSetRoutineActive={onSetRoutineActive}
           onClose={() => setShowRoutinesModal(false)}
         />
       )}

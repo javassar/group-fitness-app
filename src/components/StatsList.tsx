@@ -19,7 +19,11 @@ import { computeMemberYearAccounting } from '../lib/pauses';
 import { compareLeaderboardMembers, computeStats } from '../lib/stats';
 import { computeWeekDots, describeWeekDots } from '../lib/weekDots';
 import { CheckIcon } from './Icons';
-import { ProgressBar } from './ProgressBar';
+import {
+  ProgressBar,
+  ProgressBarInfoModal,
+  type ProgressBarInfoTarget,
+} from './ProgressBar';
 
 interface StatsListProps {
   rows: GroupStatsRow[];
@@ -45,6 +49,8 @@ export function StatsList({
   onSelectMember,
 }: StatsListProps) {
   const [isDotsInfoOpen, setIsDotsInfoOpen] = useState(false);
+  const [progressInfoTarget, setProgressInfoTarget] =
+    useState<ProgressBarInfoTarget | null>(null);
 
   useEffect(() => {
     if (!isDotsInfoOpen) return;
@@ -114,6 +120,7 @@ export function StatsList({
     return {
       row,
       isPaused: accounting.isPaused,
+      excludedPausedDaysCount: accounting.excludedPausedDaysCount,
       stats,
       weekDots,
       weekDotsLabel,
@@ -144,6 +151,7 @@ export function StatsList({
           weekDotsLabel,
           goal,
           isPaused,
+          excludedPausedDaysCount,
           statusHistory,
           goalMet,
           directionText,
@@ -182,7 +190,9 @@ export function StatsList({
               onKeyDown={(e) => {
                 if (
                   (e.key === 'Enter' || e.key === ' ') &&
-                  !(e.target as HTMLElement).closest('.stats-week-dots')
+                  !(e.target as HTMLElement).closest(
+                    '.stats-week-dots, .progress-bar-trigger'
+                  )
                 ) {
                   e.preventDefault();
                   onSelectMember(row.memberId);
@@ -266,6 +276,23 @@ export function StatsList({
                 workoutDays={stats.workoutDays}
                 daysCounted={stats.daysCounted}
                 goal={showGoals && goal ? goal.goal : null}
+                ariaLabel={`${row.name}'s progress bar: ${stats.workoutDays} of ${stats.daysCounted} days${
+                  stats.percent !== null
+                    ? ` (${Math.round(stats.percent * 100)}%)`
+                    : ''
+                }. Tap to see how it works.`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setProgressInfoTarget({
+                    memberName: isCurrentMember ? 'You' : row.name,
+                    isSelf: isCurrentMember,
+                    year: currentYear,
+                    workoutDays: stats.workoutDays,
+                    daysCounted: stats.daysCounted,
+                    goal: showGoals && goal ? goal.goal : null,
+                    excludedPausedDaysCount,
+                  });
+                }}
               />
 
               <div className="stats-row-sub">
@@ -301,6 +328,11 @@ export function StatsList({
           );
         }
       )}
+
+      <ProgressBarInfoModal
+        target={progressInfoTarget}
+        onClose={() => setProgressInfoTarget(null)}
+      />
 
       {isDotsInfoOpen && (
         <div

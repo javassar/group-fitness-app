@@ -14,6 +14,7 @@ import {
   formatRoutineScheduleSummary,
   getEffectiveRoutineStartDate,
   getOrdinalOfDateInMonth,
+  getRoutineDisplayStatus,
   getSundayOfWeek,
   getWeekday,
 } from '../lib/plans';
@@ -47,6 +48,7 @@ interface RoutinesModalProps {
   weekOffset: number;
   onSaveRoutine: (input: PlanRoutineInput) => Promise<void>;
   onDeleteRoutine: (routineId: string) => Promise<void>;
+  onSetRoutineActive: (routineId: string, isActive: boolean) => Promise<void>;
   onClose: () => void;
 }
 
@@ -57,6 +59,7 @@ export function RoutinesModal({
   weekOffset,
   onSaveRoutine,
   onDeleteRoutine,
+  onSetRoutineActive,
   onClose,
 }: RoutinesModalProps) {
   const [editingRoutine, setEditingRoutine] = useState<PlanRoutine | null>(null);
@@ -167,6 +170,18 @@ export function RoutinesModal({
     }
   };
 
+  const handleToggleActive = async (routineId: string, isActive: boolean) => {
+    setIsSubmitting(true);
+    setFormError(null);
+    try {
+      await onSetRoutineActive(routineId, isActive);
+    } catch {
+      setFormError('Could not update routine status. Try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const isFormOpen = isCreating || editingRoutine !== null;
 
   const biweeklyChoices: { label: string; value: string }[] = [
@@ -217,36 +232,73 @@ export function RoutinesModal({
               </p>
             ) : (
               <div className="routine-list" role="list">
-                {routines.map((routine) => (
-                  <div key={routine.id} className="routine-item" role="listitem">
-                    <div className="routine-item-info">
-                      <span className="routine-item-text">{routine.text}</span>
-                      <span className="routine-item-meta">
-                        {formatRoutineScheduleSummary(routine)}
-                      </span>
+                {routines.map((routine) => {
+                  const status = getRoutineDisplayStatus(routine, todayDate);
+                  return (
+                    <div
+                      key={routine.id}
+                      className={`routine-item${status.isActive ? '' : ' is-inactive'}`}
+                      role="listitem"
+                    >
+                      <div className="routine-item-info">
+                        <div className="routine-item-title-row">
+                          <span className="routine-item-text">{routine.text}</span>
+                          <span className={`routine-status-badge is-${status.kind}`}>
+                            {status.label}
+                          </span>
+                        </div>
+                        <span className="routine-item-meta">
+                          {formatRoutineScheduleSummary(routine)}
+                        </span>
+                      </div>
+                      <div className="routine-item-actions">
+                        {status.isActive ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn-text-link"
+                              onClick={() => openEditForm(routine)}
+                              disabled={isSubmitting}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-text-link"
+                              onClick={() => {
+                                void handleToggleActive(routine.id, false);
+                              }}
+                              disabled={isSubmitting}
+                            >
+                              Turn off
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn-text-link routine-activate-link"
+                            onClick={() => {
+                              void handleToggleActive(routine.id, true);
+                            }}
+                            disabled={isSubmitting}
+                          >
+                            Turn on
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn-text-link routine-delete-link"
+                          onClick={() => {
+                            void handleDelete(routine.id);
+                          }}
+                          disabled={isSubmitting}
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
-                    <div className="routine-item-actions">
-                      <button
-                        type="button"
-                        className="btn-text-link"
-                        onClick={() => openEditForm(routine)}
-                        disabled={isSubmitting}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-text-link routine-delete-link"
-                        onClick={() => {
-                          void handleDelete(routine.id);
-                        }}
-                        disabled={isSubmitting}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -542,7 +594,7 @@ export function WeekAsRoutineModal({
               onChange={(e) => setReplaceExisting(e.target.checked)}
             />
             <span>
-              Replace my {existingRoutineCount} existing{' '}
+              Terminate my {existingRoutineCount} existing{' '}
               {existingRoutineCount === 1 ? 'routine' : 'routines'}
             </span>
           </label>

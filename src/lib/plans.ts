@@ -202,18 +202,80 @@ export function getEffectiveRoutineStartDate(
 }
 
 export function isRoutineActive(
-  routine: Pick<PlanRoutine, 'endDate'>,
+  routine: Pick<PlanRoutine, 'endDate' | 'isActive' | 'isDeleted'>,
   todayDate: string
 ): boolean {
+  if (routine.isDeleted) return false;
+  if (routine.isActive === false) return false;
   return routine.endDate === null || routine.endDate >= todayDate;
 }
 
+export type RoutineStatusKind =
+  | 'active'
+  | 'ending'
+  | 'off_week'
+  | 'upcoming'
+  | 'inactive';
+
+export interface RoutineDisplayStatus {
+  kind: RoutineStatusKind;
+  label: string;
+  isActive: boolean;
+}
+
+export function getRoutineDisplayStatus(
+  routine: Pick<
+    PlanRoutine,
+    'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate' | 'endDate' | 'isActive' | 'isDeleted'
+  >,
+  todayDate: string
+): RoutineDisplayStatus {
+  if (!isRoutineActive(routine, todayDate)) {
+    return { kind: 'inactive', label: 'Not active', isActive: false };
+  }
+  if (routine.startDate > todayDate) {
+    return {
+      kind: 'upcoming',
+      label: `Starts ${formatPlanMonthDay(routine.startDate)}`,
+      isActive: true,
+    };
+  }
+  if (routine.endDate !== null && routine.endDate >= todayDate) {
+    return {
+      kind: 'ending',
+      label: `Active · Ends ${formatPlanMonthDay(routine.endDate)}`,
+      isActive: true,
+    };
+  }
+  if (routine.frequency !== 'weekly') {
+    const thisSunday = getSundayOfWeek(todayDate);
+    let matchesThisWeek = false;
+    for (let i = 0; i < 7; i += 1) {
+      if (routineMatchesDate(routine, addDays(thisSunday, i))) {
+        matchesThisWeek = true;
+        break;
+      }
+    }
+    if (!matchesThisWeek) {
+      return { kind: 'off_week', label: 'Active · Off week', isActive: true };
+    }
+  }
+  return { kind: 'active', label: 'Active', isActive: true };
+}
+
 export function routineMatchesDate(
-  routine: Pick<PlanRoutine, 'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate'> & {
+  routine: Pick<
+    PlanRoutine,
+    'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate'
+  > & {
     endDate?: string | null;
+    isActive?: boolean;
   },
   dateStr: string
 ): boolean {
+  if (routine.isActive === false && !routine.endDate) {
+    return false;
+  }
   if (dateStr < routine.startDate) {
     return false;
   }

@@ -15,6 +15,7 @@ import {
   getPlannerWeekDatesByOffset,
   getRollingPlannerDates,
   getRollingPlannerFetchRange,
+  getRoutineDisplayStatus,
   isRoutineActive,
   readPlannerViewMode,
   resolvePlanForDate,
@@ -457,10 +458,16 @@ describe('MockDataClient plans & routines support', () => {
       [tomorrow]
     );
     const jackieRoutines = (await client.getPlanRoutines()).filter(
-      (r) => r.memberId === 'm-jackie'
+      (r) => r.memberId === 'm-jackie' && !r.isDeleted
     );
-    expect(jackieRoutines).toHaveLength(1);
-    expect(jackieRoutines[0].text).toBe('swim');
+    const activeJackie = jackieRoutines.filter((r) => isRoutineActive(r, today));
+    const inactiveJackie = jackieRoutines.filter((r) => !isRoutineActive(r, today));
+    expect(activeJackie).toHaveLength(1);
+    expect(activeJackie[0].text).toBe('swim');
+    expect(inactiveJackie.length).toBeGreaterThanOrEqual(3);
+    expect(
+      resolvePlanForDate(today, new Map(), jackieRoutines).text
+    ).toBe('swim');
     const plansTomorrow = await client.getPlans(tomorrow, tomorrow);
     expect(plansTomorrow.find((p) => p.memberId === 'm-jackie')).toBeUndefined();
   });
@@ -589,6 +596,110 @@ describe('MockDataClient plans & routines support', () => {
       expect(resolvePlanForDate('2026-05-22', new Map(), janRoutines).text).toBe('kettlebells');
       expect(resolvePlanForDate('2026-06-02', new Map(), janRoutines).text).toBe('swim');
       expect(janRoutines.filter((r) => isRoutineActive(r, '2026-06-01'))).toHaveLength(1);
+
+      // 'kettlebells' was terminated (not deleted), so it stays visible as Not active in the library
+      const terminatedKb = janRoutines.find((r) => r.text === 'kettlebells' && !r.isDeleted);
+      expect(terminatedKb).toBeDefined();
+      expect(getRoutineDisplayStatus(terminatedKb!, '2026-06-01')).toMatchObject({
+        kind: 'inactive',
+        label: 'Not active',
+        isActive: false,
+      });
+
+      // Turn 'kettlebells' back on on Jul 1: creates a fresh active version without filling the Jun gap
+      vi.setSystemTime(new Date(2026, 6, 1, 12, 0, 0));
+      await client.setPlanRoutineActive('m-jan', terminatedKb!.id, true);
+      janRoutines = (await client.getPlanRoutines()).filter((r) => r.memberId === 'm-jan');
+      expect(resolvePlanForDate('2026-06-19', new Map(), janRoutines).text).toBeNull();
+      expect(resolvePlanForDate('2026-07-03', new Map(), janRoutines).text).toBe('kettlebells');
+      const visibleKb = janRoutines.filter((r) => r.text === 'kettlebells' && !r.isDeleted);
+      expect(visibleKb).toHaveLength(1);
+      expect(getRoutineDisplayStatus(visibleKb[0], '2026-07-01')).toMatchObject({
+        kind: 'active',
+        label: 'Active',
+        isActive: true,
+      });
+
+      // Turn off and back on a same-day routine without losing it
+      const sameDayId = await client.upsertPlanRoutine('m-jan', {
+        text: 'mobility',
+        frequency: 'weekly',
+        weekdays: [3],
+        monthlyOrdinal: null,
+        startDate: '2026-07-01',
+      });
+      await client.setPlanRoutineActive('m-jan', sameDayId, false);
+      janRoutines = (await client.getPlanRoutines()).filter((r) => r.memberId === 'm-jan');
+      expect(resolvePlanForDate('2026-07-01', new Map(), janRoutines).text).toBeNull();
+      const pausedMob = janRoutines.find((r) => r.id === sameDayId);
+      expect(pausedMob?.isActive).toBe(false);
+      expect(pausedMob?.isDeleted).toBe(false);
+
+      await client.setPlanRoutineActive('m-jan', sameDayId, true);
+      janRoutines = (await client.getPlanRoutines()).filter((r) => r.memberId === 'm-jan');
+      expect(resolvePlanForDate('2026-07-01', new Map(), janRoutines).text).toBe('mobility');
+    });
+
+    it('computes status badges for active, off-week, upcoming, ending, and inactive routines', () => {
+      expect(
+        getRoutineDisplayStatus(
+          {
+            frequency: 'weekly',
+            weekdays: [1],
+            monthlyOrdinal: null,
+            startDate: '2026-12-20',
+            endDate: null,
+            isActive: true,
+            isDeleted: false,
+          },
+          '2026-12-23'
+        )
+      ).toEqual({ kind: 'active', label: 'Active', isActive: true });
+
+      expect(
+        getRoutineDisplayStatus(
+          {
+            frequency: 'biweekly',
+            weekdays: [6],
+            monthlyOrdinal: null,
+            startDate: '2026-12-13',
+            endDate: null,
+            isActive: true,
+            isDeleted: false,
+          },
+          '2026-12-23'
+        )
+      ).toEqual({ kind: 'off_week', label: 'Active · Off week', isActive: true });
+
+      expect(
+        getRoutineDisplayStatus(
+          {
+            frequency: 'weekly',
+            weekdays: [1],
+            monthlyOrdinal: null,
+            startDate: '2026-12-27',
+            endDate: null,
+            isActive: true,
+            isDeleted: false,
+          },
+          '2026-12-23'
+        )
+      ).toEqual({ kind: 'upcoming', label: 'Starts Dec 27', isActive: true });
+
+      expect(
+        getRoutineDisplayStatus(
+          {
+            frequency: 'weekly',
+            weekdays: [1],
+            monthlyOrdinal: null,
+            startDate: '2026-12-01',
+            endDate: '2026-12-26',
+            isActive: true,
+            isDeleted: false,
+          },
+          '2026-12-23'
+        )
+      ).toEqual({ kind: 'ending', label: 'Active · Ends Dec 26', isActive: true });
     });
   });
 });

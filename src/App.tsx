@@ -1143,6 +1143,20 @@ export function App() {
     }
   };
 
+  const handleSetRoutineActive = async (routineId: string, isActive: boolean) => {
+    if (!effectiveMemberId) return;
+    try {
+      await client.setPlanRoutineActive(effectiveMemberId, routineId, isActive);
+      const refreshed = await client.getPlanRoutines();
+      setPlanRoutines(refreshed);
+    } catch (err) {
+      if (!handleAuthError(err)) {
+        setErrorBanner({ message: 'Failed to update routine status. Try again.' });
+      }
+      throw err;
+    }
+  };
+
   const handleReplaceMemberRoutines = async (
     routines: PlanRoutineInput[],
     replaceExisting: boolean,
@@ -1752,6 +1766,7 @@ export function App() {
             onEnsurePlanRange={ensurePlannerRange}
             onSaveRoutine={handleSaveRoutine}
             onDeleteRoutine={handleDeleteRoutine}
+            onSetRoutineActive={handleSetRoutineActive}
             onReplaceMemberRoutines={handleReplaceMemberRoutines}
             drafts={plannerDrafts}
             onDraftsChange={setPlannerDrafts}

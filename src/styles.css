@@ -3109,6 +3109,32 @@ select {
   color: var(--text-muted);
 }
 
+.progress-bar-trigger {
+  display: block;
+  width: 100%;
+  padding: 8px 0 6px;
+  margin-top: -2px;
+  margin-bottom: -2px;
+  background: transparent;
+  border: none;
+  border-radius: 9999px;
+  cursor: pointer;
+}
+
+.progress-bar-trigger .progress-bar-wrapper {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.progress-bar-trigger:hover .progress-bar-track {
+  border-color: var(--border-hover);
+}
+
+.progress-bar-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-soft);
+}
+
 /* Progress bar wrapper & 4px tall sunken progress bar track */
 .progress-bar-wrapper {
   position: relative;
@@ -5785,19 +5811,32 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 10px 12px;
   background-color: var(--bg-surface-sunken);
   border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
+.routine-item.is-inactive {
+  border-style: dashed;
+  opacity: 0.78;
+}
+
 .routine-item-info {
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+}
+
+.routine-item-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .routine-item-text {
@@ -5805,6 +5844,43 @@ select {
   font-weight: 600;
   color: var(--text-main);
   overflow-wrap: break-word;
+}
+
+.routine-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.routine-status-badge.is-active {
+  background-color: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid var(--success-border);
+}
+
+.routine-status-badge.is-upcoming,
+.routine-status-badge.is-off_week {
+  background-color: var(--accent-tint-soft);
+  color: var(--text-accent);
+  border: 1px solid var(--accent-border);
+}
+
+.routine-status-badge.is-ending {
+  background-color: var(--status-paused-bg);
+  color: var(--status-paused);
+  border: 1px solid var(--status-paused-border);
+}
+
+.routine-status-badge.is-inactive {
+  background-color: var(--bg-card-muted);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
 }
 
 .routine-item-meta {
@@ -5817,6 +5893,11 @@ select {
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
+}
+
+.routine-activate-link {
+  color: var(--text-accent);
+  font-weight: 600;
 }
 
 .routine-delete-link {

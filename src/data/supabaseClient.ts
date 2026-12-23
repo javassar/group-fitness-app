@@ -448,6 +448,8 @@ export class SupabaseDataClient implements DataClient {
       monthly_ordinal: number | null;
       start_date: string;
       end_date: string | null;
+      is_active?: boolean | null;
+      is_deleted?: boolean | null;
       created_at: string;
       updated_at: string;
     }
@@ -461,6 +463,8 @@ export class SupabaseDataClient implements DataClient {
         row.monthly_ordinal === null ? null : (Number(row.monthly_ordinal) as MonthlyOrdinal),
       startDate: row.start_date,
       endDate: row.end_date ?? null,
+      isActive: row.is_active ?? true,
+      isDeleted: row.is_deleted ?? false,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
@@ -488,6 +492,22 @@ export class SupabaseDataClient implements DataClient {
       p_passcode: this.passcode,
       p_member_id: memberId,
       p_routine_id: routineId,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async setPlanRoutineActive(
+    memberId: string,
+    routineId: string,
+    isActive: boolean
+  ): Promise<void> {
+    const { error } = await this.client.rpc('set_plan_routine_active', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_routine_id: routineId,
+      p_is_active: isActive,
     });
     if (error) {
       throw new Error(error.message);
