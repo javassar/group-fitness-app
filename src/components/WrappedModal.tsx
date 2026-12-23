@@ -926,10 +926,16 @@ function RecapSlide({
 
         <div className="wrapped-poster-cell is-accent">
           <span className="wrapped-tile-label">
-            {summary.myAward ? 'Group Award' : 'Solo Missions'}
+            {summary.soloEntries.length < 2
+              ? 'Tracked Days'
+              : summary.myAward
+              ? 'Group Award'
+              : 'Solo Missions'}
           </span>
           <span className="wrapped-poster-value">
-            {summary.myAward
+            {summary.soloEntries.length < 2
+              ? `${summary.nonPausedDays} days`
+              : summary.myAward
               ? summary.myAward.title
               : `${
                   summary.soloEntries.find(
@@ -1013,6 +1019,7 @@ function RecapSlide({
 
 export function WrappedModal({
   summary,
+  todayDate,
   isPreview,
   canEditNextYearGoalInWrapped,
   isSavingGoal,
@@ -1023,11 +1030,7 @@ export function WrappedModal({
   onSaveWrappedNote,
   onClose,
 }: WrappedModalProps) {
-  const hasGroupSlides =
-    summary.soloEntries.length >= 2 ||
-    summary.bestie !== null ||
-    summary.myAward !== null ||
-    summary.groupAwards.length >= 2;
+  const hasGroupSlides = summary.soloEntries.length >= 2;
 
   const slides: SlideId[] = ['cover', 'phase_personal', 'totals', 'rhythm', 'personality'];
   if (summary.goalSummary) {
@@ -1095,6 +1098,27 @@ export function WrappedModal({
   const [sealFlightPhase, setSealFlightPhase] = useState<'idle' | 'flying' | 'settled'>('idle');
   const [noteFeedback, setNoteFeedback] = useState<string | null>(null);
   const sealTimerRef = useRef<number | null>(null);
+
+  const [viewportHeightPx, setViewportHeightPx] = useState<number | null>(() =>
+    typeof window !== 'undefined' && window.visualViewport
+      ? Math.round(window.visualViewport.height)
+      : null
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const syncHeight = () => {
+      setViewportHeightPx(Math.round(vv.height));
+    };
+    syncHeight();
+    vv.addEventListener('resize', syncHeight);
+    vv.addEventListener('scroll', syncHeight);
+    return () => {
+      vv.removeEventListener('resize', syncHeight);
+      vv.removeEventListener('scroll', syncHeight);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -1368,6 +1392,13 @@ export function WrappedModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${summary.year} Wrapped`}
+      style={
+        viewportHeightPx !== null
+          ? ({
+              '--wrapped-viewport-height': `${viewportHeightPx}px`,
+            } as CSSProperties)
+          : undefined
+      }
     >
       {/* Atmospheric animated full-screen canvas layers */}
       <div className="wrapped-ambient-glows" aria-hidden="true">
@@ -1698,7 +1729,9 @@ export function WrappedModal({
                       : `No ${nextYear} goal set`}
                   </span>
                   <span className="wrapped-stat-label">
-                    Goal changes after January 1 are made in Settings.
+                    {todayDate < `${summary.year}-12-18`
+                      ? `Goal selection for ${nextYear} opens in late December.`
+                      : 'Goal changes after January 1 are made in Settings.'}
                   </span>
                 </div>
               ) : (
@@ -1931,6 +1964,12 @@ export function WrappedModal({
                       placeholder="Drop a thought, goal, or reminder..."
                       value={noteText}
                       onChange={(e) => setNoteText(e.target.value)}
+                      onFocus={(e) => {
+                        const el = e.currentTarget;
+                        window.setTimeout(() => {
+                          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                        }, 160);
+                      }}
                       disabled={isSavingNote}
                     />
                   </div>
@@ -2211,6 +2250,9 @@ export function WrappedModal({
                         <th>Same-Day</th>
                         <th>Plan Kept</th>
                         <th>Goal Δ</th>
+                        <th>Wks %</th>
+                        <th>Final Goal</th>
+                        <th>Hit Date</th>
                         <th>Personality</th>
                         <th>Award</th>
                       </tr>
@@ -2243,6 +2285,13 @@ export function WrappedModal({
                               : '—'}
                           </td>
                           <td>{d.collapsedGoalChanges}</td>
+                          <td>
+                            {d.activeWeeksPct !== null ? `${d.activeWeeksPct}%` : '—'}
+                          </td>
+                          <td>
+                            {d.finalGoalPct !== null ? `${d.finalGoalPct}%` : '—'}
+                          </td>
+                          <td>{d.goalHitDate ?? '—'}</td>
                           <td>{d.personalityTitle}</td>
                           <td title={d.awardReason}>{d.awardTitle}</td>
                         </tr>

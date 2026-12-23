@@ -25,7 +25,7 @@ import {
   todayLocal,
 } from '../lib/dates';
 import { isLastTwoWeeksOfYear } from '../lib/goals';
-import { getEffectiveRoutineStartDate, getPlannerWeekDates } from '../lib/plans';
+import { addDays, getEffectiveRoutineStartDate, getPlannerWeekDates } from '../lib/plans';
 
 // Simple deterministic Linear Congruential Generator (LCG) pseudo-random function.
 // Using a fixed seed guarantees identical fake data on every reload.
@@ -494,6 +494,7 @@ export class MockDataClient implements DataClient {
         weekdays: [1, 3, 5],
         monthlyOrdinal: null,
         startDate: today,
+        endDate: null,
         createdAt: routineStamp,
         updatedAt: routineStamp,
       },
@@ -505,6 +506,7 @@ export class MockDataClient implements DataClient {
         weekdays: [2, 4],
         monthlyOrdinal: null,
         startDate: today,
+        endDate: null,
         createdAt: routineStamp,
         updatedAt: routineStamp,
       },
@@ -516,6 +518,7 @@ export class MockDataClient implements DataClient {
         weekdays: [6],
         monthlyOrdinal: null,
         startDate: today,
+        endDate: null,
         createdAt: routineStamp,
         updatedAt: routineStamp,
       }
@@ -915,6 +918,7 @@ export class MockDataClient implements DataClient {
         weekdays,
         monthlyOrdinal,
         startDate: today,
+        endDate: null,
         createdAt: stamp,
         updatedAt: stamp,
       });
@@ -944,9 +948,10 @@ export class MockDataClient implements DataClient {
   async setMemberTimeZone(memberId: string, timeZone: string): Promise<void> {
     this.assertPasscode();
     const member = this.members.find((m) => m.id === memberId);
-    if (member) {
-      member.timeZone = timeZone;
+    if (!member) {
+      throw new Error('unknown member');
     }
+    member.timeZone = timeZone;
   }
 
   async getGroupStats(year: number): Promise<GroupStatsRow[]> {
@@ -1043,6 +1048,15 @@ export class MockDataClient implements DataClient {
 
   async clearDayLog(memberId: string, date: string): Promise<void> {
     this.assertPasscode();
+    const member = this.members.find((m) => m.id === memberId);
+    if (!member) {
+      throw new Error('unknown member');
+    }
+    const memberToday = todayLocal();
+    const minDate = getBacklogMinDate(memberToday);
+    if (date > memberToday || date < minDate) {
+      throw new Error('date out of allowed range');
+    }
     const key = `${memberId}:${date}`;
     this.logs.delete(key);
     this.sameDayLogKeys.delete(key);
@@ -1385,7 +1399,14 @@ export class MockDataClient implements DataClient {
 
   async getPlanRoutines(): Promise<PlanRoutine[]> {
     this.assertPasscode();
-    return this.planRoutines.map((r) => ({ ...r, weekdays: [...r.weekdays] }));
+    return [...this.planRoutines]
+      .sort(
+        (a, b) =>
+          a.memberId.localeCompare(b.memberId) ||
+          a.createdAt.localeCompare(b.createdAt) ||
+          a.id.localeCompare(b.id)
+      )
+      .map((r) => ({ ...r, weekdays: [...r.weekdays] }));
   }
 
   async upsertPlanRoutine(memberId: string, routine: PlanRoutineInput): Promise<string> {
@@ -1420,14 +1441,24 @@ export class MockDataClient implements DataClient {
       if (!existing) {
         throw new Error('routine not found');
       }
-      existing.text = cleanText;
-      existing.frequency = routine.frequency;
-      existing.weekdays = weekdays;
-      existing.monthlyOrdinal =
-        routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null;
-      existing.startDate = startDate;
-      existing.updatedAt = nowIso;
-      return existing.id;
+      if (existing.endDate !== null && existing.endDate < today) {
+        throw new Error('archived routine cannot be edited');
+      }
+      if (existing.startDate < today) {
+        const cutoff = addDays(startDate, -1);
+        existing.endDate =
+          existing.endDate !== null && existing.endDate < cutoff ? existing.endDate : cutoff;
+        existing.updatedAt = nowIso;
+      } else {
+        existing.text = cleanText;
+        existing.frequency = routine.frequency;
+        existing.weekdays = weekdays;
+        existing.monthlyOrdinal =
+          routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null;
+        existing.startDate = startDate;
+        existing.updatedAt = nowIso;
+        return existing.id;
+      }
     }
 
     const id = `r-mock-${this.nextRoutineSeq++}`;
@@ -1440,6 +1471,7 @@ export class MockDataClient implements DataClient {
       monthlyOrdinal:
         routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null,
       startDate,
+      endDate: null,
       createdAt: nowIso,
       updatedAt: nowIso,
     });
@@ -1448,6 +1480,20 @@ export class MockDataClient implements DataClient {
 
   async deletePlanRoutine(memberId: string, routineId: string): Promise<void> {
     this.assertPasscode();
+    const today = todayLocal();
+    const existing = this.planRoutines.find(
+      (r) => r.id === routineId && r.memberId === memberId
+    );
+    if (!existing) return;
+
+    if (existing.startDate < today) {
+      const cutoff = addDays(today, -1);
+      existing.endDate =
+        existing.endDate !== null && existing.endDate < cutoff ? existing.endDate : cutoff;
+      existing.updatedAt = new Date().toISOString();
+      return;
+    }
+
     this.planRoutines = this.planRoutines.filter(
       (r) => !(r.id === routineId && r.memberId === memberId)
     );
@@ -1462,7 +1508,28 @@ export class MockDataClient implements DataClient {
     this.assertPasscode();
     const today = todayLocal();
     if (replaceExisting) {
-      this.planRoutines = this.planRoutines.filter((r) => r.memberId !== memberId);
+      let minStart: string | null = null;
+      for (const r of routines) {
+        const eff = getEffectiveRoutineStartDate(r.startDate, today, r.frequency);
+        if (minStart === null || eff < minStart) {
+          minStart = eff;
+        }
+      }
+      const cutoff = addDays(minStart ?? today, -1);
+      const nowIso = new Date().toISOString();
+      this.planRoutines = this.planRoutines.filter(
+        (r) => !(r.memberId === memberId && r.startDate > cutoff)
+      );
+      for (const r of this.planRoutines) {
+        if (
+          r.memberId === memberId &&
+          r.startDate <= cutoff &&
+          (r.endDate === null || r.endDate > cutoff)
+        ) {
+          r.endDate = cutoff;
+          r.updatedAt = nowIso;
+        }
+      }
     }
     for (const r of routines) {
       await this.upsertPlanRoutine(memberId, { ...r, id: null });

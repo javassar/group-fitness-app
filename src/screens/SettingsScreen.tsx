@@ -9,7 +9,6 @@ import {
   getExistingSubscription,
   sendTestNotification,
   subscribeToPush,
-  unsubscribeFromPush,
 } from '../lib/push';
 import { getReminderUiState, type ReminderUiState } from '../lib/reminderState';
 import { RemindersCard } from '../components/RemindersCard';
@@ -146,14 +145,16 @@ export function SettingsScreen({
     setErrorMessage(null);
     setTestMessage(null);
     try {
-      const endpoint = await unsubscribeFromPush();
-      if (endpoint) {
-        await client.removePushSubscription(endpoint);
+      const sub = await getExistingSubscription();
+      if (sub) {
+        await client.removePushSubscription(sub.endpoint);
+        await sub.unsubscribe();
       }
       await refreshState();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setErrorMessage(msg);
+      await refreshState();
     } finally {
       setIsLoading(false);
     }

@@ -349,8 +349,16 @@ export class SupabaseDataClient implements DataClient {
       p_year: year,
     });
     if (error) {
-      // Graceful fallback if table/function not yet run in Supabase
-      return [];
+      const msg = error.message ?? '';
+      // Graceful fallback only if pauses SQL migration hasn't been run yet
+      if (
+        error.code === '42883' ||
+        error.code === 'PGRST202' ||
+        /could not find the function|does not exist/i.test(msg)
+      ) {
+        return [];
+      }
+      throw new Error(msg);
     }
     interface MemberPauseDbRow {
       id: number;
@@ -439,6 +447,7 @@ export class SupabaseDataClient implements DataClient {
       weekdays: number[];
       monthly_ordinal: number | null;
       start_date: string;
+      end_date: string | null;
       created_at: string;
       updated_at: string;
     }
@@ -451,6 +460,7 @@ export class SupabaseDataClient implements DataClient {
       monthlyOrdinal:
         row.monthly_ordinal === null ? null : (Number(row.monthly_ordinal) as MonthlyOrdinal),
       startDate: row.start_date,
+      endDate: row.end_date ?? null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));

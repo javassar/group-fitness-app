@@ -22,8 +22,8 @@ import { addDays, getBacklogMinDate, resolveSelectedDateOnRollover } from '../li
 import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
+  computeWorkoutLogCelebration,
   describeGoal,
-  getWorkoutCelebrationInfo,
   GOALS_START_YEAR,
   isGoalMet,
   type GoalStatus,
@@ -70,8 +70,8 @@ interface TodayScreenProps {
   onReviewUnlogged: () => void;
   onSelectMember: (memberId: string) => void;
   onEnsurePlanRange?: (startDate: string, endDate: string) => Promise<void>;
-  onSaveDayLog: (date: string, status: DayStatus, note: string | null) => Promise<void>;
-  onClearDayLog: (date: string) => Promise<void>;
+  onSaveDayLog: (date: string, status: DayStatus, note: string | null) => Promise<boolean | void>;
+  onClearDayLog: (date: string) => Promise<boolean | void>;
 }
 
 export function TodayScreen({
@@ -261,29 +261,15 @@ export function TodayScreen({
   const effectiveWorkedOutDates = signedInRow
     ? signedInWorkedOutDates
     : memberLogs.filter((l) => l.status === 'worked_out').map((l) => l.date);
-  const postWorkoutSet = new Set(effectiveWorkedOutDates);
-  postWorkoutSet.add(selectedDate);
-  const postWorkoutAccounting = computeMemberYearAccounting({
+  const celebrationInfo = computeWorkoutLogCelebration({
     year: currentYear,
+    targetDate: selectedDate,
     memberId: signedInMemberId,
     memberToday: effectiveMemberToday,
-    todayStatus:
-      selectedDate === effectiveMemberToday
-        ? 'worked_out'
-        : effectiveTodayStatus,
-    workedOutDates: postWorkoutSet,
+    todayStatus: effectiveTodayStatus,
+    workedOutDates: effectiveWorkedOutDates,
+    goal: signedInGoal?.goal,
     memberPauses: memberPauses ?? [],
-  });
-  const postWorkoutPace = signedInGoal
-    ? computeRequiredWeeklyPace(signedInGoal.goal, currentYear, postWorkoutAccounting)
-    : null;
-  const celebrationInfo = getWorkoutCelebrationInfo({
-    todayDate,
-    year: currentYear,
-    beforePace: dynamicPace,
-    afterPace: postWorkoutPace,
-    beforeWorkoutDays: signedInAccounting.workoutDays,
-    afterWorkoutDays: postWorkoutAccounting.workoutDays,
   });
 
   const goalReplayInfo: WorkoutCelebrationInfo | null =

@@ -3,7 +3,7 @@
 ## Overview & Eligibility
 
 - An annual end-of-year Spotify-style Wrapped story built into the app, generalizing cleanly to every year (`year` = completed year, `nextYear = year + 1`).
-- **Eligibility:** Only members with **1 or more `worked_out` logs** in the target year receive a Wrapped. Members with **0 workouts** receive no Wrapped and are excluded from group totals, solo missions, and group awards (since they likely set up their account ahead of the new year).
+- **Eligibility:** Only members with **1 or more `worked_out` logs** in the target year receive a Wrapped. Members with **0 workouts** receive no Wrapped and are excluded from group totals, solo missions, and group awards (since they likely set up their account ahead of the new year). If fewer than **2** active members qualify, Part Two (`Your Group`, `Bestie`, and `Group Awards`) is omitted.
 
 ## Release, Visibility, and Timing
 
@@ -14,7 +14,7 @@
   - Remains accessible in **Settings** throughout **Q1 (`Jan 1–Mar 31`)**.
 - **December 31 grace updates:** Logging or editing December 31 on January 1 (within the Jan 1–7 backlog window) updates Wrapped stats and awards dynamically.
 - **Private Preview & Testing:**
-  - `?wrappedPreview=1` previews the current/target year's Wrapped (with real or demo data) and displays a read-only **`Rules table`** diagnostics button detailing each active member's metrics, Personality, `Same-Day` logs, `Plan Kept` follow-through, and Award.
+  - `?wrappedPreview=1` previews the current/target year's Wrapped (with real or demo data) and displays a read-only **`Rules table`** diagnostics button detailing each active member's metrics, Personality, `Same-Day` logs, `Plan Kept` follow-through, `Goal Δ`, `Wks %`, `Final Goal`, `Hit Date`, and Award.
   - Demo mode supports `?demo=1&wrappedPreview=1`, `?demo=1&demoDate=YYYY-MM-DD` (e.g., `2027-01-01` or `2026-12-31`), and `?demo=1&demoPreset=high` (seeded with all 7 members at `>= 35%` and at least 2 at `>= 75%`) to test date-sensitive Wrapped and New Year goal flows safely without touching live data.
 
 ## Shared Definitions
@@ -70,7 +70,7 @@ Wrapped presents an open-canvas, full-viewport story experience with drifting ra
      - Based on `year`'s workout percentage (rounded to whole percents, capped at 100%): **`I like where I am`** (`base%`), **`Let's kick it up a notch`** (`+5%`), **`Let's kill it`** (`+10%`), plus **`Edit ›`** opening a compact dark-and-gold **Custom** modal sheet (`16px` input font size, `%` or `days`). For 0-workout cases or no preset room, falls back to Custom.
      - Pre-set December goal-setters see **`Stick with my goal`** prominently highlighted at the top with a short `"You already have a {nextYear} goal set."` note.
      - Selecting any preset or custom target saves immediately and shows an inline warm gold/cream **`Updated to ... · Undo`** pill toast instead of a blocking confirmation modal.
-     - If no goal is set yet for `nextYear`, **`Skip — no {nextYear} goal for now`** lets the member opt out without triggering a blocking prompt on Jan 2. Members who already set a goal cannot clear/drop it.
+     - If no goal is set yet for `nextYear`, **`Skip, no {nextYear} goal for now`** lets the member opt out without triggering a blocking prompt on Jan 2. Members who already set a goal cannot clear/drop it.
      - **Jan 1 window & goal gates:** All `nextYear` goal setups and changes remain penalty-free (`changeCount = 0`) through **11:59 PM on January 1** (`set_goal` in `supabase/goals.sql` and `MockDataClient`). On Jan 1, Wrapped opens first without `GoalSetupScreen` or `EarlyGoalConfirmModal` in front of it; if the member **closes Wrapped without setting, confirming, or skipping** their `nextYear` goal, the appropriate prompt (`GoalSetupScreen` or `EarlyGoalConfirmModal`) appears immediately on Jan 1. After Jan 1 (in Q1), this slide becomes read-only and directs goal edits to Settings.
    - **Note to Next Year (`note`):**
      - Keepsake stationery aesthetic with envelope emblem, single-line **`A note to future you`** headline, oversized translucent `{nextYear}` watermark, **`TO: {nextYear} ME`** card stamp inside the `16px` textarea (`"Drop a thought, goal, or reminder..."`), and one-line privacy note (`"Shared passcode, keep it light, nothing sensitive."`). Stored in `public.wrapped_notes` (`supabase/wrapped.sql`) without an extra per-user PIN; unlocks on `Jan 1` of `nextYear` in a **`FROM YOUR PAST SELF`** box.

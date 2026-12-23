@@ -71,6 +71,9 @@ export function extractSubscriptionKeys(sub: PushSubscription): {
   const endpoint = sub.endpoint;
   const p256dh = json.keys?.p256dh ?? '';
   const auth = json.keys?.auth ?? '';
+  if (!endpoint || !p256dh || !auth) {
+    throw new Error('Push subscription is missing required keys. Try turning reminders on again.');
+  }
   return { endpoint, p256dh, auth };
 }
 

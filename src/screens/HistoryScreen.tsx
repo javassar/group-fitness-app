@@ -1,7 +1,18 @@
 import { useState } from 'react';
-import type { DayLog, DayStatus, Member, MemberPause } from '../data/types';
+import type {
+  DayLog,
+  DayStatus,
+  Goal,
+  GroupStatsRow,
+  Member,
+  MemberPause,
+  MemberWorkedOutDate,
+} from '../data/types';
 import { formatDateShort, getBacklogMinDate, getDateRangeDescending } from '../lib/dates';
+import { computeWorkoutLogCelebration } from '../lib/goals';
 import { computeMemberPauseSummary, getUnloggedPastDates } from '../lib/pauses';
+import { CelebrationOverlay } from '../components/CelebrationOverlay';
+import { useWorkoutCelebration } from '../lib/useWorkoutCelebration';
 import { ArrowLeftIcon, CheckIcon } from '../components/Icons';
 import { DayEditor } from '../components/DayEditor';
 
@@ -14,10 +25,13 @@ interface HistoryScreenProps {
   isSaving: boolean;
   memberPauses?: MemberPause[];
   prevYearPauses?: MemberPause[];
+  signedInGoal?: Goal | null;
+  signedInStatsRow?: GroupStatsRow;
+  workedOutDates?: MemberWorkedOutDate[];
   initialOnlyUnlogged?: boolean;
   onBackToSelf: () => void;
-  onSaveDayLog: (date: string, status: DayStatus, note: string | null) => Promise<void>;
-  onClearDayLog: (date: string) => Promise<void>;
+  onSaveDayLog: (date: string, status: DayStatus, note: string | null) => Promise<boolean | void>;
+  onClearDayLog: (date: string) => Promise<boolean | void>;
 }
 
 export function HistoryScreen({
@@ -29,6 +43,9 @@ export function HistoryScreen({
   isSaving,
   memberPauses,
   prevYearPauses,
+  signedInGoal,
+  signedInStatsRow,
+  workedOutDates,
   initialOnlyUnlogged = false,
   onBackToSelf,
   onSaveDayLog,
@@ -36,6 +53,8 @@ export function HistoryScreen({
 }: HistoryScreenProps) {
   const [onlyUnlogged, setOnlyUnlogged] = useState(initialOnlyUnlogged);
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
+  const { activeCelebration, runCelebration, cancelCelebration } =
+    useWorkoutCelebration();
 
   const isSelf = viewingMember.id === signedInMemberId;
 
@@ -87,11 +106,47 @@ export function HistoryScreen({
   };
 
   const handleSave = async (date: string, status: DayStatus, note: string | null) => {
-    await onSaveDayLog(date, status, note);
+    const prevStatus = logsMap.get(date)?.status ?? null;
+    const isNewWorkedOut =
+      isSelf && status === 'worked_out' && prevStatus !== 'worked_out';
+
+    let pendingCelebration = null;
+    if (isNewWorkedOut) {
+      const effectiveToday = signedInStatsRow?.memberToday ?? todayDate;
+      const effectiveTodayStatus = signedInStatsRow
+        ? signedInStatsRow.todayStatus
+        : (logsMap.get(todayDate)?.status ?? null);
+      const memberWorkedOut =
+        workedOutDates && workedOutDates.length > 0
+          ? workedOutDates
+              .filter((d) => d.memberId === signedInMemberId)
+              .map((d) => d.logDate)
+          : logs.filter((l) => l.status === 'worked_out').map((l) => l.date);
+
+      pendingCelebration = computeWorkoutLogCelebration({
+        year: currentYear,
+        targetDate: date,
+        memberId: signedInMemberId,
+        memberToday: effectiveToday,
+        todayStatus: effectiveTodayStatus,
+        workedOutDates: memberWorkedOut,
+        goal: signedInGoal,
+        memberPauses: memberPauses ?? [],
+      });
+    } else if (status === 'no_workout') {
+      cancelCelebration();
+    }
+
+    const ok = (await onSaveDayLog(date, status, note)) !== false;
+    if (ok && isNewWorkedOut) {
+      runCelebration(pendingCelebration);
+    }
+    return ok;
   };
 
   const handleClear = async (date: string) => {
-    await onClearDayLog(date);
+    cancelCelebration();
+    return onClearDayLog(date);
   };
 
   interface MonthGroup {
@@ -248,6 +303,7 @@ export function HistoryScreen({
           </section>
         ))
       )}
+      <CelebrationOverlay activeCelebration={activeCelebration} />
     </div>
   );
 }

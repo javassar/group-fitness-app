@@ -424,6 +424,7 @@ export function RoutinesModal({
 interface WeekAsRoutineModalProps {
   weekDays: WeekDayInfo[];
   resolvedTextByDate: Map<string, string>;
+  manualTextByDate?: Map<string, string>;
   todayDate: string;
   weekOffset: number;
   existingRoutineCount: number;
@@ -438,6 +439,7 @@ interface WeekAsRoutineModalProps {
 export function WeekAsRoutineModal({
   weekDays,
   resolvedTextByDate,
+  manualTextByDate,
   todayDate,
   weekOffset,
   existingRoutineCount,
@@ -455,9 +457,14 @@ export function WeekAsRoutineModal({
       ? viewedSunday
       : todayDate;
 
+  const sourceTextByDate =
+    existingRoutineCount > 0 && !replaceExisting && manualTextByDate
+      ? manualTextByDate
+      : resolvedTextByDate;
+
   const { routines, redundantDates } = buildRoutinesFromWeek({
     weekDays,
-    resolvedTextByDate,
+    resolvedTextByDate: sourceTextByDate,
     frequency,
     startDate,
     todayDate,
@@ -511,14 +518,20 @@ export function WeekAsRoutineModal({
         </div>
 
         <div className="routine-preview-list">
-          {routines.map((item) => (
-            <div key={item.text} className="routine-preview-row">
-              <span className="routine-item-text">{item.text}</span>
-              <span className="routine-item-meta">
-                {formatRoutineScheduleSummary(item)}
-              </span>
-            </div>
-          ))}
+          {routines.length > 0 ? (
+            routines.map((item) => (
+              <div key={item.text} className="routine-preview-row">
+                <span className="routine-item-text">{item.text}</span>
+                <span className="routine-item-meta">
+                  {formatRoutineScheduleSummary(item)}
+                </span>
+              </div>
+            ))
+          ) : (
+            <p className="planner-source-note">
+              No custom days left to add as a new routine.
+            </p>
+          )}
         </div>
 
         {existingRoutineCount > 0 && (

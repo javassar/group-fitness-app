@@ -6,8 +6,8 @@ interface DayEditorProps {
   currentStatus: DayStatus | null;
   initialNote: string | null;
   isSaving: boolean;
-  onSave: (status: DayStatus, note: string | null) => Promise<void>;
-  onClear: () => Promise<void>;
+  onSave: (status: DayStatus, note: string | null) => Promise<boolean | void>;
+  onClear: () => Promise<boolean | void>;
 }
 
 export function DayEditor({
@@ -69,8 +69,10 @@ export function DayEditor({
 
   const handleClear = async () => {
     if (isSaving) return;
-    await onClear();
-    setNote('');
+    const ok = (await onClear()) !== false;
+    if (ok) {
+      setNote('');
+    }
   };
 
   return (

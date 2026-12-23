@@ -365,6 +365,19 @@ function cleanupOverlay(): void {
   }
 }
 
+/** Immediately cancels any in-flight sparkle/snowflake/leaf burst and removes the overlay canvas. */
+export function clearSparkleBursts(): void {
+  activeParticles = [];
+  if (typeof document === 'undefined') {
+    if (activeRafId !== null) {
+      cancelAnimationFrame(activeRafId);
+      activeRafId = null;
+    }
+    return;
+  }
+  cleanupOverlay();
+}
+
 /** Launches a flat 2D burst (sparkles, snowflakes, or autumn leaves) on a self-cleaning canvas overlay. */
 export function fireSparkleBurst(
   colors: readonly string[],

@@ -1,6 +1,6 @@
-import type { Goal, GoalType } from '../data/types';
+import type { DayStatus, Goal, GoalType, MemberPause } from '../data/types';
 import { daysInYear } from './dates';
-import type { MemberYearAccounting } from './pauses';
+import { computeMemberYearAccounting, type MemberYearAccounting } from './pauses';
 
 export const GOALS_START_YEAR = Number(import.meta.env.VITE_GOALS_START_YEAR ?? 2026);
 
@@ -198,6 +198,9 @@ export function isGoalMet(
   year: number,
   accounting: GoalPaceAccounting
 ): boolean {
+  if (accounting.workoutDays <= 0 || accounting.effectiveTotalDays <= 0) {
+    return false;
+  }
   return computeRequiredWeeklyPace(goal, year, accounting).workoutsNeeded === 0;
 }
 
@@ -416,4 +419,63 @@ export function getWorkoutCelebrationMessage({
     beforeWorkoutDays,
     afterWorkoutDays,
   }).message;
+}
+
+/**
+ * Computes celebration details for logging `targetDate` as `'worked_out'`
+ * (shared between TodayScreen and HistoryScreen backfills).
+ */
+export function computeWorkoutLogCelebration({
+  year,
+  targetDate,
+  memberId,
+  memberToday,
+  todayStatus,
+  workedOutDates,
+  goal,
+  memberPauses = [],
+}: {
+  year: number;
+  targetDate: string;
+  memberId: string;
+  memberToday: string;
+  todayStatus: DayStatus | null;
+  workedOutDates: Iterable<string>;
+  goal: Goal | null | undefined;
+  memberPauses?: MemberPause[];
+}): WorkoutCelebrationInfo {
+  const beforeAccounting = computeMemberYearAccounting({
+    year,
+    memberId,
+    memberToday,
+    todayStatus,
+    workedOutDates,
+    memberPauses,
+  });
+  const postSet = new Set(workedOutDates);
+  postSet.add(targetDate);
+  const afterAccounting = computeMemberYearAccounting({
+    year,
+    memberId,
+    memberToday,
+    todayStatus: targetDate === memberToday ? 'worked_out' : todayStatus,
+    workedOutDates: postSet,
+    memberPauses,
+  });
+
+  const beforePace = goal
+    ? computeRequiredWeeklyPace(goal, year, beforeAccounting)
+    : null;
+  const afterPace = goal
+    ? computeRequiredWeeklyPace(goal, year, afterAccounting)
+    : null;
+
+  return getWorkoutCelebrationInfo({
+    todayDate: memberToday,
+    year,
+    beforePace,
+    afterPace,
+    beforeWorkoutDays: beforeAccounting.workoutDays,
+    afterWorkoutDays: afterAccounting.workoutDays,
+  });
 }

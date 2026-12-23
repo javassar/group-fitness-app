@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MockDataClient } from '../data/mockClient';
 import type { Plan, PlanRoutine } from '../data/types';
 import { todayLocal } from './dates';
@@ -15,6 +15,7 @@ import {
   getPlannerWeekDatesByOffset,
   getRollingPlannerDates,
   getRollingPlannerFetchRange,
+  isRoutineActive,
   readPlannerViewMode,
   resolvePlanForDate,
   routineMatchesDate,
@@ -204,6 +205,7 @@ describe('Repeating workout routines & single-day overrides', () => {
       weekdays: [1, 3, 5],
       monthlyOrdinal: null,
       startDate: '2026-11-28',
+      endDate: null,
       createdAt: '',
       updatedAt: '',
     };
@@ -221,6 +223,7 @@ describe('Repeating workout routines & single-day overrides', () => {
       weekdays: [6],
       monthlyOrdinal: null,
       startDate: '2026-11-28',
+      endDate: null,
       createdAt: '',
       updatedAt: '',
     };
@@ -237,6 +240,7 @@ describe('Repeating workout routines & single-day overrides', () => {
       weekdays: [6],
       monthlyOrdinal: 1,
       startDate: '2026-11-28',
+      endDate: null,
       createdAt: '',
       updatedAt: '',
     };
@@ -253,6 +257,7 @@ describe('Repeating workout routines & single-day overrides', () => {
       weekdays: [1],
       monthlyOrdinal: -1,
       startDate: '2026-11-01',
+      endDate: null,
       createdAt: '',
       updatedAt: '',
     };
@@ -284,6 +289,7 @@ describe('Repeating workout routines & single-day overrides', () => {
         weekdays: [1, 3],
         monthlyOrdinal: null,
         startDate: '2026-11-28',
+        endDate: null,
         createdAt: '',
         updatedAt: '',
       },
@@ -295,6 +301,7 @@ describe('Repeating workout routines & single-day overrides', () => {
         weekdays: [3],
         monthlyOrdinal: null,
         startDate: '2026-11-28',
+        endDate: null,
         createdAt: '',
         updatedAt: '',
       },
@@ -456,5 +463,132 @@ describe('MockDataClient plans & routines support', () => {
     expect(jackieRoutines[0].text).toBe('swim');
     const plansTomorrow = await client.getPlans(tomorrow, tomorrow);
     expect(plansTomorrow.find((p) => p.memberId === 'm-jackie')).toBeUndefined();
+  });
+
+  it('returns getPlanRoutines sorted by memberId, createdAt, id to match Postgres', async () => {
+    const client = new MockDataClient('test');
+    const today = todayLocal();
+
+    await client.upsertPlanRoutine('m-jackie', {
+      text: 'second',
+      frequency: 'weekly',
+      weekdays: [2],
+      monthlyOrdinal: null,
+      startDate: today,
+    });
+    const sorted = await client.getPlanRoutines();
+    for (let i = 1; i < sorted.length; i += 1) {
+      const prev = sorted[i - 1];
+      const curr = sorted[i];
+      const cmp =
+        prev.memberId.localeCompare(curr.memberId) ||
+        prev.createdAt.localeCompare(curr.createdAt) ||
+        prev.id.localeCompare(curr.id);
+      expect(cmp).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it('respects endDate cutoff in routineMatchesDate and isRoutineActive', () => {
+    const ended: PlanRoutine = {
+      id: 'r-ended',
+      memberId: 'm1',
+      text: 'upper body',
+      frequency: 'weekly',
+      weekdays: [1, 3],
+      monthlyOrdinal: null,
+      startDate: '2026-01-05',
+      endDate: '2026-03-31',
+      createdAt: '',
+      updatedAt: '',
+    };
+    expect(routineMatchesDate(ended, '2026-03-30')).toBe(true); // Mon before cutoff
+    expect(routineMatchesDate(ended, '2026-04-01')).toBe(false); // Wed after cutoff
+    expect(isRoutineActive(ended, '2026-03-31')).toBe(true);
+    expect(isRoutineActive(ended, '2026-04-01')).toBe(false);
+  });
+
+  describe('endDate history preservation across edits, deletes, and replacements', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('closes out past routine with endDate on edit/delete/replace while preserving history', async () => {
+      vi.useFakeTimers();
+      // Start on Wed Apr 1, 2026
+      vi.setSystemTime(new Date(2026, 3, 1, 12, 0, 0));
+      const client = new MockDataClient('test');
+
+      const origId = await client.upsertPlanRoutine('m-jan', {
+        text: 'upper body',
+        frequency: 'weekly',
+        weekdays: [1, 3], // Mon & Wed
+        monthlyOrdinal: null,
+        startDate: '2026-04-01',
+      });
+
+      // Advance to Mon May 4, 2026 and edit the routine to 'push day'
+      vi.setSystemTime(new Date(2026, 4, 4, 12, 0, 0));
+      const newId = await client.upsertPlanRoutine('m-jan', {
+        id: origId,
+        text: 'push day',
+        frequency: 'weekly',
+        weekdays: [1, 3],
+        monthlyOrdinal: null,
+        startDate: '2026-05-04',
+      });
+
+      expect(newId).not.toBe(origId);
+      let janRoutines = (await client.getPlanRoutines()).filter(
+        (r) => r.memberId === 'm-jan'
+      );
+      const oldVersion = janRoutines.find((r) => r.id === origId);
+      const newVersion = janRoutines.find((r) => r.id === newId);
+      expect(oldVersion?.endDate).toBe('2026-05-03');
+      expect(newVersion?.startDate).toBe('2026-05-04');
+      expect(newVersion?.endDate).toBeNull();
+      expect(janRoutines.filter((r) => isRoutineActive(r, '2026-05-04'))).toHaveLength(1);
+
+      // Past Wed Apr 15 resolves to 'upper body'; May 4 onward resolves to 'push day'
+      expect(resolvePlanForDate('2026-04-15', new Map(), janRoutines).text).toBe('upper body');
+      expect(resolvePlanForDate('2026-05-04', new Map(), janRoutines).text).toBe('push day');
+
+      // Advance to Wed May 20, 2026 and delete the active routine
+      vi.setSystemTime(new Date(2026, 4, 20, 12, 0, 0));
+      await client.deletePlanRoutine('m-jan', newId);
+      janRoutines = (await client.getPlanRoutines()).filter((r) => r.memberId === 'm-jan');
+      const deletedVersion = janRoutines.find((r) => r.id === newId);
+      expect(deletedVersion?.endDate).toBe('2026-05-19');
+      expect(janRoutines.filter((r) => isRoutineActive(r, '2026-05-20'))).toHaveLength(0);
+      expect(resolvePlanForDate('2026-05-18', new Map(), janRoutines).text).toBe('push day');
+      expect(resolvePlanForDate('2026-05-20', new Map(), janRoutines).text).toBeNull();
+
+      // Add a new routine on May 20, then advance to Jun 1 and replace existing routines
+      await client.upsertPlanRoutine('m-jan', {
+        text: 'kettlebells',
+        frequency: 'weekly',
+        weekdays: [5],
+        monthlyOrdinal: null,
+        startDate: '2026-05-20',
+      });
+      vi.setSystemTime(new Date(2026, 5, 1, 12, 0, 0));
+      await client.replaceMemberRoutines(
+        'm-jan',
+        [
+          {
+            text: 'swim',
+            frequency: 'weekly',
+            weekdays: [2],
+            monthlyOrdinal: null,
+            startDate: '2026-06-01',
+          },
+        ],
+        true,
+        []
+      );
+      janRoutines = (await client.getPlanRoutines()).filter((r) => r.memberId === 'm-jan');
+      expect(resolvePlanForDate('2026-05-22', new Map(), janRoutines).text).toBe('kettlebells');
+      expect(resolvePlanForDate('2026-06-02', new Map(), janRoutines).text).toBe('swim');
+      expect(janRoutines.filter((r) => isRoutineActive(r, '2026-06-01'))).toHaveLength(1);
+    });
   });
 });

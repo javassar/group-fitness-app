@@ -11,6 +11,9 @@ create table if not exists public.wrapped_notes (
 
 alter table public.wrapped_notes enable row level security;
 
+-- Ensure logged_same_day exists if day_logs predates fixes_3_timezone.sql.
+alter table if exists public.day_logs add column if not exists logged_same_day boolean;
+
 -- Fetches all day_logs (worked_out and no_workout, without notes) for all members in a year
 -- so Wrapped can compute tracking start dates, Bestie phi, Solo missions, same-day logging, and Awards.
 drop function if exists public.get_group_year_logs(text, int);

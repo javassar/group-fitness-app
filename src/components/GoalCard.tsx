@@ -230,11 +230,18 @@ export function GoalCard({
             {dynamicPace ? (
               <div className="modal-breakdown">
                 {dynamicPace.workoutsNeeded === 0 ? (
-                  <p>
-                    You have already reached your {dynamicPace.workoutsGoal}
-                    -workout target for {year}, so your remaining pace is{' '}
-                    <strong>{paceText}</strong>.
-                  </p>
+                  dynamicPace.workoutsGoal === 0 ? (
+                    <p>
+                      All remaining days in {year} are currently paused, so your
+                      required pace is <strong>{paceText}</strong>.
+                    </p>
+                  ) : (
+                    <p>
+                      You have already reached your {dynamicPace.workoutsGoal}
+                      -workout target for {year}, so your remaining pace is{' '}
+                      <strong>{paceText}</strong>.
+                    </p>
+                  )
                 ) : dynamicPace.daysRemaining === 0 ? (
                   <p>
                     Right now, you still need{' '}

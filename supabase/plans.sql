@@ -29,23 +29,37 @@ create table if not exists public.plan_routines (
   weekdays integer[] not null check (cardinality(weekdays) >= 1 and weekdays <@ array[0, 1, 2, 3, 4, 5, 6]),
   monthly_ordinal integer check (monthly_ordinal is null or monthly_ordinal in (1, 2, 3, 4, -1)),
   start_date date not null,
+  end_date date,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint plan_routines_monthly_check check (
     (frequency <> 'monthly' and monthly_ordinal is null)
     or (frequency = 'monthly' and monthly_ordinal is not null and cardinality(weekdays) = 1)
+  ),
+  constraint plan_routines_date_range_check check (
+    end_date is null or end_date >= start_date
   )
+);
+
+-- Upgrade existing plan_routines table if it was created before end_date was added.
+alter table public.plan_routines add column if not exists end_date date;
+alter table public.plan_routines drop constraint if exists plan_routines_date_range_check;
+alter table public.plan_routines add constraint plan_routines_date_range_check check (
+  end_date is null or end_date >= start_date
 );
 
 -- Row level security with no policies: all access goes through the functions below.
 alter table public.plans enable row level security;
 alter table public.plan_routines enable row level security;
 
+drop function if exists public.routine_matches_date(text, integer[], integer, date, date);
+
 create or replace function public.routine_matches_date(
   p_frequency text,
   p_weekdays integer[],
   p_monthly_ordinal integer,
   p_start_date date,
+  p_end_date date,
   p_date date
 )
 returns boolean
@@ -59,6 +73,10 @@ declare
   v_nth integer;
 begin
   if p_date < p_start_date then
+    return false;
+  end if;
+
+  if p_end_date is not null and p_date > p_end_date then
     return false;
   end if;
 
@@ -183,6 +201,9 @@ begin
 end;
 $$;
 
+-- Drop prior signature so adding end_date to the return table upgrades cleanly.
+drop function if exists public.get_plan_routines(text);
+
 create or replace function public.get_plan_routines(p_passcode text)
 returns table (
   id uuid,
@@ -192,6 +213,7 @@ returns table (
   weekdays integer[],
   monthly_ordinal integer,
   start_date date,
+  end_date date,
   created_at timestamptz,
   updated_at timestamptz
 )
@@ -210,6 +232,7 @@ begin
       r.weekdays,
       r.monthly_ordinal,
       r.start_date,
+      r.end_date,
       r.created_at,
       r.updated_at
     from plan_routines r
@@ -236,8 +259,11 @@ declare
   v_today date;
   v_clean text;
   v_start date;
+  v_cutoff date;
   v_weekdays integer[];
   v_ordinal integer;
+  v_existing_start date;
+  v_existing_end date;
   v_id uuid;
 begin
   perform assert_passcode(p_passcode);
@@ -301,26 +327,54 @@ begin
 
   if p_routine_id is null then
     insert into plan_routines (
-      member_id, text, frequency, weekdays, monthly_ordinal, start_date, created_at, updated_at
+      member_id, text, frequency, weekdays, monthly_ordinal, start_date, end_date, created_at, updated_at
     )
     values (
-      p_member_id, v_clean, p_frequency, v_weekdays, v_ordinal, v_start, now(), now()
+      p_member_id, v_clean, p_frequency, v_weekdays, v_ordinal, v_start, null, now(), now()
     )
     returning plan_routines.id into v_id;
   else
-    update plan_routines
-    set text = v_clean,
-        frequency = p_frequency,
-        weekdays = v_weekdays,
-        monthly_ordinal = v_ordinal,
-        start_date = v_start,
-        updated_at = now()
-    where plan_routines.id = p_routine_id
-      and plan_routines.member_id = p_member_id
-    returning plan_routines.id into v_id;
+    select r.start_date, r.end_date
+      into v_existing_start, v_existing_end
+      from plan_routines r
+      where r.id = p_routine_id
+        and r.member_id = p_member_id;
 
-    if v_id is null then
+    if v_existing_start is null then
       raise exception 'routine not found';
+    end if;
+
+    if v_existing_end is not null and v_existing_end < v_today then
+      raise exception 'archived routine cannot be edited';
+    end if;
+
+    if v_existing_start < v_today then
+      -- Preserve past occurrences by closing out the prior version and inserting a new row from v_start onward.
+      v_cutoff := v_start - 1;
+      update plan_routines
+      set end_date = least(coalesce(end_date, v_cutoff), v_cutoff),
+          updated_at = now()
+      where plan_routines.id = p_routine_id
+        and plan_routines.member_id = p_member_id;
+
+      insert into plan_routines (
+        member_id, text, frequency, weekdays, monthly_ordinal, start_date, end_date, created_at, updated_at
+      )
+      values (
+        p_member_id, v_clean, p_frequency, v_weekdays, v_ordinal, v_start, null, now(), now()
+      )
+      returning plan_routines.id into v_id;
+    else
+      update plan_routines
+      set text = v_clean,
+          frequency = p_frequency,
+          weekdays = v_weekdays,
+          monthly_ordinal = v_ordinal,
+          start_date = v_start,
+          updated_at = now()
+      where plan_routines.id = p_routine_id
+        and plan_routines.member_id = p_member_id
+      returning plan_routines.id into v_id;
     end if;
   end if;
 
@@ -338,10 +392,41 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+declare
+  v_today date;
+  v_existing_start date;
+  v_cutoff date;
 begin
   perform assert_passcode(p_passcode);
-  delete from plan_routines
-  where id = p_routine_id and member_id = p_member_id;
+
+  select (now() at time zone m.time_zone)::date
+    into v_today
+    from members m
+    where m.id = p_member_id;
+
+  if v_today is null then
+    raise exception 'unknown member';
+  end if;
+
+  select r.start_date
+    into v_existing_start
+    from plan_routines r
+    where r.id = p_routine_id and r.member_id = p_member_id;
+
+  if v_existing_start is null then
+    return;
+  end if;
+
+  if v_existing_start < v_today then
+    v_cutoff := v_today - 1;
+    update plan_routines
+    set end_date = least(coalesce(end_date, v_cutoff), v_cutoff),
+        updated_at = now()
+    where id = p_routine_id and member_id = p_member_id;
+  else
+    delete from plan_routines
+    where id = p_routine_id and member_id = p_member_id;
+  end if;
 end;
 $$;
 
@@ -365,6 +450,8 @@ declare
   v_freq text;
   v_ord integer;
   v_start date;
+  v_min_start date;
+  v_cutoff date;
 begin
   perform assert_passcode(p_passcode);
 
@@ -378,7 +465,22 @@ begin
   end if;
 
   if coalesce(p_replace_existing, true) then
-    delete from plan_routines where member_id = p_member_id;
+    select min(greatest(coalesce(nullif(el->>'startDate', '')::date, v_today), v_today))
+      into v_min_start
+      from jsonb_array_elements(coalesce(p_routines, '[]'::jsonb)) as el;
+
+    v_cutoff := coalesce(v_min_start, v_today) - 1;
+
+    delete from plan_routines
+    where member_id = p_member_id
+      and start_date > v_cutoff;
+
+    update plan_routines
+    set end_date = v_cutoff,
+        updated_at = now()
+    where member_id = p_member_id
+      and start_date <= v_cutoff
+      and (end_date is null or end_date > v_cutoff);
   end if;
 
   for v_item in select * from jsonb_array_elements(coalesce(p_routines, '[]'::jsonb))
@@ -404,14 +506,22 @@ begin
     if cardinality(v_weekdays) = 0 then
       raise exception 'select at least one weekday';
     end if;
+    if v_freq = 'monthly' then
+      if cardinality(v_weekdays) <> 1 then
+        raise exception 'monthly routine must target one weekday';
+      end if;
+      if v_ord is null or v_ord not in (1, 2, 3, 4, -1) then
+        raise exception 'invalid monthly position';
+      end if;
+    end if;
 
     insert into plan_routines (
-      member_id, text, frequency, weekdays, monthly_ordinal, start_date, created_at, updated_at
+      member_id, text, frequency, weekdays, monthly_ordinal, start_date, end_date, created_at, updated_at
     )
     values (
       p_member_id, v_clean, v_freq, v_weekdays,
       case when v_freq = 'monthly' then v_ord else null end,
-      v_start, now(), now()
+      v_start, null, now(), now()
     );
   end loop;
 
@@ -456,7 +566,7 @@ begin
       from member_days md
       join plan_routines r on r.member_id = md.member_id
       where not exists (select 1 from overrides o where o.member_id = md.member_id)
-        and routine_matches_date(r.frequency, r.weekdays, r.monthly_ordinal, r.start_date, md.local_today)
+        and routine_matches_date(r.frequency, r.weekdays, r.monthly_ordinal, r.start_date, r.end_date, md.local_today)
       group by md.member_id
     )
     select o.member_id, o.text as planned_text

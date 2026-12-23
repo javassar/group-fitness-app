@@ -17,6 +17,18 @@ create table if not exists public.push_subscriptions (
 
 alter table public.push_subscriptions enable row level security;
 
+-- Ensure member_pauses exists if reminders.sql is run before pauses.sql on a fresh database.
+create table if not exists public.member_pauses (
+  id bigint generated always as identity primary key,
+  member_id uuid not null references public.members (id) on delete cascade,
+  year int not null check (year between 2000 and 2100),
+  start_date date not null,
+  end_date date,
+  created_at timestamptz not null default now()
+);
+
+alter table public.member_pauses enable row level security;
+
 -- Internal helper: checks the secret used by the Vercel sender functions.
 create or replace function public.assert_sender_secret(p_secret text)
 returns void
@@ -150,6 +162,12 @@ begin
     where not exists (
             select 1 from day_logs l
             where l.member_id = m.id and l.log_date = t.local_today
+          )
+      and not exists (
+            select 1 from member_pauses mp
+            where mp.member_id = m.id
+              and mp.start_date <= t.local_today
+              and (mp.end_date is null or mp.end_date >= t.local_today)
           )
       and (m.reminders_paused_until is null or m.reminders_paused_until < t.local_today)
       and (

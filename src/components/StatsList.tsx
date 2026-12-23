@@ -8,6 +8,7 @@ import type {
 } from '../data/types';
 import { describeGoalShort, GOALS_START_YEAR } from '../lib/goals';
 import {
+  collapseGoalHistoryWithin24h,
   computeStatusHistory,
   countGoalDirections,
   formatGoalDirectionText,
@@ -104,9 +105,10 @@ export function StatsList({
     const memberHistory = (goalHistory ?? []).filter(
       (h) => h.memberId === row.memberId
     );
+    const collapsedMemberHistory = collapseGoalHistoryWithin24h(memberHistory);
     const directionText =
       showGoals && goal
-        ? formatGoalDirectionText(countGoalDirections(memberHistory, currentYear))
+        ? formatGoalDirectionText(countGoalDirections(collapsedMemberHistory, currentYear))
         : null;
 
     return {

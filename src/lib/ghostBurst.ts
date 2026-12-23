@@ -151,6 +151,7 @@ function buildHeartSvg(color: string, sizePx: number): SVGSVGElement {
 }
 
 let activeLayer: HTMLDivElement | null = null;
+const activeCleanups = new Set<() => void>();
 
 function ensureFloatingLayer(): HTMLDivElement {
   if (!activeLayer) {
@@ -163,6 +164,17 @@ function ensureFloatingLayer(): HTMLDivElement {
     document.body.appendChild(activeLayer);
   }
   return activeLayer;
+}
+
+/** Immediately cancels any active ghost/heart floating particles and removes the overlay layer. */
+export function clearFloatingBursts(): void {
+  for (const cleanup of Array.from(activeCleanups)) {
+    cleanup();
+  }
+  activeCleanups.clear();
+  if (activeLayer && activeLayer.parentNode) {
+    activeLayer.remove();
+  }
 }
 
 function spawnFloatingElements(
@@ -190,9 +202,12 @@ function spawnFloatingElements(
     el.appendChild(createSvg(cfg));
 
     let cleaned = false;
+    let fallbackTimer = 0;
     const removeElement = () => {
       if (cleaned) return;
       cleaned = true;
+      activeCleanups.delete(removeElement);
+      if (fallbackTimer) window.clearTimeout(fallbackTimer);
       el.removeEventListener('animationend', removeElement);
       el.remove();
       if (layer.childElementCount === 0 && layer.parentNode) {
@@ -200,8 +215,12 @@ function spawnFloatingElements(
       }
     };
 
+    activeCleanups.add(removeElement);
     el.addEventListener('animationend', removeElement);
-    window.setTimeout(removeElement, cfg.delayMs + cfg.durationMs + 150);
+    fallbackTimer = window.setTimeout(
+      removeElement,
+      cfg.delayMs + cfg.durationMs + 150
+    );
     layer.appendChild(el);
   }
 }

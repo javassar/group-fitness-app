@@ -12,7 +12,7 @@ create table if not exists public.member_goals (
 create table if not exists public.goal_changes (
   id bigint generated always as identity primary key,
   member_id uuid not null references public.members (id) on delete cascade,
-  year int not null,
+  year int not null check (year between 2000 and 2100),
   old_goal_type text,
   old_goal_value int,
   new_goal_type text not null,
@@ -20,6 +20,11 @@ create table if not exists public.goal_changes (
   effective_date date,
   changed_at timestamptz not null default now()
 );
+
+-- Upgrade existing goal_changes table safely if created before effective_date / year check.
+alter table public.goal_changes add column if not exists effective_date date;
+alter table public.goal_changes drop constraint if exists goal_changes_year_check;
+alter table public.goal_changes add constraint goal_changes_year_check check (year between 2000 and 2100);
 
 alter table public.member_goals enable row level security;
 alter table public.goal_changes enable row level security;

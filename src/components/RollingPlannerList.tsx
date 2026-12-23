@@ -13,6 +13,9 @@ interface RollingPlannerListProps {
   myRoutines: ReadonlyArray<PlanRoutine>;
   myWorkedOutSet: ReadonlySet<string>;
   myPausedSet: ReadonlySet<string>;
+  drafts?: Record<string, string>;
+  onDraftChange?: (date: string, value: string) => void;
+  onClearDraft?: (date: string) => void;
   onSavePlan: (date: string, text: string, isSkip?: boolean) => Promise<void>;
   onResetDay: (date: string) => Promise<void>;
   onSaveStatusChange?: (status: string | null) => void;
@@ -38,6 +41,9 @@ export function RollingPlannerList({
   myRoutines,
   myWorkedOutSet,
   myPausedSet,
+  drafts,
+  onDraftChange,
+  onClearDraft,
   onSavePlan,
   onResetDay,
   onSaveStatusChange,
@@ -107,6 +113,13 @@ export function RollingPlannerList({
               const resolved = resolvePlanForDate(date, myPlanEntries, myRoutines);
               const isWorkedOut = !isBeforeYear && myWorkedOutSet.has(date);
               const isPaused = !isBeforeYear && !isWorkedOut && myPausedSet.has(date);
+              const hasDraft = !isPast && drafts !== undefined && date in drafts;
+              const draftText = hasDraft ? drafts[date] : undefined;
+              const hasUnsavedDraft =
+                draftText !== undefined && draftText !== (resolved.text ?? '');
+              const collapsedPreviewText = hasUnsavedDraft
+                ? draftText || 'Unsaved draft'
+                : resolved.text;
 
               let dotClass = 'is-unlogged';
               if (isPast) {
@@ -207,12 +220,12 @@ export function RollingPlannerList({
                     </div>
                   </button>
 
-                  {resolved.text && !isExpanded && (
+                  {collapsedPreviewText && !isExpanded && (
                     <div
                       className={`ledger-row-plan${isPast ? '' : ' is-interactive'}`}
                       onClick={!isPast ? () => handleToggleDate(date) : undefined}
                     >
-                      {resolved.text}
+                      {collapsedPreviewText}
                     </div>
                   )}
 
@@ -220,6 +233,15 @@ export function RollingPlannerList({
                     <PlanDayEditor
                       date={date}
                       resolved={resolved}
+                      draft={draftText}
+                      onDraftChange={
+                        onDraftChange
+                          ? (next) => onDraftChange(date, next)
+                          : undefined
+                      }
+                      onClearDraft={
+                        onClearDraft ? () => onClearDraft(date) : undefined
+                      }
                       onSavePlan={onSavePlan}
                       onResetDay={onResetDay}
                       onSaveStatusChange={onSaveStatusChange}

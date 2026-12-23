@@ -201,11 +201,23 @@ export function getEffectiveRoutineStartDate(
   return todayDate;
 }
 
+export function isRoutineActive(
+  routine: Pick<PlanRoutine, 'endDate'>,
+  todayDate: string
+): boolean {
+  return routine.endDate === null || routine.endDate >= todayDate;
+}
+
 export function routineMatchesDate(
-  routine: Pick<PlanRoutine, 'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate'>,
+  routine: Pick<PlanRoutine, 'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate'> & {
+    endDate?: string | null;
+  },
   dateStr: string
 ): boolean {
   if (dateStr < routine.startDate) {
+    return false;
+  }
+  if (routine.endDate && dateStr > routine.endDate) {
     return false;
   }
 

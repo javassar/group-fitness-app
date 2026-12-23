@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type {
   GroupStatsRow,
   MemberPause,
@@ -21,6 +21,7 @@ import {
   getPlannerWeekDatesByOffset,
   getRollingPlannerDates,
   getRollingPlannerFetchRange,
+  isRoutineActive,
   readPlannerViewMode,
   resolvePlanForDate,
   savePlannerViewMode,
@@ -58,6 +59,8 @@ interface PlannerScreenProps {
     replaceExisting: boolean,
     redundantDates: string[]
   ) => Promise<void>;
+  drafts?: Record<string, string>;
+  onDraftsChange?: Dispatch<SetStateAction<Record<string, string>>>;
 }
 
 export function PlannerScreen({
@@ -74,6 +77,8 @@ export function PlannerScreen({
   onSaveRoutine,
   onDeleteRoutine,
   onReplaceMemberRoutines,
+  drafts: draftsProp,
+  onDraftsChange,
 }: PlannerScreenProps) {
   const [scope, setScope] = useState<PlannerScope>('mine');
   const [viewMode, setViewMode] = useState<PlannerViewMode>(() => readPlannerViewMode());
@@ -83,13 +88,21 @@ export function PlannerScreen({
     DEFAULT_ROLLING_FORWARD_DAYS
   );
   const [showPastDays, setShowPastDays] = useState<boolean>(false);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [localDrafts, setLocalDrafts] = useState<Record<string, string>>({});
+  const drafts = draftsProp ?? localDrafts;
+  const setDrafts = onDraftsChange ?? setLocalDrafts;
+  const [saveNotice, setSaveNotice] = useState<string | null>(() =>
+    Object.keys(drafts).length > 0 && readPlannerViewMode() === 'week'
+      ? 'Unsaved draft'
+      : null
+  );
   const [isCopying, setIsCopying] = useState(false);
   const [showRoutinesModal, setShowRoutinesModal] = useState(false);
   const [showWeekRoutineModal, setShowWeekRoutineModal] = useState(false);
+  const [savingDates, setSavingDates] = useState<Set<string>>(() => new Set());
 
   const draftsRef = useRef(drafts);
+  const setDraftsRef = useRef(setDrafts);
 
   const myPlanEntries = new Map<string, Plan>();
   for (const plan of plans) {
@@ -100,11 +113,15 @@ export function PlannerScreen({
   const myPlanEntriesRef = useRef(myPlanEntries);
 
   const myRoutines = planRoutines.filter((r) => r.memberId === signedInMemberId);
+  const activeRoutines = myRoutines.filter((r) => isRoutineActive(r, todayDate));
   const myRoutinesRef = useRef(myRoutines);
 
   const onSavePlanRef = useRef(onSavePlan);
 
-  const dirtyDatesRef = useRef<Set<string>>(new Set());
+  const dirtyDatesRef = useRef<Set<string>>(new Set(Object.keys(drafts)));
+  const savingDatesRef = useRef<Set<string>>(new Set());
+  const reFlushDatesRef = useRef<Set<string>>(new Set());
+  const inFlightSavePromisesRef = useRef<Map<string, Promise<void>>>(new Map());
   const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const modeDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -144,43 +161,85 @@ export function PlannerScreen({
       return;
     }
 
-    const draftVal = draftsRef.current[date];
-    if (draftVal === undefined) {
-      dirtyDatesRef.current.delete(date);
-      return;
-    }
-
-    const resolved = resolvePlanForDate(
-      date,
-      myPlanEntriesRef.current,
-      myRoutinesRef.current
-    );
-
-    const clearDraftIfUnchanged = () => {
-      if (draftsRef.current[date] === draftVal) {
-        dirtyDatesRef.current.delete(date);
-        setDrafts((prev) => {
-          if (prev[date] !== draftVal) return prev;
-          const next = { ...prev };
-          delete next[date];
-          return next;
-        });
+    if (savingDatesRef.current.has(date)) {
+      reFlushDatesRef.current.add(date);
+      const existingPromise = inFlightSavePromisesRef.current.get(date);
+      if (existingPromise) {
+        await existingPromise;
       }
-    };
-
-    const action = computePlanSaveAction(draftVal, resolved);
-    if (action.kind === 'noop') {
-      clearDraftIfUnchanged();
       return;
     }
 
-    setSaveNotice('Saving...');
+    savingDatesRef.current.add(date);
+    setSavingDates(new Set(savingDatesRef.current));
+
+    const saveTask = (async () => {
+      try {
+        while (dirtyDatesRef.current.has(date)) {
+          reFlushDatesRef.current.delete(date);
+
+          const draftVal = draftsRef.current[date];
+          if (draftVal === undefined) {
+            dirtyDatesRef.current.delete(date);
+            break;
+          }
+
+          const resolved = resolvePlanForDate(
+            date,
+            myPlanEntriesRef.current,
+            myRoutinesRef.current
+          );
+
+          const action = computePlanSaveAction(draftVal, resolved);
+          if (action.kind === 'noop') {
+            if (draftsRef.current[date] === draftVal) {
+              dirtyDatesRef.current.delete(date);
+              setDraftsRef.current((prev) => {
+                if (prev[date] !== draftVal) return prev;
+                const next = { ...prev };
+                delete next[date];
+                return next;
+              });
+            }
+            break;
+          }
+
+          setSaveNotice('Saving...');
+          try {
+            await onSavePlanRef.current(date, action.text, action.isSkip);
+            if (draftsRef.current[date] === draftVal) {
+              dirtyDatesRef.current.delete(date);
+              setDraftsRef.current((prev) => {
+                if (prev[date] !== draftVal) return prev;
+                const next = { ...prev };
+                delete next[date];
+                return next;
+              });
+            }
+            setSaveNotice(reFlushDatesRef.current.has(date) ? 'Saving...' : 'Saved');
+          } catch {
+            setSaveNotice('Save failed');
+            break;
+          }
+
+          if (!reFlushDatesRef.current.has(date)) {
+            break;
+          }
+        }
+      } finally {
+        reFlushDatesRef.current.delete(date);
+        savingDatesRef.current.delete(date);
+        setSavingDates(new Set(savingDatesRef.current));
+      }
+    })();
+
+    inFlightSavePromisesRef.current.set(date, saveTask);
     try {
-      await onSavePlanRef.current(date, action.text, action.isSkip);
-      clearDraftIfUnchanged();
-      setSaveNotice('Saved');
-    } catch {
-      setSaveNotice('Save failed');
+      await saveTask;
+    } finally {
+      if (inFlightSavePromisesRef.current.get(date) === saveTask) {
+        inFlightSavePromisesRef.current.delete(date);
+      }
     }
   }, []);
 
@@ -200,6 +259,7 @@ export function PlannerScreen({
 
   useEffect(() => {
     draftsRef.current = drafts;
+    setDraftsRef.current = setDrafts;
     myPlanEntriesRef.current = myPlanEntries;
     myRoutinesRef.current = myRoutines;
     onSavePlanRef.current = onSavePlan;
@@ -290,13 +350,81 @@ export function PlannerScreen({
     .map((d) => d.date);
 
   const resolvedWeekTexts = new Map<string, string>();
+  const manualWeekTexts = new Map<string, string>();
   for (const day of weekDays) {
     const resolved = resolvePlanForDate(day.date, myPlanEntries, myRoutines);
     const val = day.date in drafts ? drafts[day.date] : (resolved.text ?? '');
-    if (val.trim()) {
-      resolvedWeekTexts.set(day.date, val.trim());
+    const trimmed = val.trim();
+    if (trimmed) {
+      resolvedWeekTexts.set(day.date, trimmed);
+      if (day.date in drafts || resolved.source !== 'routine') {
+        manualWeekTexts.set(day.date, trimmed);
+      }
     }
   }
+
+  const handleRollingDraftChange = (date: string, nextValue: string) => {
+    setDrafts((prev) => ({ ...prev, [date]: nextValue }));
+  };
+
+  const handleClearDraft = (date: string) => {
+    const existingTimer = timersRef.current.get(date);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      timersRef.current.delete(date);
+    }
+    reFlushDatesRef.current.delete(date);
+    dirtyDatesRef.current.delete(date);
+    setDrafts((prev) => {
+      if (!(date in prev)) return prev;
+      const next = { ...prev };
+      delete next[date];
+      return next;
+    });
+  };
+
+  const handleConfirmWeekRoutine = async (
+    routines: PlanRoutineInput[],
+    replaceExisting: boolean,
+    redundantDates: string[]
+  ) => {
+    const pendingWaits: Promise<void>[] = [];
+    for (const date of redundantDates) {
+      const timer = timersRef.current.get(date);
+      if (timer) {
+        clearTimeout(timer);
+        timersRef.current.delete(date);
+      }
+      reFlushDatesRef.current.delete(date);
+      const activeSave = inFlightSavePromisesRef.current.get(date);
+      if (activeSave) {
+        pendingWaits.push(activeSave);
+      }
+    }
+    if (pendingWaits.length > 0) {
+      await Promise.allSettled(pendingWaits);
+    }
+
+    await onReplaceMemberRoutines(routines, replaceExisting, redundantDates);
+
+    if (redundantDates.length > 0) {
+      for (const date of redundantDates) {
+        dirtyDatesRef.current.delete(date);
+        reFlushDatesRef.current.delete(date);
+      }
+      setDrafts((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const date of redundantDates) {
+          if (date in next) {
+            delete next[date];
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+  };
 
   const handleDraftChange = (date: string, nextValue: string) => {
     dirtyDatesRef.current.add(date);
@@ -314,11 +442,13 @@ export function PlannerScreen({
   };
 
   const handleResetDay = async (date: string) => {
+    if (savingDatesRef.current.has(date)) return;
     const existingTimer = timersRef.current.get(date);
     if (existingTimer) {
       clearTimeout(existingTimer);
       timersRef.current.delete(date);
     }
+    reFlushDatesRef.current.delete(date);
     dirtyDatesRef.current.delete(date);
     setDrafts((prev) => {
       if (!(date in prev)) return prev;
@@ -327,12 +457,17 @@ export function PlannerScreen({
       return next;
     });
 
+    savingDatesRef.current.add(date);
+    setSavingDates(new Set(savingDatesRef.current));
     setSaveNotice('Saving...');
     try {
       await onSavePlan(date, '', false);
       setSaveNotice('Saved');
     } catch {
       setSaveNotice('Save failed');
+    } finally {
+      savingDatesRef.current.delete(date);
+      setSavingDates(new Set(savingDatesRef.current));
     }
   };
 
@@ -372,10 +507,17 @@ export function PlannerScreen({
     setIsCopying(true);
     setSaveNotice('Saving...');
     try {
-      await Promise.all(updates.map((u) => onSavePlan(u.date, u.text, false)));
-      setSaveNotice('Saved');
-    } catch {
-      setSaveNotice('Save failed');
+      const results = await Promise.allSettled(
+        updates.map((u) => onSavePlan(u.date, u.text, false))
+      );
+      const failCount = results.filter((r) => r.status === 'rejected').length;
+      if (failCount === 0) {
+        setSaveNotice('Saved');
+      } else if (failCount < updates.length) {
+        setSaveNotice('Partial save — tap Copy again');
+      } else {
+        setSaveNotice('Save failed');
+      }
     } finally {
       setIsCopying(false);
     }
@@ -552,7 +694,7 @@ export function PlannerScreen({
                 setShowRoutinesModal(true);
               }}
             >
-              {myRoutines.length > 0 ? `Routines (${myRoutines.length})` : 'Routines'}
+              {activeRoutines.length > 0 ? `Routines (${activeRoutines.length})` : 'Routines'}
             </button>
 
             <button
@@ -611,6 +753,9 @@ export function PlannerScreen({
           myRoutines={myRoutines}
           myWorkedOutSet={myWorkedOutSet}
           myPausedSet={myPausedSet}
+          drafts={drafts}
+          onDraftChange={handleRollingDraftChange}
+          onClearDraft={handleClearDraft}
           onSavePlan={onSavePlan}
           onResetDay={handleResetDay}
           onSaveStatusChange={setSaveNotice}
@@ -703,6 +848,7 @@ export function PlannerScreen({
                               <button
                                 type="button"
                                 className="planner-reset-btn"
+                                disabled={savingDates.has(day.date)}
                                 onClick={() => {
                                   void handleResetDay(day.date);
                                 }}
@@ -717,6 +863,7 @@ export function PlannerScreen({
                               <button
                                 type="button"
                                 className="planner-reset-btn"
+                                disabled={savingDates.has(day.date)}
                                 onClick={() => {
                                   void handleResetDay(day.date);
                                 }}
@@ -783,7 +930,7 @@ export function PlannerScreen({
                   setShowRoutinesModal(true);
                 }}
               >
-                {myRoutines.length > 0 ? `Routines (${myRoutines.length})` : 'Routines'}
+                {activeRoutines.length > 0 ? `Routines (${activeRoutines.length})` : 'Routines'}
               </button>
               <button
                 type="button"
@@ -866,7 +1013,7 @@ export function PlannerScreen({
 
       {showRoutinesModal && (
         <RoutinesModal
-          routines={myRoutines}
+          routines={activeRoutines}
           todayDate={todayDate}
           viewedWeekDays={weekDays}
           weekOffset={weekOffset}
@@ -880,10 +1027,11 @@ export function PlannerScreen({
         <WeekAsRoutineModal
           weekDays={weekDays}
           resolvedTextByDate={resolvedWeekTexts}
+          manualTextByDate={manualWeekTexts}
           todayDate={todayDate}
           weekOffset={weekOffset}
-          existingRoutineCount={myRoutines.length}
-          onConfirm={onReplaceMemberRoutines}
+          existingRoutineCount={activeRoutines.length}
+          onConfirm={handleConfirmWeekRoutine}
           onClose={() => setShowWeekRoutineModal(false)}
         />
       )}

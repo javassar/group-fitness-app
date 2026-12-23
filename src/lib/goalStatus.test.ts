@@ -5,6 +5,7 @@ import { daysInYear } from './dates';
 import { computeGoalStatus } from './goals';
 import { computeMemberYearAccounting } from './pauses';
 import {
+  collapseGoalHistoryWithin24h,
   computeMemberStatusHistory,
   computeStatusHistory,
   countGoalDirections,
@@ -388,5 +389,67 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
     expect(formatCompactDurationText(59)).toBe('8 wks');
     expect(formatCompactDurationText(60)).toBe('2 mos');
     expect(formatCompactDurationText(100)).toBe('3 mos');
+  });
+
+  it('collapses 24h rapid goal reverts and prefers chronological changedAt across westward timezone shifts', () => {
+    const reverted = collapseGoalHistoryWithin24h([
+      {
+        memberId: 'm1',
+        oldGoal: null,
+        newGoal: { type: 'percent', value: 40 },
+        changedAt: '2026-01-01T12:00:00Z',
+        effectiveDate: '2026-01-01',
+      },
+      {
+        memberId: 'm1',
+        oldGoal: { type: 'percent', value: 40 },
+        newGoal: { type: 'percent', value: 55 },
+        changedAt: '2026-04-01T14:00:00Z',
+        effectiveDate: '2026-04-01',
+      },
+      {
+        memberId: 'm1',
+        oldGoal: { type: 'percent', value: 55 },
+        newGoal: { type: 'percent', value: 40 },
+        changedAt: '2026-04-01T14:10:00Z',
+        effectiveDate: '2026-04-01',
+      },
+    ]);
+    expect(reverted).toHaveLength(1);
+    expect(countGoalDirections(reverted, YEAR)).toEqual({ raised: 0, lowered: 0 });
+
+    // Simulate westward timezone switch: 60% logged just after midnight EDT (May 2),
+    // replaced 5 mins later after switching to MST where it was still May 1 (50%).
+    const hist = computeMemberStatusHistory({
+      year: YEAR,
+      memberId: 'm1',
+      memberToday: '2027-05-05',
+      todayStatus: 'worked_out',
+      workedOutDates: ['2027-05-01', '2027-05-02', '2027-05-03', '2027-05-04', '2027-05-05'],
+      goalHistory: [
+        {
+          memberId: 'm1',
+          oldGoal: null,
+          newGoal: { type: 'percent', value: 40 },
+          changedAt: '2027-01-01T12:00:00Z',
+          effectiveDate: '2027-01-01',
+        },
+        {
+          memberId: 'm1',
+          oldGoal: { type: 'percent', value: 40 },
+          newGoal: { type: 'percent', value: 60 },
+          changedAt: '2027-05-02T04:15:00Z',
+          effectiveDate: '2027-05-02',
+        },
+        {
+          memberId: 'm1',
+          oldGoal: { type: 'percent', value: 60 },
+          newGoal: { type: 'percent', value: 50 },
+          changedAt: '2027-05-02T04:20:00Z',
+          effectiveDate: '2027-05-01',
+        },
+      ],
+    });
+    expect(hist?.currentGoal).toEqual({ type: 'percent', value: 50 });
   });
 });

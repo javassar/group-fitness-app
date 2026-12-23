@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { urlBase64ToUint8Array } from './push';
+import { extractSubscriptionKeys, urlBase64ToUint8Array } from './push';
 
 describe('urlBase64ToUint8Array', () => {
   it('converts standard base64 without padding', () => {
@@ -23,5 +23,31 @@ describe('urlBase64ToUint8Array', () => {
     // "+/8=" decodes to bytes [251, 255].
     const result = urlBase64ToUint8Array('-_8');
     expect(Array.from(result)).toEqual([251, 255]);
+  });
+});
+
+describe('extractSubscriptionKeys', () => {
+  it('returns endpoint and encryption keys when present', () => {
+    const fakeSub = {
+      endpoint: 'https://push.example.com/abc',
+      toJSON: () => ({ keys: { p256dh: 'p256-key', auth: 'auth-key' } }),
+    } as unknown as PushSubscription;
+
+    expect(extractSubscriptionKeys(fakeSub)).toEqual({
+      endpoint: 'https://push.example.com/abc',
+      p256dh: 'p256-key',
+      auth: 'auth-key',
+    });
+  });
+
+  it('throws when required encryption keys are missing', () => {
+    const brokenSub = {
+      endpoint: 'https://push.example.com/abc',
+      toJSON: () => ({ keys: {} }),
+    } as unknown as PushSubscription;
+
+    expect(() => extractSubscriptionKeys(brokenSub)).toThrow(
+      /missing required keys/i
+    );
   });
 });

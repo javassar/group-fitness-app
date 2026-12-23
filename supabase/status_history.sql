@@ -1,6 +1,8 @@
 -- Goal-relative status history functions. Safe to run more than once.
 -- Run in the Supabase SQL Editor.
 
+alter table if exists public.goal_changes add column if not exists effective_date date;
+
 create or replace function public.get_group_worked_out_dates(
   p_passcode text,
   p_year int

@@ -45,7 +45,7 @@ import {
 } from './lib/pauses';
 import { getPlannerFetchRange, resolvePlanForDate } from './lib/plans';
 import { isIOS, isStandalone } from './lib/platform';
-import { unsubscribeFromPush } from './lib/push';
+import { getExistingSubscription } from './lib/push';
 import {
   clearAllAuth,
   clearGoalSetupSkipped,
@@ -104,6 +104,30 @@ import { EarlyGoalConfirmModal } from './components/EarlyGoalConfirmModal';
 import { UnfeasibleGoalModal } from './components/UnfeasibleGoalModal';
 import { TabBar, type TabType } from './components/TabBar';
 
+function mergePlanRanges(
+  ranges: ReadonlyArray<{ startDate: string; endDate: string }>,
+  addition: { startDate: string; endDate: string }
+): { startDate: string; endDate: string }[] {
+  const merged = [...ranges, addition].sort((a, b) =>
+    a.startDate.localeCompare(b.startDate)
+  );
+  const collapsed: { startDate: string; endDate: string }[] = [];
+  for (const item of merged) {
+    const prev = collapsed[collapsed.length - 1];
+    if (!prev || item.startDate > prev.endDate) {
+      collapsed.push({ ...item });
+    } else if (item.endDate > prev.endDate) {
+      prev.endDate = item.endDate;
+    }
+  }
+  return collapsed;
+}
+
+function isMissingRpcError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /could not find the function|does not exist|schema cache/i.test(msg);
+}
+
 const NEW_YEARS_MIN_WORKOUTS = 5;
 
 function toLocalDate(dateStr: string): Date {
@@ -158,6 +182,8 @@ export function App() {
   const [planRoutines, setPlanRoutines] = useState<PlanRoutine[]>([]);
   const loadedPlanRangesRef = useRef<{ startDate: string; endDate: string }[]>([]);
   const pendingPlanRangesRef = useRef<Set<string>>(new Set());
+  const inFlightPlanKeysRef = useRef<Set<string>>(new Set());
+  const [plannerDrafts, setPlannerDrafts] = useState<Record<string, string>>({});
   const [isChangingGoal, setIsChangingGoal] = useState(false);
   const [isSettingCurrentGoal, setIsSettingCurrentGoal] = useState(false);
   const [editingNextYearGoal, setEditingNextYearGoal] = useState(false);
@@ -197,13 +223,24 @@ export function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoadedInitial, setHasLoadedInitial] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<{
+    message: string;
+    onRetry?: () => void;
+  } | null>(null);
   const [goalErrorMessage, setGoalErrorMessage] = useState<string | null>(null);
 
   // Track the current local day to detect midnight day rollover
   const [currentDate, setCurrentDate] = useState(() => todayLocal());
   const currentDateRef = useRef(currentDate);
   const loadSeqRef = useRef(0);
+  const sessionEpochRef = useRef(0);
+  const historySelectSeqRef = useRef(0);
+  const isLoadingInFlightRef = useRef(false);
+  const lastLoadStartedAtRef = useRef(0);
+  const loadDataRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const ensurePlannerRangeRef = useRef<(startDate: string, endDate: string) => Promise<void>>(
+    () => Promise.resolve()
+  );
 
   const [installHintDismissed, setInstallHintDismissed] = useState(() =>
     getStoredInstallHintDismissed()
@@ -321,7 +358,12 @@ export function App() {
     setGoalErrorMessage(null);
     setViewingMemberLogs([]);
     setPrevYearPauses([]);
+    setPlannerDrafts({});
   }
+
+  useEffect(() => {
+    inFlightPlanKeysRef.current.clear();
+  }, [currentYear]);
 
   // Update DataClient whenever passcode changes
   const handlePasscodeChange = (newPasscode: string) => {
@@ -330,6 +372,12 @@ export function App() {
   };
 
   const resetSessionUiState = () => {
+    sessionEpochRef.current += 1;
+    historySelectSeqRef.current += 1;
+    loadedPlanRangesRef.current = [];
+    pendingPlanRangesRef.current.clear();
+    inFlightPlanKeysRef.current.clear();
+    setPlannerDrafts({});
     setHistoryViewingMemberId(null);
     setMemberGoals([]);
     setNextYearGoals([]);
@@ -354,18 +402,16 @@ export function App() {
     setSessionUnfeasibleDismissal(null);
     setHasLoadedInitial(false);
     setActiveTab('today');
+    setErrorBanner(null);
   };
 
   const resetLoadedGroupData = () => {
-    loadedPlanRangesRef.current = [];
-    pendingPlanRangesRef.current.clear();
     setMembers([]);
     setStatsRows([]);
     setMemberLogs([]);
     setViewingMemberLogs([]);
     setPlanRoutines([]);
     resetSessionUiState();
-    setErrorMessage(null);
     setGoalErrorMessage(null);
   };
 
@@ -412,7 +458,7 @@ export function App() {
         clearAllAuth();
         setPasscode(null);
         setMemberId(null);
-        setErrorMessage(null);
+        setErrorBanner(null);
         return true;
       }
       return false;
@@ -443,12 +489,15 @@ export function App() {
     const requestSeq = ++loadSeqRef.current;
 
     if (!effectivePasscode) {
+      isLoadingInFlightRef.current = false;
       setIsLoading(false);
       return;
     }
 
+    isLoadingInFlightRef.current = true;
+    lastLoadStartedAtRef.current = Date.now();
     try {
-      setErrorMessage(null);
+      setErrorBanner(null);
       // 1. Fetch member list
       const memberList = await client.listMembers();
       if (requestSeq !== loadSeqRef.current) return;
@@ -532,13 +581,21 @@ export function App() {
 
       const wrappedLogsPromise =
         targetWrappedYear !== null
-          ? client.getGroupYearLogs(targetWrappedYear).catch(() => [] as GroupYearLogEntry[])
+          ? client.getGroupYearLogs(targetWrappedYear).catch((err) => {
+              if (isMissingRpcError(err)) return [] as GroupYearLogEntry[];
+              throw err;
+            })
           : Promise.resolve<GroupYearLogEntry[]>([]);
       const wrappedNotePromise =
         targetWrappedYear !== null
           ? client
               .getWrappedNoteStatus(effectiveMemberId, targetWrappedYear)
-              .catch(() => ({ incomingNote: null, hasNextYearNote: false }))
+              .catch((err) => {
+                if (isMissingRpcError(err)) {
+                  return { incomingNote: null, hasNextYearNote: false };
+                }
+                throw err;
+              })
           : Promise.resolve<WrappedNoteStatus>({ incomingNote: null, hasNextYearNote: false });
       const wrappedPastGoalsPromise =
         targetWrappedYear !== null && targetWrappedYear < currentYear
@@ -556,8 +613,29 @@ export function App() {
         targetWrappedYear !== null
           ? client
               .getPlans(`${targetWrappedYear}-01-01`, `${targetWrappedYear}-12-31`)
-              .catch(() => [] as Plan[])
+              .catch((err) => {
+                if (isMissingRpcError(err)) return [] as Plan[];
+                throw err;
+              })
           : Promise.resolve<Plan[]>([]);
+
+      const mergePlansSnapshot = (loadedPlans: Plan[]) => {
+        loadedPlanRangesRef.current = mergePlanRanges(loadedPlanRangesRef.current, {
+          startDate: planStart,
+          endDate: planEnd,
+        });
+        setPlans((prev) => [
+          ...prev.filter(
+            (p) =>
+              p.date < planStart ||
+              p.date > planEnd ||
+              inFlightPlanKeysRef.current.has(`${p.memberId}:${p.date}`)
+          ),
+          ...loadedPlans.filter(
+            (p) => !inFlightPlanKeysRef.current.has(`${p.memberId}:${p.date}`)
+          ),
+        ]);
+      };
 
       if (currentYear >= GOALS_START_YEAR) {
         const [
@@ -601,9 +679,8 @@ export function App() {
         setPrevYearPauses(loadedPrevPauses);
         setGroupWorkedOutDates(workedOutDates);
         setGoalHistory(history);
-        setPlans(loadedPlans);
+        mergePlansSnapshot(loadedPlans);
         setPlanRoutines(loadedRoutines);
-        loadedPlanRangesRef.current = [{ startDate: planStart, endDate: planEnd }];
         setWrappedNoteStatus(wNoteStatus);
         if (targetWrappedYear !== null) {
           setWrappedDataset({
@@ -650,9 +727,8 @@ export function App() {
         setMemberPauses(pauses);
         setPrevYearPauses(loadedPrevPauses);
         setGroupWorkedOutDates(workedOutDates);
-        setPlans(loadedPlans);
+        mergePlansSnapshot(loadedPlans);
         setPlanRoutines(loadedRoutines);
-        loadedPlanRangesRef.current = [{ startDate: planStart, endDate: planEnd }];
       }
 
       // If viewing another member's history, load their logs too
@@ -664,15 +740,22 @@ export function App() {
         if (requestSeq !== loadSeqRef.current) return;
         setViewingMemberLogs(otherLogs);
       }
+
+      setHasLoadedInitial(true);
     } catch (err) {
       if (requestSeq !== loadSeqRef.current) return;
       if (!handleAuthError(err)) {
-        setErrorMessage('Could not load data. Please check your connection.');
+        setErrorBanner({
+          message: 'Could not load data. Please check your connection.',
+          onRetry: () => {
+            void loadDataRef.current();
+          },
+        });
       }
     } finally {
       if (requestSeq === loadSeqRef.current) {
+        isLoadingInFlightRef.current = false;
         setIsLoading(false);
-        setHasLoadedInitial(true);
       }
     }
   }, [
@@ -701,6 +784,12 @@ export function App() {
         setCurrentDate(nowLocal);
         syncWithClock(nowLocal);
         // Updating currentDate recreates loadData and triggers useEffect([loadData]) for the new day/year
+        return;
+      }
+      if (
+        isLoadingInFlightRef.current ||
+        Date.now() - lastLoadStartedAtRef.current < 1500
+      ) {
         return;
       }
       loadData();
@@ -735,6 +824,20 @@ export function App() {
     };
   }, [loadData, syncWithClock]);
 
+  const cleanupDevicePush = async (activeClient: DataClient) => {
+    try {
+      const sub = await getExistingSubscription();
+      if (!sub) return;
+      try {
+        await activeClient.removePushSubscription(sub.endpoint);
+      } finally {
+        await sub.unsubscribe().catch(() => undefined);
+      }
+    } catch {
+      // Continue even if unsubscribe fails
+    }
+  };
+
   // Sign out / switch member
   const handleNotYou = async () => {
     // Immediately clear stored member state so the UI switches to the Name Picker with zero lag
@@ -751,41 +854,59 @@ export function App() {
       return;
     }
 
-    // Clean up push notification subscription in the background (non-blocking)
-    try {
-      const endpoint = await unsubscribeFromPush();
-      if (endpoint) {
-        await client.removePushSubscription(endpoint);
-      }
-    } catch {
-      // Continue even if unsubscribe fails
-    }
+    await cleanupDevicePush(client);
   };
 
   // Log out of the current group passcode completely and return to the Passcode screen
   const handleLogOutGroup = () => {
+    const prevClient = client;
+    const hadSession = !isDemo && Boolean(effectivePasscode);
     clearAllAuth();
     resetLoadedGroupData();
     setPasscode(null);
     setMemberId(null);
     setClient(createDataClient(''));
+    if (hadSession) {
+      void cleanupDevicePush(prevClient);
+    }
   };
 
   // Open a specific member's History tab
   const handleSelectMemberFromStats = async (selectedId: string) => {
+    const selectSeq = ++historySelectSeqRef.current;
+    const epoch = sessionEpochRef.current;
     setHistoryViewingMemberId(selectedId);
     setHistoryInitialOnlyUnlogged(false);
+    setActiveTab('history');
     if (selectedId !== effectiveMemberId) {
       try {
         const otherLogs = await fetchLogsWithGraceWindow(selectedId);
+        if (
+          selectSeq !== historySelectSeqRef.current ||
+          epoch !== sessionEpochRef.current
+        ) {
+          return;
+        }
         setViewingMemberLogs(otherLogs);
       } catch (err) {
-        handleAuthError(err);
+        if (
+          selectSeq !== historySelectSeqRef.current ||
+          epoch !== sessionEpochRef.current
+        ) {
+          return;
+        }
+        if (!handleAuthError(err)) {
+          setErrorBanner({
+            message: 'Could not load that log. Please check your connection.',
+            onRetry: () => {
+              void handleSelectMemberFromStats(selectedId);
+            },
+          });
+        }
       }
     } else {
       setViewingMemberLogs(memberLogs);
     }
-    setActiveTab('history');
   };
 
   const buildGoalScopeKey = (targetYear: number, targetMemberId: string) =>
@@ -845,32 +966,52 @@ export function App() {
     await loadData();
   };
 
-  // Save or clear past day log from History
-  const handleSaveDayLog = async (date: string, status: DayStatus, note: string | null) => {
-    if (!effectiveMemberId) return;
+  // Save or clear past day log from History or Today
+  const handleSaveDayLog = async (
+    date: string,
+    status: DayStatus,
+    note: string | null
+  ): Promise<boolean> => {
+    if (!effectiveMemberId) return false;
     setIsSaving(true);
+    setErrorBanner(null);
     try {
       await client.setDayLog(effectiveMemberId, date, status, note);
       await loadData();
+      return true;
     } catch (err) {
       if (!handleAuthError(err)) {
-        setErrorMessage('Failed to save log. Try again.');
+        setErrorBanner({
+          message: 'Failed to save log.',
+          onRetry: () => {
+            void handleSaveDayLog(date, status, note);
+          },
+        });
       }
+      return false;
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleClearDayLog = async (date: string) => {
-    if (!effectiveMemberId) return;
+  const handleClearDayLog = async (date: string): Promise<boolean> => {
+    if (!effectiveMemberId) return false;
     setIsSaving(true);
+    setErrorBanner(null);
     try {
       await client.clearDayLog(effectiveMemberId, date);
       await loadData();
+      return true;
     } catch (err) {
       if (!handleAuthError(err)) {
-        setErrorMessage('Failed to clear log. Try again.');
+        setErrorBanner({
+          message: 'Failed to clear log.',
+          onRetry: () => {
+            void handleClearDayLog(date);
+          },
+        });
       }
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -888,30 +1029,36 @@ export function App() {
       const key = `${startDate}:${endDate}`;
       if (pendingPlanRangesRef.current.has(key)) return;
       pendingPlanRangesRef.current.add(key);
+      const epoch = sessionEpochRef.current;
 
       try {
         const fetched = await client.getPlans(startDate, endDate);
+        if (epoch !== sessionEpochRef.current) return;
         setPlans((prev) => [
-          ...prev.filter((p) => p.date < startDate || p.date > endDate),
-          ...fetched,
+          ...prev.filter(
+            (p) =>
+              p.date < startDate ||
+              p.date > endDate ||
+              inFlightPlanKeysRef.current.has(`${p.memberId}:${p.date}`)
+          ),
+          ...fetched.filter(
+            (p) => !inFlightPlanKeysRef.current.has(`${p.memberId}:${p.date}`)
+          ),
         ]);
 
-        const merged = [...loadedPlanRangesRef.current, { startDate, endDate }].sort(
-          (a, b) => a.startDate.localeCompare(b.startDate)
-        );
-        const collapsed: { startDate: string; endDate: string }[] = [];
-        for (const item of merged) {
-          const prev = collapsed[collapsed.length - 1];
-          if (!prev || item.startDate > prev.endDate) {
-            collapsed.push({ ...item });
-          } else if (item.endDate > prev.endDate) {
-            prev.endDate = item.endDate;
-          }
-        }
-        loadedPlanRangesRef.current = collapsed;
+        loadedPlanRangesRef.current = mergePlanRanges(loadedPlanRangesRef.current, {
+          startDate,
+          endDate,
+        });
       } catch (err) {
+        if (epoch !== sessionEpochRef.current) return;
         if (!handleAuthError(err)) {
-          setErrorMessage('Could not load plans for that week.');
+          setErrorBanner({
+            message: 'Could not load plans for that week.',
+            onRetry: () => {
+              void ensurePlannerRangeRef.current(startDate, endDate);
+            },
+          });
         }
       } finally {
         pendingPlanRangesRef.current.delete(key);
@@ -920,11 +1067,20 @@ export function App() {
     [effectivePasscode, effectiveMemberId, client, handleAuthError]
   );
 
+  useEffect(() => {
+    loadDataRef.current = loadData;
+    ensurePlannerRangeRef.current = ensurePlannerRange;
+  }, [loadData, ensurePlannerRange]);
+
   // Save, skip, or delete a single day's plan without triggering a full reload
   const handleSavePlan = async (date: string, text: string, isSkip = false) => {
     if (!effectiveMemberId) return;
+    const planKey = `${effectiveMemberId}:${date}`;
+    const epoch = sessionEpochRef.current;
+    inFlightPlanKeysRef.current.add(planKey);
     try {
       await client.setPlan(effectiveMemberId, date, text, isSkip);
+      if (epoch !== sessionEpochRef.current) return;
       const cleaned = isSkip ? '' : text.trim().slice(0, 200);
       setPlans((prev) => {
         const filtered = prev.filter(
@@ -945,10 +1101,17 @@ export function App() {
         ];
       });
     } catch (err) {
-      if (!handleAuthError(err)) {
-        setErrorMessage('Failed to save plan. Try again.');
+      if (epoch === sessionEpochRef.current && !handleAuthError(err)) {
+        setErrorBanner({
+          message: 'Failed to save plan.',
+          onRetry: () => {
+            void handleSavePlan(date, text, isSkip);
+          },
+        });
       }
       throw err;
+    } finally {
+      inFlightPlanKeysRef.current.delete(planKey);
     }
   };
 
@@ -960,7 +1123,7 @@ export function App() {
       setPlanRoutines(refreshed);
     } catch (err) {
       if (!handleAuthError(err)) {
-        setErrorMessage('Failed to save routine. Try again.');
+        setErrorBanner({ message: 'Failed to save routine. Try again.' });
       }
       throw err;
     }
@@ -970,10 +1133,11 @@ export function App() {
     if (!effectiveMemberId) return;
     try {
       await client.deletePlanRoutine(effectiveMemberId, routineId);
-      setPlanRoutines((prev) => prev.filter((r) => r.id !== routineId));
+      const refreshed = await client.getPlanRoutines();
+      setPlanRoutines(refreshed);
     } catch (err) {
       if (!handleAuthError(err)) {
-        setErrorMessage('Failed to delete routine. Try again.');
+        setErrorBanner({ message: 'Failed to delete routine. Try again.' });
       }
       throw err;
     }
@@ -1004,7 +1168,7 @@ export function App() {
       }
     } catch (err) {
       if (!handleAuthError(err)) {
-        setErrorMessage('Failed to save week as routine. Try again.');
+        setErrorBanner({ message: 'Failed to save week as routine. Try again.' });
       }
       throw err;
     }
@@ -1084,25 +1248,29 @@ export function App() {
     );
   }
 
+  // Error state with retry (shown if initial load fails before completing full payload)
+  if (!hasLoadedInitial && errorBanner && !isLoading) {
+    return (
+      <div className="screen-center">
+        <div className="screen-card">
+          <p className="form-error">{errorBanner.message}</p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={errorBanner.onRetry ?? loadData}
+          >
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Initial loading state - show Loading... until all initial data (including goals) has finished loading
   if (!hasLoadedInitial || (isLoading && members.length === 0)) {
     return (
       <div className="screen-center">
         <p className="loading-text">Loading...</p>
-      </div>
-    );
-  }
-
-  // Error state with retry
-  if (errorMessage && members.length === 0) {
-    return (
-      <div className="screen-center">
-        <div className="screen-card">
-          <p className="form-error">{errorMessage}</p>
-          <button type="button" className="btn-primary" onClick={loadData}>
-            Try again
-          </button>
-        </div>
       </div>
     );
   }
@@ -1458,12 +1626,27 @@ export function App() {
         </div>
       </header>
 
-      {errorMessage && (
+      {errorBanner && (
         <div className="toast-error" role="alert">
-          <span>{errorMessage}</span>
-          <button type="button" className="btn-text-link" onClick={loadData}>
-            Try again
-          </button>
+          <span>{errorBanner.message}</span>
+          <div className="toast-error-actions">
+            {errorBanner.onRetry && (
+              <button
+                type="button"
+                className="btn-text-link"
+                onClick={errorBanner.onRetry}
+              >
+                Try again
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-text-link"
+              onClick={() => setErrorBanner(null)}
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -1543,6 +1726,9 @@ export function App() {
             isSaving={isSaving}
             memberPauses={memberPauses}
             prevYearPauses={prevYearPauses}
+            signedInGoal={signedInGoal?.goal ?? null}
+            signedInStatsRow={statsRows.find((r) => r.memberId === signedInMember.id)}
+            workedOutDates={groupWorkedOutDates}
             initialOnlyUnlogged={historyInitialOnlyUnlogged}
             onBackToSelf={() => {
               setHistoryViewingMemberId(signedInMember.id);
@@ -1567,6 +1753,8 @@ export function App() {
             onSaveRoutine={handleSaveRoutine}
             onDeleteRoutine={handleDeleteRoutine}
             onReplaceMemberRoutines={handleReplaceMemberRoutines}
+            drafts={plannerDrafts}
+            onDraftsChange={setPlannerDrafts}
           />
         )}
         {activeTab === 'settings' && (

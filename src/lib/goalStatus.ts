@@ -82,6 +82,62 @@ function clampDateToYear(dateStr: string, yearStart: string, yearEnd: string): s
   return dateStr;
 }
 
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Collapses rapid goal changes within 24 hours so only the last change in each
+ * 24-hour burst counts, preserving the prior committed baseline as `oldGoal`.
+ */
+export function collapseGoalHistoryWithin24h(
+  entries: ReadonlyArray<GoalHistoryEntry>
+): GoalHistoryEntry[] {
+  if (entries.length === 0) return [];
+  const sorted = [...entries].sort((a, b) => a.changedAt.localeCompare(b.changedAt));
+
+  const clusters: GoalHistoryEntry[][] = [];
+  for (const entry of sorted) {
+    const t = Date.parse(entry.changedAt);
+    const currentCluster = clusters[clusters.length - 1];
+    if (!currentCluster) {
+      clusters.push([entry]);
+      continue;
+    }
+    const clusterStartMs = Date.parse(currentCluster[0].changedAt);
+    if (
+      Number.isFinite(t) &&
+      Number.isFinite(clusterStartMs) &&
+      t - clusterStartMs <= TWENTY_FOUR_HOURS_MS
+    ) {
+      currentCluster.push(entry);
+    } else {
+      clusters.push([entry]);
+    }
+  }
+
+  const collapsed: GoalHistoryEntry[] = [];
+  let previousCommittedGoal: Goal | null = null;
+  for (const cluster of clusters) {
+    const last = cluster[cluster.length - 1];
+    const nextGoal = { ...last.newGoal };
+    if (
+      previousCommittedGoal &&
+      previousCommittedGoal.type === nextGoal.type &&
+      previousCommittedGoal.value === nextGoal.value
+    ) {
+      // Returned to the immediately preceding committed goal inside 24h: skip redundant change
+      continue;
+    }
+    collapsed.push({
+      ...last,
+      oldGoal: previousCommittedGoal ? { ...previousCommittedGoal } : null,
+      newGoal: nextGoal,
+    });
+    previousCommittedGoal = nextGoal;
+  }
+
+  return collapsed;
+}
+
 function buildEffectiveGoalTimeline(
   entries: GoalHistoryEntry[],
   year: number
@@ -97,22 +153,24 @@ function buildEffectiveGoalTimeline(
     effectiveDate: clampDateToYear(entry.effectiveDate, yearStart, yearEnd),
   }));
 
+  // Sort chronologically by write timestamp so a westward timezone switch can never
+  // leave an earlier discarded goal ahead of a newer goal.
   const sorted = clamped.sort((a, b) => {
-    if (a.effectiveDate !== b.effectiveDate) {
-      return a.effectiveDate.localeCompare(b.effectiveDate);
-    }
-    return a.changedAt.localeCompare(b.changedAt);
+    const byTime = a.changedAt.localeCompare(b.changedAt);
+    if (byTime !== 0) return byTime;
+    return a.effectiveDate.localeCompare(b.effectiveDate);
   });
 
-  // If several rows fall on the same local effectiveDate, the latest changedAt wins for that date
+  // Later writes replace same-day (or any out-of-order later-effectiveDate) entries.
   const timeline: GoalHistoryEntry[] = [];
   for (const entry of sorted) {
-    const last = timeline[timeline.length - 1];
-    if (last && last.effectiveDate === entry.effectiveDate) {
-      timeline[timeline.length - 1] = entry;
-    } else {
-      timeline.push(entry);
+    while (
+      timeline.length > 0 &&
+      timeline[timeline.length - 1].effectiveDate >= entry.effectiveDate
+    ) {
+      timeline.pop();
     }
+    timeline.push(entry);
   }
   return timeline;
 }

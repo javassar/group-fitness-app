@@ -67,10 +67,10 @@ describe('themes metadata and helpers', () => {
     expect(getThemeConfettiColors('lavender')).not.toContain('#C24354');
     expect(getThemeConfettiColors('paper')).not.toContain('#C9342B');
     expect(getThemeConfettiColors('ghibli')).not.toContain('#9E2B3B');
-    expect(getThemeConfettiColors('rose')).toEqual(['#D96B88', '#EE95AE', '#D9A84E', '#9E4B5D']);
+    expect(getThemeConfettiColors('rose')).toEqual(['#D96B88', '#EE95AE', '#ffdede', '#9E4B5D']);
     expect(getThemeConfettiColors('rose')).not.toContain('#FFF9FA');
     expect(getThemeConfettiColors('rose')).not.toContain('#C44558');
-    expect(getThemeConfettiColors('lavender')).toEqual(['#4C72B8', '#6B93D6', '#D4869E', '#D4A24C']);
+    expect(getThemeConfettiColors('lavender')).toEqual(['#4C72B8', '#6B93D6', '#f2f5ff', '#d7d4ff']);
     expect(isSparkleCelebrationTheme('rose')).toBe(true);
     expect(isSparkleCelebrationTheme('default')).toBe(false);
     expect(isSparkleCelebrationTheme('ghibli')).toBe(false);
@@ -267,7 +267,7 @@ describe('theme storage and DOM application', () => {
 
     applyTheme('christmas');
     expect(mockDataset.theme).toBe('christmas');
-    expect(mockDataset.christmasHeader).toBeUndefined();
+    expect(mockDataset.christmasHeader).toBe('transparent');
     expect(mockDataset.christmasBgScroll).toBeUndefined();
     expect(mockStyle.colorScheme).toBe('dark');
     expect(mockMetaContent).toBe('#14261C');

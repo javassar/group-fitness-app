@@ -284,6 +284,7 @@ describe('computeYearWrapped', () => {
       weekdays: [1, 3, 5],
       monthlyOrdinal: null,
       startDate: '2026-01-01',
+      endDate: null,
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
     });
@@ -2327,5 +2328,44 @@ describe('computeYearWrapped', () => {
     const bkAward = wrappedFeatures!.groupAwards.find((a) => a.memberId === 'julyBk');
     expect(bkAward?.title).toBe('July MVP');
     expect(bkAward?.reason).toContain('100% of July');
+  });
+
+  it('omits group awards when only 1 active member qualifies and populates extended diagnostics fields', () => {
+    const members: Member[] = [
+      { id: 'solo', name: 'Solo', timeZone: 'America/Phoenix' },
+      { id: 'idle', name: 'Idle', timeZone: 'America/Phoenix' },
+    ];
+    const logs: GroupYearLog[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      const date = `2026-01-${String(i + 1).padStart(2, '0')}`;
+      logs.push({ memberId: 'solo', logDate: date, status: 'worked_out' });
+    }
+    const summary = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'solo',
+      members,
+      yearLogs: logs,
+      memberGoals: [{ memberId: 'solo', goal: { type: 'days', value: 25 }, changeCount: 0 }],
+      goalHistory: [
+        {
+          memberId: 'solo',
+          oldGoal: null,
+          newGoal: { type: 'days', value: 25 },
+          changedAt: '2026-01-01T00:00:00Z',
+          effectiveDate: '2026-01-01',
+        },
+      ],
+      memberPauses: [],
+      referenceDate: '2026-12-31',
+    });
+
+    expect(summary).not.toBeNull();
+    expect(summary!.soloEntries).toHaveLength(1);
+    expect(summary!.bestie).toBeNull();
+    expect(summary!.groupAwards).toEqual([]);
+    expect(summary!.myAward).toBeNull();
+    expect(summary!.diagnostics[0].activeWeeksPct).toBeGreaterThan(0);
+    expect(summary!.diagnostics[0].finalGoalPct).toBe(Math.round((25 / 365) * 100));
+    expect(summary!.diagnostics[0].goalHitDate).toBe('2026-01-25');
   });
 });

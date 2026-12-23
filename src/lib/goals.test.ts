@@ -4,6 +4,7 @@ import { dayOfYear, daysInYear } from './dates';
 import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
+  computeWorkoutLogCelebration,
   computeWorkoutsTarget,
   describeGoal,
   describeGoalShort,
@@ -15,6 +16,7 @@ import {
   getWorkoutCelebrationInfo,
   getWorkoutCelebrationMessage,
   goalStatusText,
+  isGoalMet,
   isLastTwoWeeksOfYear,
   validateGoalAttainability,
   validateGoalInput,
@@ -720,5 +722,53 @@ describe('isLastTwoWeeksOfYear and getWorkoutCelebrationMessage', () => {
         afterWorkoutDays: 50,
       })
     ).toBeNull();
+  });
+
+  it('never marks a goal met when effectiveTotalDays is 0 or workoutDays is 0', () => {
+    expect(
+      isGoalMet({ type: 'percent', value: 50 }, 2026, {
+        workoutDays: 0,
+        daysCounted: 0,
+        effectiveTotalDays: 0,
+      })
+    ).toBe(false);
+    expect(
+      isGoalMet({ type: 'days', value: 1 }, 2026, {
+        workoutDays: 0,
+        daysCounted: 1,
+        effectiveTotalDays: 1,
+      })
+    ).toBe(false);
+  });
+
+  it('computeWorkoutLogCelebration triggers milestones and goal completion on History backfills', () => {
+    const prior99 = Array.from({ length: 99 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 0, 1 + i));
+      return d.toISOString().slice(0, 10);
+    });
+    // Backfilling 2026-06-01 when today is 2026-06-05 hits the 100th workout
+    const milestoneInfo = computeWorkoutLogCelebration({
+      year: 2026,
+      targetDate: '2026-06-01',
+      memberId: 'm1',
+      memberToday: '2026-06-05',
+      todayStatus: null,
+      workedOutDates: prior99,
+      goal: { type: 'days', value: 150 },
+    });
+    expect(milestoneInfo.message).toBe('100th workout of the year');
+
+    // Backfilling 2026-06-02 completes a 100-day goal
+    const goalInfo = computeWorkoutLogCelebration({
+      year: 2026,
+      targetDate: '2026-06-02',
+      memberId: 'm1',
+      memberToday: '2026-06-05',
+      todayStatus: null,
+      workedOutDates: prior99,
+      goal: { type: 'days', value: 100 },
+    });
+    expect(goalInfo.message).toBe('2026 Goal Complete!');
+    expect(goalInfo.isGoalCompletion).toBe(true);
   });
 });

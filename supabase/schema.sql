@@ -19,6 +19,9 @@ create table if not exists public.day_logs (
   primary key (member_id, log_date)
 );
 
+-- Upgrade existing day_logs table if created before logged_same_day was added.
+alter table public.day_logs add column if not exists logged_same_day boolean;
+
 create table if not exists public.group_settings (
   id int primary key default 1 check (id = 1),
   passcode_hash text not null
@@ -87,6 +90,9 @@ begin
     raise exception 'unknown time zone: %', p_time_zone;
   end if;
   update members set time_zone = p_time_zone where id = p_member_id;
+  if not found then
+    raise exception 'unknown member';
+  end if;
 end;
 $$;
 
@@ -211,8 +217,24 @@ language plpgsql
 security definer
 set search_path = public, extensions
 as $$
+declare
+  v_today date;
 begin
   perform assert_passcode(p_passcode);
+  select (now() at time zone m.time_zone)::date
+    into v_today
+    from members m
+    where m.id = p_member_id;
+  if v_today is null then
+    raise exception 'unknown member';
+  end if;
+  if p_log_date > v_today
+     or p_log_date < least(
+       make_date(extract(year from v_today)::int, 1, 1),
+       (v_today - interval '7 days')::date
+     ) then
+    raise exception 'date out of allowed range';
+  end if;
   delete from day_logs
   where member_id = p_member_id and log_date = p_log_date;
 end;

@@ -114,19 +114,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!force) {
     const uniqueMemberIds = Array.from(new Set(sentMemberIds));
     if (uniqueMemberIds.length > 0) {
-      await supabase.rpc('mark_reminded', {
+      const { error: markError } = await supabase.rpc('mark_reminded', {
         p_secret: cronSecret,
         p_member_ids: uniqueMemberIds,
       });
+      if (markError) {
+        return res.status(500).json({
+          error: `Failed to record reminded state: ${markError.message}`,
+          targeted: targetList.length,
+          sent,
+          failed,
+          removed: goneEndpoints.length,
+        });
+      }
     }
   }
 
   // 7. Call delete_dead_subscriptions for gone endpoints
   if (goneEndpoints.length > 0) {
-    await supabase.rpc('delete_dead_subscriptions', {
+    const { error: deleteError } = await supabase.rpc('delete_dead_subscriptions', {
       p_secret: cronSecret,
       p_endpoints: goneEndpoints,
     });
+    if (deleteError) {
+      console.error('Failed to delete dead push subscriptions:', deleteError.message);
+    }
   }
 
   // 8. Respond with JSON counts only

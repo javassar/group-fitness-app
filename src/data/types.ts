@@ -87,6 +87,7 @@ export interface PlanRoutine {
   weekdays: number[]; // 0 (Sun) .. 6 (Sat)
   monthlyOrdinal: MonthlyOrdinal | null;
   startDate: string; // YYYY-MM-DD
+  endDate: string | null; // YYYY-MM-DD inclusive cutoff when edited/deleted after startDate
   createdAt: string;
   updatedAt: string;
 }

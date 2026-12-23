@@ -10,7 +10,12 @@ import type {
 } from '../data/types';
 import { addDays, daysInYear, parseDateParts } from './dates';
 import { computeWorkoutsTarget, describeGoal } from './goals';
-import { computeMemberStatusHistory, type DailyGapEntry } from './goalStatus';
+import {
+  collapseGoalHistoryWithin24h,
+  computeMemberStatusHistory,
+  type DailyGapEntry,
+} from './goalStatus';
+export { collapseGoalHistoryWithin24h };
 import { computeMemberYearAccounting } from './pauses';
 import { resolvePlanForDate } from './plans';
 
@@ -133,6 +138,9 @@ export interface WrappedDiagnosticsMember {
   plannedKeptDays: number;
   planFollowThroughPct: number | null;
   collapsedGoalChanges: number;
+  activeWeeksPct: number | null;
+  finalGoalPct: number | null;
+  goalHitDate: string | null;
   personalityTitle: string;
   awardTitle: string;
   awardReason: string;
@@ -197,7 +205,6 @@ const WEEKDAY_NAMES = [
 ] as const;
 
 const ONE_DAY_MS = 86400000;
-const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 
 function utcMs(dateStr: string): number {
   const { year, month, day } = parseDateParts(dateStr);
@@ -246,60 +253,6 @@ function stdDevPopulation(values: number[]): number {
   const variance =
     values.reduce((sum, v) => sum + (v - mean) * (v - mean), 0) / values.length;
   return Math.sqrt(variance);
-}
-
-/**
- * Collapses rapid goal changes within 24 hours so only the last change in each
- * 24-hour burst counts, preserving the prior committed baseline as `oldGoal`.
- */
-export function collapseGoalHistoryWithin24h(
-  entries: ReadonlyArray<GoalHistoryEntry>
-): GoalHistoryEntry[] {
-  if (entries.length === 0) return [];
-  const sorted = [...entries].sort((a, b) => a.changedAt.localeCompare(b.changedAt));
-
-  const clusters: GoalHistoryEntry[][] = [];
-  for (const entry of sorted) {
-    const t = Date.parse(entry.changedAt);
-    const currentCluster = clusters[clusters.length - 1];
-    if (!currentCluster) {
-      clusters.push([entry]);
-      continue;
-    }
-    const clusterStartMs = Date.parse(currentCluster[0].changedAt);
-    if (
-      Number.isFinite(t) &&
-      Number.isFinite(clusterStartMs) &&
-      t - clusterStartMs <= TWENTY_FOUR_HOURS_MS
-    ) {
-      currentCluster.push(entry);
-    } else {
-      clusters.push([entry]);
-    }
-  }
-
-  const collapsed: GoalHistoryEntry[] = [];
-  let previousCommittedGoal: Goal | null = null;
-  for (const cluster of clusters) {
-    const last = cluster[cluster.length - 1];
-    const nextGoal = { ...last.newGoal };
-    if (
-      previousCommittedGoal &&
-      previousCommittedGoal.type === nextGoal.type &&
-      previousCommittedGoal.value === nextGoal.value
-    ) {
-      // Returned to the immediately preceding committed goal inside 24h: skip redundant change
-      continue;
-    }
-    collapsed.push({
-      ...last,
-      oldGoal: previousCommittedGoal ? { ...previousCommittedGoal } : null,
-      newGoal: nextGoal,
-    });
-    previousCommittedGoal = nextGoal;
-  }
-
-  return collapsed;
 }
 
 function computeLongestOnTrackRunFromGaps(
@@ -1425,11 +1378,12 @@ export function computeYearWrapped({
     hasCrown: maxSoloDays > 0 && m.soloMissions === maxSoloDays,
   }));
 
-  // Awards allocation across active members
+  // Awards allocation across active members (only when 2+ members are active so a 1-person log doesn't receive a group award)
   const awardsByMember = new Map<string, WrappedAward>();
   const allActive = Array.from(metricsMap.values());
 
-  // Step 1: Special Guest Appearance (1-19 workouts; allowed for multiple members)
+  if (allActive.length >= 2) {
+    // Step 1: Special Guest Appearance (1-19 workouts; allowed for multiple members)
   for (const m of allActive) {
     if (m.totalWorkouts >= 1 && m.totalWorkouts <= 19) {
       awardsByMember.set(m.memberId, {
@@ -2447,6 +2401,7 @@ export function computeYearWrapped({
     if (awardsByMember.has(m.memberId)) continue;
     awardsByMember.set(m.memberId, assignBackupAward(m));
   }
+  }
 
   const groupAwards = allActive
     .map((m) => awardsByMember.get(m.memberId))
@@ -2520,6 +2475,15 @@ export function computeYearWrapped({
             ? Math.round(m.planFollowThroughRate * 100)
             : null,
         collapsedGoalChanges: m.collapsedGoalChanges,
+        activeWeeksPct:
+          m.trackedWeeksCount > 0
+            ? Math.round((m.activeWeeks1Plus / m.trackedWeeksCount) * 100)
+            : null,
+        finalGoalPct:
+          m.goalSummary && m.goalSummary.finalGoalTarget > 0
+            ? Math.round(m.goalSummary.finalGoalPct)
+            : null,
+        goalHitDate: m.goalSummary?.hitDate ?? null,
         personalityTitle: m.personality.title,
         awardTitle: award?.title ?? '—',
         awardReason: award?.reason ?? '',

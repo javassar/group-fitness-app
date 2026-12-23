@@ -9,6 +9,9 @@ import {
 interface PlanDayEditorProps {
   date: string;
   resolved: ResolvedDatePlan;
+  draft?: string;
+  onDraftChange?: (value: string) => void;
+  onClearDraft?: () => void;
   onSavePlan: (date: string, text: string, isSkip?: boolean) => Promise<void>;
   onResetDay: (date: string) => Promise<void>;
   onSaveStatusChange?: (status: string | null) => void;
@@ -20,19 +23,28 @@ interface PlanDayEditorProps {
 export function PlanDayEditor({
   date,
   resolved,
+  draft: draftProp,
+  onDraftChange,
+  onClearDraft,
   onSavePlan,
   onResetDay,
   onSaveStatusChange,
 }: PlanDayEditorProps) {
   const propText = resolved.text ?? '';
-  const [draft, setDraft] = useState(propText);
+  const [localDraft, setLocalDraft] = useState(propText);
   const [prevPropText, setPrevPropText] = useState(propText);
   const [isSaving, setIsSaving] = useState(false);
 
   if (propText !== prevPropText) {
     setPrevPropText(propText);
-    setDraft(propText);
+    setLocalDraft(propText);
   }
+
+  const draft = draftProp !== undefined ? draftProp : localDraft;
+  const updateDraft = (next: string) => {
+    setLocalDraft(next);
+    onDraftChange?.(next);
+  };
 
   const saveAction = computePlanSaveAction(draft, resolved);
   const canSave = !isSaving && saveAction.kind === 'save';
@@ -43,6 +55,8 @@ export function PlanDayEditor({
     onSaveStatusChange?.('Saving...');
     try {
       await onSavePlan(date, saveAction.text, saveAction.isSkip);
+      setLocalDraft(saveAction.text);
+      onClearDraft?.();
       onSaveStatusChange?.('Saved');
     } catch {
       onSaveStatusChange?.('Save failed');
@@ -57,7 +71,8 @@ export function PlanDayEditor({
     onSaveStatusChange?.('Saving...');
     try {
       await onSavePlan(date, '', true);
-      setDraft('');
+      setLocalDraft('');
+      onClearDraft?.();
       onSaveStatusChange?.('Saved');
     } catch {
       onSaveStatusChange?.('Save failed');
@@ -71,6 +86,7 @@ export function PlanDayEditor({
     setIsSaving(true);
     try {
       await onResetDay(date);
+      onClearDraft?.();
     } finally {
       setIsSaving(false);
     }
@@ -118,7 +134,7 @@ export function PlanDayEditor({
           maxLength={200}
           value={draft}
           onChange={(e) => {
-            setDraft(e.target.value);
+            updateDraft(e.target.value);
             onSaveStatusChange?.(null);
           }}
           onKeyDown={handleKeyDown}

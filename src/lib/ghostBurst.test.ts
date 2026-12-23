@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  clearFloatingBursts,
   createGhostConfigs,
   createHeartConfigs,
   fireGhostBurst,
@@ -51,6 +52,62 @@ describe('ghostBurst', () => {
     fireGhostBurst({ x: 145, y: 310 });
     fireHeartBurst(['#C93452'], { x: 145, y: 310 });
     expect(createElement).not.toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
+  });
+
+  it('clears active floating layers cleanly when clearFloatingBursts is called', () => {
+    const children: unknown[] = [];
+    const layer = {
+      className: '',
+      childElementCount: 0,
+      parentNode: null as unknown,
+      setAttribute: vi.fn(),
+      appendChild: vi.fn((el: unknown) => {
+        children.push(el);
+        layer.childElementCount = children.length;
+      }),
+      remove: vi.fn(() => {
+        layer.parentNode = null;
+      }),
+    };
+    const body = {
+      contains: vi.fn((node: unknown) => node === layer && layer.parentNode === body),
+      appendChild: vi.fn(() => {
+        layer.parentNode = body;
+      }),
+    };
+    const fakeEl = () => ({
+      className: '',
+      style: { setProperty: vi.fn() },
+      appendChild: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      remove: vi.fn(() => {
+        children.pop();
+        layer.childElementCount = children.length;
+      }),
+    });
+    vi.stubGlobal('window', {
+      innerWidth: 400,
+      innerHeight: 800,
+      matchMedia: () => ({ matches: false }),
+      setTimeout: vi.fn(() => 1),
+      clearTimeout: vi.fn(),
+    });
+    vi.stubGlobal('document', {
+      body,
+      createElement: vi.fn((tag: string) => (tag === 'div' ? layer : fakeEl())),
+      createElementNS: vi.fn(() => ({ setAttribute: vi.fn(), appendChild: vi.fn() })),
+    });
+
+    fireGhostBurst({ x: 145, y: 310 });
+    expect(layer.parentNode).toBe(body);
+    expect(layer.childElementCount).toBe(10);
+
+    clearFloatingBursts();
+    expect(layer.childElementCount).toBe(0);
+    expect(layer.parentNode).toBeNull();
 
     vi.unstubAllGlobals();
   });
