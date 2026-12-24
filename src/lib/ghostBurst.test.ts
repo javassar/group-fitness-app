@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   clearFloatingBursts,
+  createBalloonConfigs,
   createGhostConfigs,
   createHeartConfigs,
+  fireBalloonBurst,
   fireGhostBurst,
   fireHeartBurst,
   GHOST_COLORS,
   HEART_SIZES_PX,
+  BALLOON_SIZES_PX,
 } from './ghostBurst';
 
 describe('ghostBurst', () => {
@@ -109,6 +112,24 @@ describe('ghostBurst', () => {
     expect(layer.childElementCount).toBe(0);
     expect(layer.parentNode).toBeNull();
 
+    vi.unstubAllGlobals();
+  });
+
+  it('creates floating birthday balloon configs and respects reduced motion', () => {
+    const colors = ['#F2B5C4', '#F7E396', '#A9CFE0', '#C9B3DC'];
+    const configs = createBalloonConfigs(400, 800, colors, { x: 145, y: 310 });
+    expect(configs).toHaveLength(12);
+    for (const cfg of configs) {
+      expect(BALLOON_SIZES_PX).toContain(cfg.sizePx);
+      expect(cfg.y + cfg.rise).toBeLessThan(-50);
+      expect(colors).toContain(cfg.color);
+    }
+
+    const createElement = vi.fn();
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+    vi.stubGlobal('document', { createElement });
+    fireBalloonBurst(colors, { x: 145, y: 310 });
+    expect(createElement).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

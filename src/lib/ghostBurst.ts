@@ -1,5 +1,6 @@
 export const GHOST_COLORS = ['#F5F0E6', '#DDD4F0'] as const;
 export const HEART_SIZES_PX = [14, 18, 22, 16, 24, 20] as const;
+export const BALLOON_SIZES_PX = [20, 24, 28, 22, 26, 24] as const;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const GHOST_BODY_PATH =
   'M5 17 C5 9.8 10 4 16 4 C22 4 27 9.8 27 17 C27 22 28.2 26.5 28 30 C27.8 32.8 25.2 33.4 23.5 31.2 C22.2 29.5 20.6 29.5 19.4 31.5 C18 33.6 16.8 33.6 16 31.4 C15.2 33.6 14 33.6 12.6 31.5 C11.4 29.5 9.8 29.5 8.5 31.2 C6.8 33.4 4.2 32.8 4 30 C3.8 26.5 5 22 5 17 Z';
@@ -101,6 +102,46 @@ export function createHeartConfigs(
   return configs;
 }
 
+/** Computes randomized parameters for 12 floating birthday balloons rising upward from the button. */
+export function createBalloonConfigs(
+  viewportWidth: number,
+  viewportHeight: number,
+  colors: readonly string[],
+  origin?: GhostOrigin,
+  random: () => number = Math.random,
+): GhostParticleConfig[] {
+  const palette = colors.length > 0 ? colors : ['#F2B5C4', '#F7E396', '#A9CFE0', '#C9B3DC', '#F2B49B', '#B8D4B8'];
+  const count = 12;
+  const originX = origin ? origin.x : viewportWidth * 0.5;
+  const originY = origin ? origin.y : viewportHeight * 0.65;
+  const riseDistance = -(originY + 95);
+  const configs: GhostParticleConfig[] = [];
+
+  for (let i = 0; i < count; i += 1) {
+    const spreadRatio = count > 1 ? i / (count - 1) - 0.5 : 0;
+    const dx = spreadRatio * 230 + (random() * 2 - 1) * 28;
+    const swaySign = i % 2 === 0 ? 1 : -1;
+    const sway = swaySign * (14 + random() * 14);
+    const tiltDeg = swaySign * (6 + random() * 8);
+
+    configs.push({
+      x: originX + (random() * 2 - 1) * 16,
+      y: originY + (random() * 2 - 1) * 8,
+      dx,
+      rise: riseDistance - random() * 45,
+      sway,
+      tiltDeg,
+      endScale: 1.2 + random() * 0.3,
+      delayMs: Math.round(random() * 240),
+      durationMs: Math.round(1650 + random() * 500),
+      color: palette[i % palette.length],
+      sizePx: BALLOON_SIZES_PX[i % BALLOON_SIZES_PX.length],
+    });
+  }
+
+  return configs;
+}
+
 function buildGhostSvg(color: string): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('width', '32');
@@ -146,6 +187,48 @@ function buildHeartSvg(color: string, sizePx: number): SVGSVGElement {
   path.setAttribute('fill', color);
   path.setAttribute('fill-opacity', '0.95');
   svg.appendChild(path);
+
+  return svg;
+}
+
+function buildBalloonSvg(color: string, sizePx: number): SVGSVGElement {
+  const width = sizePx;
+  const height = Math.round(sizePx * 1.65);
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  svg.setAttribute('viewBox', '0 0 24 40');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+
+  const stringPath = document.createElementNS(SVG_NS, 'path');
+  stringPath.setAttribute('d', 'M12 24.5 Q10.2 28.5 12.6 32 Q14.2 35.5 11.4 39');
+  stringPath.setAttribute('stroke', '#C4A166');
+  stringPath.setAttribute('stroke-width', '1.15');
+  stringPath.setAttribute('stroke-linecap', 'round');
+  svg.appendChild(stringPath);
+
+  const knot = document.createElementNS(SVG_NS, 'path');
+  knot.setAttribute('d', 'M12 22.2 L10.2 24.8 L13.8 24.8 Z');
+  knot.setAttribute('fill', color);
+  svg.appendChild(knot);
+
+  const body = document.createElementNS(SVG_NS, 'ellipse');
+  body.setAttribute('cx', '12');
+  body.setAttribute('cy', '12.2');
+  body.setAttribute('rx', '8.6');
+  body.setAttribute('ry', '10.4');
+  body.setAttribute('fill', color);
+  body.setAttribute('fill-opacity', '0.94');
+  svg.appendChild(body);
+
+  const sheen = document.createElementNS(SVG_NS, 'path');
+  sheen.setAttribute('d', 'M8 7.5 Q6.6 10.2 7.2 13.4');
+  sheen.setAttribute('stroke', '#FFFFFF');
+  sheen.setAttribute('stroke-opacity', '0.68');
+  sheen.setAttribute('stroke-width', '1.6');
+  sheen.setAttribute('stroke-linecap', 'round');
+  svg.appendChild(sheen);
 
   return svg;
 }
@@ -242,5 +325,16 @@ export function fireHeartBurst(colors: readonly string[], origin?: GhostOrigin):
   const configs = createHeartConfigs(window.innerWidth, window.innerHeight, colors, origin);
   spawnFloatingElements(configs, 'heart-burst-item', (cfg) =>
     buildHeartSvg(cfg.color, cfg.sizePx ?? 18),
+  );
+}
+
+/** Launches colorful SVG party balloons floating upward from the checkmark. */
+export function fireBalloonBurst(colors: readonly string[], origin?: GhostOrigin): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+
+  const configs = createBalloonConfigs(window.innerWidth, window.innerHeight, colors, origin);
+  spawnFloatingElements(configs, 'balloon-burst-item', (cfg) =>
+    buildBalloonSvg(cfg.color, cfg.sizePx ?? 24),
   );
 }

@@ -7,16 +7,24 @@ import { collapseGoalHistoryWithin24h } from '../lib/goalStatus';
 interface GoalChangesListProps {
   changes: GoalChange[];
   goalHistory?: GoalHistoryEntry[];
+  members?: ReadonlyArray<{ memberId: string; name: string }>;
 }
 
-export function GoalChangesList({ changes, goalHistory = [] }: GoalChangesListProps) {
+export function GoalChangesList({
+  changes,
+  goalHistory = [],
+  members = [],
+}: GoalChangesListProps) {
   const [isOpen, setIsOpen] = useState(false);
 
-  if (changes.length === 0) {
+  if (changes.length === 0 && goalHistory.length === 0) {
     return null;
   }
 
   const memberNameById = new Map<string, string>();
+  for (const m of members) {
+    memberNameById.set(m.memberId, m.name);
+  }
   for (const c of changes) {
     memberNameById.set(c.memberId, c.memberName);
   }

@@ -11,6 +11,8 @@ import { CheckIcon } from './Icons';
 interface ThemeCardProps {
   theme: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
+  memberName?: string;
+  isBirthdayActive?: boolean;
 }
 
 interface ThemeOptionButtonProps {
@@ -68,15 +70,22 @@ function ThemeOptionButton({ option, isActive, onSelect }: ThemeOptionButtonProp
   );
 }
 
-export function ThemeCard({ theme, onSelectTheme }: ThemeCardProps) {
+export function ThemeCard({
+  theme,
+  onSelectTheme,
+  memberName,
+  isBirthdayActive = false,
+}: ThemeCardProps) {
   const { primary, seasonal } = getGroupedThemeOptions();
   const holidayOverride = getHolidayThemeOverride();
   const upcomingOffer = getUpcomingHolidayOffer();
   const isHolidayTakeoverActive =
+    !isBirthdayActive &&
     holidayOverride !== null &&
     theme === holidayOverride.theme &&
     getDismissedHolidayKey() !== holidayOverride.key;
   const isEarlyOptInActive =
+    !isBirthdayActive &&
     !isHolidayTakeoverActive &&
     upcomingOffer !== null &&
     theme === upcomingOffer.theme &&
@@ -90,6 +99,13 @@ export function ThemeCard({ theme, onSelectTheme }: ThemeCardProps) {
         <p className="settings-subtext">
           Choose how the app looks on this device.
         </p>
+        {isBirthdayActive && (
+          <p className="settings-subtext">
+            Happy Birthday{memberName ? `, ${memberName}` : ''}! Today&apos;s Birthday
+            Bash theme is active just on your device. Pick any theme below to switch
+            back, or your previous theme will return automatically tomorrow.
+          </p>
+        )}
         {isHolidayTakeoverActive && (
           <p className="settings-subtext">
             Today&apos;s {holidayOverride.label} theme is active for everyone. Pick any theme to

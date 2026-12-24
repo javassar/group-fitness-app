@@ -15,7 +15,7 @@ import type {
 import { GoalCard } from '../components/GoalCard';
 import { GoalChangesList } from '../components/GoalChangesList';
 import { InstallHint } from '../components/InstallHint';
-import { SparkleStarIcon } from '../components/Icons';
+import { BirthdayCakeIcon, SparkleStarIcon } from '../components/Icons';
 import { StatsList } from '../components/StatsList';
 import { TodayCard, type TodayCardCelebrationHandle } from '../components/TodayCard';
 import { addDays, getBacklogMinDate, resolveSelectedDateOnRollover } from '../lib/dates';
@@ -40,6 +40,7 @@ interface TodayScreenProps {
   signedInMemberId: string;
   statsRows: GroupStatsRow[];
   todayLog: DayLog | null;
+  birthdayGreetingName?: string;
   todayPlan?: string | null;
   plans?: Plan[];
   planRoutines?: PlanRoutine[];
@@ -80,6 +81,7 @@ export function TodayScreen({
   signedInMemberId,
   statsRows,
   todayLog,
+  birthdayGreetingName,
   todayPlan,
   plans,
   planRoutines,
@@ -291,6 +293,13 @@ export function TodayScreen({
   return (
     <div className="screen-content">
       {showInstallHint && <InstallHint onDismiss={onDismissInstallHint} />}
+
+      {birthdayGreetingName && (
+        <aside className="birthday-greeting-banner" aria-label="Birthday greeting">
+          <BirthdayCakeIcon size={21} className="birthday-banner-icon" />
+          <span>Happy Birthday, {birthdayGreetingName}!</span>
+        </aside>
+      )}
 
       {unloggedCount > 0 && (
         <aside className="unlogged-banner" aria-label="Unlogged days notice">
@@ -513,7 +522,11 @@ export function TodayScreen({
       />
 
       {currentYear >= GOALS_START_YEAR && (
-        <GoalChangesList changes={goalChanges ?? []} goalHistory={goalHistory} />
+        <GoalChangesList
+          changes={goalChanges ?? []}
+          goalHistory={goalHistory}
+          members={statsRows}
+        />
       )}
     </div>
   );

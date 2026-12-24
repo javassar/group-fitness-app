@@ -2494,6 +2494,162 @@
   --shadow-segment-active: 0 1px 4px rgba(201, 52, 82, 0.22);
 }
 
+/* ==========================================================================
+   Personal Surprise Theme: Birthday Bash (Pastel Rainbow, Cream & Gold)
+   ========================================================================== */
+[data-theme="birthday"] {
+  color-scheme: light;
+
+  --bg-app: #FFF5E6;
+  --bg-page-gradient: #FFF5E6;
+  --bg-header: #FFF5E6;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #FCF7F0;
+  --bg-card-muted: #FAF3EB;
+  --btn-circle-bg: #FFF9F2;
+  --btn-circle-border: #D4AF5A;
+  --btn-circle-color: #6A5362;
+  --workout-selected-bg: #A82652;
+  --workout-selected-border: #871B40;
+  --rest-selected-bg: #EFE2D2;
+  --rest-selected-border: #BFA588;
+  --rest-selected-color: #2A1D2E;
+  --bg-surface-sunken: #FAF3EB;
+  --bg-track: #F7EFE4;
+  --bg-input: #FFFBF5;
+  --bg-input-alt: #FAF3EB;
+  --bg-day-editor: #FDF8F2;
+  --bg-demo-banner: #F5E6D3;
+  --bg-dock: rgba(255, 255, 255, 0.94);
+  --bg-backdrop: rgba(42, 29, 46, 0.42);
+  --bg-today-row: rgba(242, 181, 196, 0.16);
+
+  --border-color: #E8D5BC;
+  --border-subtle: rgba(212, 175, 90, 0.52);
+  --border-divider: #F2E4D1;
+  --border-strong: #D4AF5A;
+  --border-hover: #9E1946;
+  --border-self: #9E1946;
+  --border-self-hover: #7D1236;
+  --border-pill: #E8D5BC;
+  --border-dock: #D4AF5A;
+  --banner-accent-border: #D4AF5A;
+
+  --text-main: #2A1D2E;
+  --text-muted: #6A5362;
+  --text-eyebrow: #9E1946;
+  --text-dim: #7F6876;
+  --text-on-accent: #FFFFFF;
+  --text-on-status: #FFFFFF;
+  --badge-accent-text: #2A1D2E;
+  --self-badge-bg: #9E1946;
+  --self-badge-text: #FFFFFF;
+  --self-badge-border: #7D1236;
+  --text-accent: #9E1946;
+  --text-plan-label: #9E1946;
+  --text-link-hover: #7D1236;
+  --text-reset: #9E1946;
+  --text-clear: #6A5362;
+  --text-saved-btn: #6A5362;
+  --text-unlogged-dash: #7F6876;
+
+  --accent-color: #9E1946;
+  --accent-hover: #86143B;
+  --accent-bright: #700F30;
+  --accent-border: #7D1236;
+  --accent-light: #F9ECEE;
+  --accent-light-hover: #F3DCE1;
+  --accent-tint-hover: rgba(158, 25, 70, 0.14);
+  --accent-tint-soft: rgba(158, 25, 70, 0.08);
+  --accent-glow: 0 4px 14px rgba(158, 25, 70, 0.22);
+  --accent-glow-strong: 0 6px 18px rgba(158, 25, 70, 0.32);
+  --focus-ring: 0 0 0 2px rgba(216, 183, 124, 0.48);
+  --focus-ring-soft: 0 0 0 2px rgba(158, 25, 70, 0.32);
+
+  --success-color: #1F7A5A;
+  --success-bg: #E4F5EE;
+  --success-border: #8FC9B2;
+  --success-text: #1A6B4E;
+  --status-ontrack: #1A6B4E;
+  --status-ontrack-bg: transparent;
+  --status-ontrack-border: transparent;
+  --status-behind: #B8421B;
+  --status-behind-bg: transparent;
+  --status-behind-border: transparent;
+  --status-met: #8A5E18;
+  --status-met-bg: transparent;
+  --status-met-border: transparent;
+  --status-pill-padding: 0;
+  --status-pill-radius: 0;
+  --status-paused: #6A5362;
+  --status-paused-bg: #FAF3EB;
+  --status-paused-border: #D4AF5A;
+
+  --rest-color: #2A1D2E;
+  --rest-bg: #FDF0F4;
+  --rest-border: #F2B5C4;
+
+  --unlogged-color: #8A5E18;
+  --unlogged-bg: #FFFFFF;
+  --unlogged-border: #D4AF5A;
+
+  --danger-color: #C92A3E;
+  --danger-bg: #FCE6E9;
+  --danger-border: #E5A4B0;
+
+  --progress-fill: linear-gradient(90deg, #9E1946 0%, #D97296 58%, #D4AF5A 100%);
+  --progress-glow: none;
+  --progress-tick: #2A1D2E;
+  --progress-tick-shadow: 0 0 0 1px rgba(255, 255, 255, 0.95);
+
+  --dot-worked-bg: #9E1946;
+  --dot-worked-glow: 0 0 6px rgba(158, 25, 70, 0.28);
+  --dot-rest-bg: #F2B5C4;
+  --dot-missed-bg: rgba(106, 83, 98, 0.14);
+  --dot-missed-border: #DEC4A3;
+  --dot-open-border: #D4AF5A;
+  --dot-pulse-low: 0 0 0 2px rgba(212, 175, 90, 0.34);
+  --dot-pulse-mid: 0 0 0 3px rgba(212, 175, 90, 0.5);
+  --dot-pulse-high: 0 0 0 5px rgba(212, 175, 90, 0.66);
+
+  --mini-dot-worked-glow: 0 0 4px rgba(158, 25, 70, 0.28);
+  --mini-dot-missed: rgba(106, 83, 98, 0.26);
+  --mini-dot-open-border: rgba(106, 83, 98, 0.42);
+  --mini-dot-paused: #D4AF5A;
+  --mini-dot-today-outline: #9E1946;
+  --mini-dots-hover: rgba(42, 29, 46, 0.06);
+
+  --ledger-dot-unlogged: #FAF3EB;
+  --ledger-dot-paused-bg: #FAF0DF;
+  --ledger-dot-paused-border: #D4AF5A;
+
+  --btn-save-disabled-bg: #FAF3EB;
+  --btn-save-disabled-border: #E8D5BC;
+  --btn-save-disabled-text: #7F6876;
+
+  --badge-pace-text: #7A5416;
+  --badge-pace-bg: #FAF0DF;
+  --badge-pace-border: #D4AF5A;
+  --badge-pace-hover-bg: #D4AF5A;
+  --badge-pace-hover-text: #2A1D2E;
+  --badge-pace-hover-border: #B39158;
+
+  --shadow-card: 0 6px 18px rgba(84, 52, 24, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --shadow-screen-card: 0 8px 24px rgba(84, 52, 24, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --shadow-row: 0 4px 12px rgba(84, 52, 24, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --shadow-self: 0 6px 18px rgba(158, 25, 70, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --shadow-banner: 0 4px 14px rgba(84, 52, 24, 0.08);
+  --shadow-modal: 0 16px 36px rgba(42, 29, 46, 0.18);
+  --shadow-dock: 0 8px 24px rgba(84, 52, 24, 0.14);
+  --shadow-track: inset 0 1px 2px rgba(84, 52, 24, 0.1);
+  --shadow-circle: 0 3px 10px rgba(84, 52, 24, 0.08);
+  --shadow-circle-rest: inset 0 2px 5px rgba(84, 52, 24, 0.12);
+  --shadow-pill: 0 1px 2px rgba(84, 52, 24, 0.06);
+  --shadow-pill-active: 0 2px 8px rgba(158, 25, 70, 0.24);
+  --shadow-review: 0 2px 8px rgba(158, 25, 70, 0.24);
+  --shadow-segment-active: 0 1px 4px rgba(158, 25, 70, 0.22);
+}
+
 /* Reset and Global Styles */
 *, *::before, *::after {
   box-sizing: border-box;
@@ -7910,7 +8066,8 @@ select {
 
 @media (prefers-reduced-motion: reduce) {
   .ghost-burst-item,
-  .heart-burst-item {
+  .heart-burst-item,
+  .balloon-burst-item {
     animation: none;
     display: none;
   }
@@ -9218,6 +9375,16 @@ select {
   will-change: transform, opacity;
 }
 
+.balloon-burst-item {
+  position: fixed;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 6px rgba(42, 29, 46, 0.22));
+  animation-name: ghostFloatUp;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
 /* ==========================================================================
    Year Wrapped Story & Today Entry Card
    ========================================================================== */
@@ -9355,7 +9522,8 @@ select {
 [data-theme="paper"] .wrapped-backdrop,
 [data-theme="ghibli"] .wrapped-backdrop,
 [data-theme="americana"] .wrapped-backdrop,
-[data-theme="valentines"] .wrapped-backdrop {
+[data-theme="valentines"] .wrapped-backdrop,
+[data-theme="birthday"] .wrapped-backdrop {
   --wrapped-gold: #9A6B16;
   --wrapped-eyebrow-white: var(--text-main);
 }
@@ -11979,7 +12147,8 @@ select {
 [data-theme="paper"] .wrapped-note-keepsake,
 [data-theme="ghibli"] .wrapped-note-keepsake,
 [data-theme="americana"] .wrapped-note-keepsake,
-[data-theme="valentines"] .wrapped-note-keepsake {
+[data-theme="valentines"] .wrapped-note-keepsake,
+[data-theme="birthday"] .wrapped-note-keepsake {
   background-color: var(--bg-card);
   border-color: rgba(154, 107, 22, 0.28);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
@@ -13068,6 +13237,385 @@ select {
 
 [data-theme="valentines"] .today-date-arrow:first-of-type::after {
   transform: scaleX(-1);
+}
+
+/* ==========================================================================
+   Birthday Surprise Theme Decorative Details (Personal Birthday Only)
+   ========================================================================== */
+
+/* Sparse, playful 5-point pastel + gold star sprinkles on warm cream */
+[data-theme="birthday"] body,
+[data-theme="birthday"] .app-layout {
+  background-color: var(--bg-app);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cpath d='M0,-6 L1.53,-2.1 L5.71,-1.85 L2.47,0.8 L3.53,4.85 L0,2.6 L-3.53,4.85 L-2.47,0.8 L-5.71,-1.85 L-1.53,-2.1 Z' transform='translate(28 34) rotate(-14) scale(1.05)' fill='%23F2B5C4' fill-opacity='0.64'/%3E%3Cpath d='M0,-6 L1.53,-2.1 L5.71,-1.85 L2.47,0.8 L3.53,4.85 L0,2.6 L-3.53,4.85 L-2.47,0.8 L-5.71,-1.85 L-1.53,-2.1 Z' transform='translate(128 28) rotate(18) scale(0.92)' fill='%23A9CFE0' fill-opacity='0.65'/%3E%3Cpath d='M0,-6 L1.53,-2.1 L5.71,-1.85 L2.47,0.8 L3.53,4.85 L0,2.6 L-3.53,4.85 L-2.47,0.8 L-5.71,-1.85 L-1.53,-2.1 Z' transform='translate(192 66) rotate(-8) scale(0.95)' fill='%23D4AF5A' fill-opacity='0.58'/%3E%3Cpath d='M0,-6 L1.53,-2.1 L5.71,-1.85 L2.47,0.8 L3.53,4.85 L0,2.6 L-3.53,4.85 L-2.47,0.8 L-5.71,-1.85 L-1.53,-2.1 Z' transform='translate(74 104) rotate(24) scale(1)' fill='%23C9B3DC' fill-opacity='0.62'/%3E%3Cpath d='M0,-6 L1.53,-2.1 L5.71,-1.85 L2.47,0.8 L3.53,4.85 L0,2.6 L-3.53,4.85 L-2.47,0.8 L-5.71,-1.85 L-1.53,-2.1 Z' transform='translate(164 132) rotate(-20) scale(0.95)' fill='%23B8D4B8' fill-opacity='0.64'/%3E%3Cpath d='M0,-6 L1.53,-2.1 L5.71,-1.85 L2.47,0.8 L3.53,4.85 L0,2.6 L-3.53,4.85 L-2.47,0.8 L-5.71,-1.85 L-1.53,-2.1 Z' transform='translate(38 176) rotate(12) scale(1.06)' fill='%23F7E396' fill-opacity='0.7'/%3E%3Cpath d='M0,-6 L1.53,-2.1 L5.71,-1.85 L2.47,0.8 L3.53,4.85 L0,2.6 L-3.53,4.85 L-2.47,0.8 L-5.71,-1.85 L-1.53,-2.1 Z' transform='translate(120 188) rotate(-16) scale(0.92)' fill='%23F2B49B' fill-opacity='0.64'/%3E%3Cpath d='M0,-6 L1.53,-2.1 L5.71,-1.85 L2.47,0.8 L3.53,4.85 L0,2.6 L-3.53,4.85 L-2.47,0.8 L-5.71,-1.85 L-1.53,-2.1 Z' transform='translate(198 188) rotate(22) scale(0.78)' fill='%23D4AF5A' fill-opacity='0.54'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+[data-theme="birthday"] .app-layout {
+  position: relative;
+}
+
+/* Delicate vertical strings of tiny gold stars hanging behind top-left & top-right cards */
+[data-theme="birthday"] .app-layout::before {
+  content: '';
+  position: absolute;
+  top: 42px;
+  left: 0;
+  right: 0;
+  height: 200px;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='58' height='190' viewBox='0 0 58 190'%3E%3Cline x1='12' y1='0' x2='12' y2='156' stroke='%23D4AF5A' stroke-opacity='0.52' stroke-width='1'/%3E%3Cline x1='30' y1='0' x2='30' y2='116' stroke='%23D4AF5A' stroke-opacity='0.44' stroke-width='0.95'/%3E%3Cline x1='46' y1='0' x2='46' y2='76' stroke='%23D4AF5A' stroke-opacity='0.38' stroke-width='0.9'/%3E%3Cpath d='M0,-4.4 L1.12,-1.54 L4.18,-1.36 L1.81,0.58 L2.58,3.56 L0,1.9 L-2.58,3.56 L-1.81,0.58 L-4.18,-1.36 L-1.12,-1.54 Z' transform='translate(12 52) rotate(-8)' fill='%23D4AF5A' fill-opacity='0.78'/%3E%3Cpath d='M0,-3.6 L0.92,-1.26 L3.42,-1.11 L1.48,0.48 L2.11,2.91 L0,1.56 L-2.11,2.91 L-1.48,0.48 L-3.42,-1.11 L-0.92,-1.26 Z' transform='translate(12 104) rotate(14)' fill='%23F7E396' stroke='%23D4AF5A' stroke-width='0.55'/%3E%3Cpath d='M0,-4.8 L1.22,-1.68 L4.56,-1.48 L1.98,0.64 L2.82,3.88 L0,2.08 L-2.82,3.88 L-1.98,0.64 L-4.56,-1.48 L-1.22,-1.68 Z' transform='translate(12 156) rotate(6)' fill='%23D4AF5A' fill-opacity='0.85'/%3E%3Cpath d='M0,-3.8 L0.97,-1.33 L3.61,-1.17 L1.56,0.5 L2.23,3.07 L0,1.64 L-2.23,3.07 L-1.56,0.5 L-3.61,-1.17 L-0.97,-1.33 Z' transform='translate(30 66) rotate(10)' fill='%23D4AF5A' fill-opacity='0.72'/%3E%3Cpath d='M0,-4.4 L1.12,-1.54 L4.18,-1.36 L1.81,0.58 L2.58,3.56 L0,1.9 L-2.58,3.56 L-1.81,0.58 L-4.18,-1.36 L-1.12,-1.54 Z' transform='translate(30 116) rotate(-12)' fill='%23D4AF5A' fill-opacity='0.78'/%3E%3Cpath d='M0,-3.6 L0.92,-1.26 L3.42,-1.11 L1.48,0.48 L2.11,2.91 L0,1.56 L-2.11,2.91 L-1.48,0.48 L-3.42,-1.11 L-0.92,-1.26 Z' transform='translate(46 76) rotate(16)' fill='%23D4AF5A' fill-opacity='0.68'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='58' height='190' viewBox='0 0 58 190'%3E%3Cline x1='46' y1='0' x2='46' y2='158' stroke='%23D4AF5A' stroke-opacity='0.52' stroke-width='1'/%3E%3Cline x1='28' y1='0' x2='28' y2='118' stroke='%23D4AF5A' stroke-opacity='0.44' stroke-width='0.95'/%3E%3Cline x1='12' y1='0' x2='12' y2='78' stroke='%23D4AF5A' stroke-opacity='0.38' stroke-width='0.9'/%3E%3Cpath d='M0,-4.4 L1.12,-1.54 L4.18,-1.36 L1.81,0.58 L2.58,3.56 L0,1.9 L-2.58,3.56 L-1.81,0.58 L-4.18,-1.36 L-1.12,-1.54 Z' transform='translate(46 54) rotate(8)' fill='%23D4AF5A' fill-opacity='0.78'/%3E%3Cpath d='M0,-3.6 L0.92,-1.26 L3.42,-1.11 L1.48,0.48 L2.11,2.91 L0,1.56 L-2.11,2.91 L-1.48,0.48 L-3.42,-1.11 L-0.92,-1.26 Z' transform='translate(46 106) rotate(-14)' fill='%23F7E396' stroke='%23D4AF5A' stroke-width='0.55'/%3E%3Cpath d='M0,-4.8 L1.22,-1.68 L4.56,-1.48 L1.98,0.64 L2.82,3.88 L0,2.08 L-2.82,3.88 L-1.98,0.64 L-4.56,-1.48 L-1.22,-1.68 Z' transform='translate(46 158) rotate(-6)' fill='%23D4AF5A' fill-opacity='0.85'/%3E%3Cpath d='M0,-3.8 L0.97,-1.33 L3.61,-1.17 L1.56,0.5 L2.23,3.07 L0,1.64 L-2.23,3.07 L-1.56,0.5 L-3.61,-1.17 L-0.97,-1.33 Z' transform='translate(28 68) rotate(-10)' fill='%23D4AF5A' fill-opacity='0.72'/%3E%3Cpath d='M0,-4.4 L1.12,-1.54 L4.18,-1.36 L1.81,0.58 L2.58,3.56 L0,1.9 L-2.58,3.56 L-1.81,0.58 L-4.18,-1.36 L-1.12,-1.54 Z' transform='translate(28 118) rotate(12)' fill='%23D4AF5A' fill-opacity='0.78'/%3E%3Cpath d='M0,-3.6 L0.92,-1.26 L3.42,-1.11 L1.48,0.48 L2.11,2.91 L0,1.56 L-2.11,2.91 L-1.48,0.48 L-3.42,-1.11 L-0.92,-1.26 Z' transform='translate(12 78) rotate(-16)' fill='%23D4AF5A' fill-opacity='0.68'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 6px top 0, right 6px top 0;
+  background-size: 58px 190px, 58px 190px;
+}
+
+[data-theme="birthday"] .app-main,
+[data-theme="birthday"] .screen-center,
+[data-theme="birthday"] .demo-banner {
+  position: relative;
+  z-index: 1;
+}
+
+[data-theme="birthday"] .app-header {
+  border-bottom-color: rgba(200, 162, 122, 0.55);
+}
+
+[data-theme="birthday"] .app-main {
+  padding-top: 32px;
+}
+
+/* Patterned pastel rainbow header bunting on a warm tan string */
+[data-theme="birthday"] .app-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 28px;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='28' viewBox='0 0 192 28'%3E%3Cdefs%3E%3Cpattern id='bb-dots-blush' width='8' height='8' patternUnits='userSpaceOnUse'%3E%3Crect width='8' height='8' fill='%23F2B5C4'/%3E%3Ccircle cx='2.2' cy='2.2' r='1.05' fill='%23FFF8F0' fill-opacity='0.72'/%3E%3Ccircle cx='6.2' cy='6.2' r='1.05' fill='%23FFF8F0' fill-opacity='0.72'/%3E%3C/pattern%3E%3Cpattern id='bb-stripe-butter' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(38)'%3E%3Crect width='7' height='7' fill='%23F7E396'/%3E%3Crect width='2.6' height='7' fill='%23FFF9EC' fill-opacity='0.65'/%3E%3C/pattern%3E%3Cpattern id='bb-dots-sky' width='8' height='8' patternUnits='userSpaceOnUse'%3E%3Crect width='8' height='8' fill='%23A9CFE0'/%3E%3Ccircle cx='4' cy='4' r='1.2' fill='%23FFF8F0' fill-opacity='0.72'/%3E%3C/pattern%3E%3Cpattern id='bb-stars-lilac' width='10' height='10' patternUnits='userSpaceOnUse'%3E%3Crect width='10' height='10' fill='%23C9B3DC'/%3E%3Cpath d='M5 2.4 C5.4 3.4 6.1 3.7 7 3.8 C6.1 4.2 5.6 4.9 5.5 5.9 C4.8 5 4.2 4.3 3.2 4.1 C4.1 3.7 4.7 3.1 5 2.4 Z' fill='%23FFF8F0' fill-opacity='0.75'/%3E%3C/pattern%3E%3Cpattern id='bb-stripe-peach' width='7' height='7' patternUnits='userSpaceOnUse' patternTransform='rotate(-38)'%3E%3Crect width='7' height='7' fill='%23F2B49B'/%3E%3Crect width='2.5' height='7' fill='%23FFF8F0' fill-opacity='0.58'/%3E%3C/pattern%3E%3Cpattern id='bb-dots-mint' width='8' height='8' patternUnits='userSpaceOnUse'%3E%3Crect width='8' height='8' fill='%23B8D4B8'/%3E%3Ccircle cx='2.5' cy='5.5' r='1.05' fill='%23FFF8F0' fill-opacity='0.72'/%3E%3Ccircle cx='6' cy='2.2' r='0.95' fill='%23FFF8F0' fill-opacity='0.72'/%3E%3C/pattern%3E%3C/defs%3E%3Cpath d='M0 2.2 Q16 5.8 32 3.2 Q48 6 64 3.2 Q80 6 96 3.2 Q112 6 128 3.2 Q144 6 160 3.2 Q176 5.8 192 2.2' fill='none' stroke='%23C8A27A' stroke-width='1.35' stroke-linecap='round'/%3E%3Cpath d='M3.5,3 L28.5,4.1 L17.9,22.8 Q16,25.6 14.1,22.8 Z' fill='url(%23bb-dots-blush)' stroke='%23C8A27A' stroke-opacity='0.45' stroke-width='0.6'/%3E%3Cpath d='M35.5,4.2 L60.5,3.5 L49.9,22.8 Q48,25.6 46.1,22.8 Z' fill='url(%23bb-stripe-butter)' stroke='%23C8A27A' stroke-opacity='0.45' stroke-width='0.6'/%3E%3Cpath d='M67.5,3.5 L92.5,4.2 L81.9,22.8 Q80,25.6 78.1,22.8 Z' fill='url(%23bb-dots-sky)' stroke='%23C8A27A' stroke-opacity='0.45' stroke-width='0.6'/%3E%3Cpath d='M99.5,4.2 L124.5,3.5 L113.9,22.8 Q112,25.6 110.1,22.8 Z' fill='url(%23bb-stars-lilac)' stroke='%23C8A27A' stroke-opacity='0.45' stroke-width='0.6'/%3E%3Cpath d='M131.5,3.5 L156.5,4.2 L145.9,22.8 Q144,25.6 142.1,22.8 Z' fill='url(%23bb-stripe-peach)' stroke='%23C8A27A' stroke-opacity='0.45' stroke-width='0.6'/%3E%3Cpath d='M163.5,4.1 L188.5,3 L177.9,22.8 Q176,25.6 174.1,22.8 Z' fill='url(%23bb-dots-mint)' stroke='%23C8A27A' stroke-opacity='0.45' stroke-width='0.6'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 192px 28px;
+  filter: drop-shadow(0 1px 1.5px rgba(42, 29, 46, 0.08));
+}
+
+/* Festive pastel Birthday Greeting Pill with star/ribbon accents */
+.birthday-greeting-banner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 8px;
+  padding: 9px 30px;
+  border-radius: 9999px;
+  background-color: #FFFBF6;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.4 L9.4 5.2 L13.4 5.4 L10.3 7.9 L11.3 11.8 L8 9.6 L4.7 11.8 L5.7 7.9 L2.6 5.4 L6.6 5.2 Z' fill='%23F7E396' stroke='%23D4AF5A' stroke-width='0.8'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.4 L9.4 5.2 L13.4 5.4 L10.3 7.9 L11.3 11.8 L8 9.6 L4.7 11.8 L5.7 7.9 L2.6 5.4 L6.6 5.2 Z' fill='%23F2B5C4' stroke='%23C97E92' stroke-width='0.7'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, #FFFBF6 0%, #FDF0F4 48%, #F4F7FC 100%);
+  background-repeat: no-repeat, no-repeat, no-repeat;
+  background-position: 10px center, right 10px center, 0 0;
+  background-size: 13px 13px, 13px 13px, 100% 100%;
+  border: 1.5px solid #D4AF5A;
+  box-shadow: 0 3px 12px rgba(212, 175, 90, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #871B40;
+  text-align: center;
+}
+
+.birthday-banner-icon {
+  flex-shrink: 0;
+}
+
+/* Weekly Strip as Pastel Birthday Candles (S M T W T F S) */
+[data-theme="birthday"] .week-tracker {
+  padding: 6px 6px 5px;
+  background-color: #FFFBF5;
+  border-color: rgba(212, 175, 90, 0.45);
+}
+
+[data-theme="birthday"] .week-day-col {
+  min-height: 54px;
+  padding-top: 13px;
+  padding-bottom: 3px;
+  gap: 5px;
+  justify-content: flex-end;
+}
+
+[data-theme="birthday"] .week-day-col.is-selected {
+  background-color: rgba(242, 181, 196, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 90, 0.55);
+}
+
+[data-theme="birthday"] .week-dot {
+  position: relative;
+  width: 8px;
+  height: 17px;
+  border-radius: 3px 3px 2px 2px;
+  border: 1px solid rgba(56, 40, 58, 0.16);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.46) 0 2px,
+    transparent 2px 5px
+  );
+  box-shadow: inset -1px 0 0 rgba(42, 29, 46, 0.08);
+}
+
+[data-theme="birthday"] .week-day-col:nth-child(1) .week-dot { background-color: #F2B5C4; }
+[data-theme="birthday"] .week-day-col:nth-child(2) .week-dot { background-color: #F7E396; }
+[data-theme="birthday"] .week-day-col:nth-child(3) .week-dot { background-color: #A9CFE0; }
+[data-theme="birthday"] .week-day-col:nth-child(4) .week-dot { background-color: #C9B3DC; }
+[data-theme="birthday"] .week-day-col:nth-child(5) .week-dot { background-color: #F2B49B; }
+[data-theme="birthday"] .week-day-col:nth-child(6) .week-dot { background-color: #B8D4B8; }
+[data-theme="birthday"] .week-day-col:nth-child(7) .week-dot { background-color: #F2B5C4; }
+
+[data-theme="birthday"] .week-dot::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  width: 1.5px;
+  height: 4px;
+  border-radius: 1px;
+  background-color: #3D2B38;
+}
+
+[data-theme="birthday"] .week-dot.is-missed,
+[data-theme="birthday"] .week-dot.is-rest {
+  opacity: 0.72;
+  filter: saturate(0.8);
+  border-color: rgba(56, 40, 58, 0.2);
+}
+
+[data-theme="birthday"] .week-dot.is-future {
+  opacity: 0.52;
+  filter: saturate(0.82);
+  border-color: rgba(56, 40, 58, 0.16);
+}
+
+[data-theme="birthday"] .week-dot.is-completed {
+  opacity: 1;
+  filter: none;
+  border-color: rgba(212, 175, 90, 0.85);
+  box-shadow: 0 2px 5px rgba(212, 175, 90, 0.28);
+}
+
+[data-theme="birthday"] .week-dot.is-completed::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  width: 7px;
+  height: 10px;
+  transform: translateX(-50%);
+  transform-origin: 50% 90%;
+  background: radial-gradient(
+    ellipse at 50% 68%,
+    #FFF7CC 0%,
+    #FFD15C 48%,
+    #F48C2A 88%,
+    rgba(244, 140, 42, 0.2) 100%
+  );
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  filter: drop-shadow(0 0 4px rgba(247, 178, 59, 0.85));
+  animation: bdayCandleFlicker 1.4s ease-in-out infinite alternate;
+}
+
+[data-theme="birthday"] .week-day-col:nth-child(even) .week-dot.is-completed::after {
+  animation-delay: -0.55s;
+}
+
+[data-theme="birthday"] .week-day-col:nth-child(3n) .week-dot.is-completed::after {
+  animation-delay: -0.95s;
+}
+
+[data-theme="birthday"] .week-dot.today-pulse {
+  opacity: 1;
+  border-color: #D4AF5A;
+  box-shadow: 0 0 0 2px rgba(212, 175, 90, 0.55), 0 0 8px rgba(212, 175, 90, 0.45);
+  animation: bdayTodayCandleGlow 2.4s ease-in-out infinite;
+}
+
+[data-theme="birthday"] .week-day-col.is-selected .week-day-label {
+  color: #871B40;
+}
+
+@keyframes bdayCandleFlicker {
+  0% {
+    transform: translateX(-50%) scale(0.95, 0.96) rotate(-2.5deg);
+    opacity: 0.92;
+  }
+  50% {
+    transform: translateX(-50%) scale(1.04, 1.07) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-50%) scale(0.98, 1.02) rotate(-1.5deg);
+    opacity: 0.96;
+  }
+}
+
+@keyframes bdayTodayCandleGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(212, 175, 90, 0.45), 0 0 6px rgba(212, 175, 90, 0.32);
+  }
+  50% {
+    box-shadow: 0 0 0 2.5px rgba(212, 175, 90, 0.72), 0 0 11px rgba(212, 175, 90, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="birthday"] .week-dot.is-completed::after {
+    animation: none;
+  }
+
+  [data-theme="birthday"] .week-dot.today-pulse {
+    animation: none;
+    box-shadow: 0 0 0 2px rgba(212, 175, 90, 0.6);
+  }
+
+  [data-theme="birthday"] .btn-choice.is-selected .btn-circle {
+    animation: none;
+  }
+}
+
+/* Glossy Pastel Balloon Action Buttons ("Worked out" & "No workout today") */
+@keyframes bdayBalloonBob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+[data-theme="birthday"] .today-actions {
+  align-items: flex-start;
+  gap: 34px;
+}
+
+[data-theme="birthday"] .btn-choice {
+  gap: 6px;
+  padding: 2px 10px 6px;
+  border-radius: 18px;
+}
+
+[data-theme="birthday"] .btn-circle {
+  position: relative;
+  width: 76px;
+  height: 102px;
+  padding-bottom: 34px;
+  border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.18s ease;
+}
+
+[data-theme="birthday"] .btn-circle svg {
+  position: relative;
+  z-index: 1;
+}
+
+[data-theme="birthday"] .btn-circle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: 100% 100%;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.18s ease;
+}
+
+[data-theme="birthday"] .btn-workout-circle {
+  color: #FFFFFF;
+}
+
+[data-theme="birthday"] .btn-workout-circle svg {
+  filter: drop-shadow(0 1px 2px rgba(130, 28, 58, 0.42));
+}
+
+[data-theme="birthday"] .btn-workout-circle::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 108'%3E%3Cdefs%3E%3CradialGradient id='bday-pink-g' cx='34%25' cy='26%25' r='72%25' fx='30%25' fy='22%25'%3E%3Cstop offset='0%25' stop-color='%23FF9AB7'/%3E%3Cstop offset='42%25' stop-color='%23E05A80'/%3E%3Cstop offset='84%25' stop-color='%23CC466C'/%3E%3Cstop offset='100%25' stop-color='%23B83B5E'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M40,77.5 C45,82.5 35.5,87 39.5,92.5 C43,97.5 36.5,101 39.5,104.5' fill='none' stroke='%23BA997A' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M37,73.2 Q40,71.2 43,73.2 L44.6,78.5 Q40,77 35.4,78.5 Z' fill='%23B83B5E' stroke='%239E2D4E' stroke-width='0.6'/%3E%3Cpath d='M40,3 C59.5,3 72,17 72,36 C72,54.5 56.5,70 40,73.5 C23.5,70 8,54.5 8,36 C8,17 20.5,3 40,3 Z' fill='url(%23bday-pink-g)' stroke='%23B83B5E' stroke-width='0.85'/%3E%3Cpath d='M16.5,53.5 C22.5,64 31.5,70.2 40,72 C51.5,69.5 62.5,60.5 67.5,47.5 C61,60.5 49.5,66.5 38.5,67 C29.5,67 21.5,62 16.5,53.5 Z' fill='%239E2D4E' fill-opacity='0.24'/%3E%3Cpath d='M17.5,29.5 C18.8,19 25.2,12 34,9.8' fill='none' stroke='%23FFE8F0' stroke-opacity='0.72' stroke-width='4.2' stroke-linecap='round'/%3E%3Cellipse cx='24' cy='18.5' rx='3.1' ry='6.2' transform='rotate(30 24 18.5)' fill='%23FFFFFF' fill-opacity='0.48'/%3E%3Ccircle cx='18.2' cy='31.5' r='1.85' fill='%23FFF5F8' fill-opacity='0.62'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 5px 9px rgba(184, 59, 94, 0.22));
+}
+
+[data-theme="birthday"] .btn-no-workout-circle {
+  color: #374752;
+}
+
+[data-theme="birthday"] .btn-no-workout-circle svg {
+  filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.45));
+}
+
+[data-theme="birthday"] .btn-no-workout-circle::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 108'%3E%3Cdefs%3E%3CradialGradient id='bday-blue-g' cx='34%25' cy='26%25' r='72%25' fx='30%25' fy='22%25'%3E%3Cstop offset='0%25' stop-color='%23D6ECF6'/%3E%3Cstop offset='44%25' stop-color='%23A9CFE0'/%3E%3Cstop offset='84%25' stop-color='%2391BACD'/%3E%3Cstop offset='100%25' stop-color='%237CA6BA'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M40,77.5 C45,82.5 35.5,87 39.5,92.5 C43,97.5 36.5,101 39.5,104.5' fill='none' stroke='%23BA997A' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M37,73.2 Q40,71.2 43,73.2 L44.6,78.5 Q40,77 35.4,78.5 Z' fill='%237CA6BA' stroke='%23668FA3' stroke-width='0.6'/%3E%3Cpath d='M40,3 C59.5,3 72,17 72,36 C72,54.5 56.5,70 40,73.5 C23.5,70 8,54.5 8,36 C8,17 20.5,3 40,3 Z' fill='url(%23bday-blue-g)' stroke='%237CA6BA' stroke-width='0.85'/%3E%3Cpath d='M16.5,53.5 C22.5,64 31.5,70.2 40,72 C51.5,69.5 62.5,60.5 67.5,47.5 C61,60.5 49.5,66.5 38.5,67 C29.5,67 21.5,62 16.5,53.5 Z' fill='%23668FA3' fill-opacity='0.22'/%3E%3Cpath d='M17.5,29.5 C18.8,19 25.2,12 34,9.8' fill='none' stroke='%23F4FBFE' stroke-opacity='0.78' stroke-width='4.2' stroke-linecap='round'/%3E%3Cellipse cx='24' cy='18.5' rx='3.1' ry='6.2' transform='rotate(30 24 18.5)' fill='%23FFFFFF' fill-opacity='0.52'/%3E%3Ccircle cx='18.2' cy='31.5' r='1.85' fill='%23FFFFFF' fill-opacity='0.66'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 5px 9px rgba(96, 134, 152, 0.2));
+}
+
+[data-theme="birthday"] .btn-choice:hover:not(:disabled) .btn-circle {
+  transform: translateY(-4px);
+}
+
+[data-theme="birthday"] .btn-choice:hover:not(:disabled) .btn-workout-circle {
+  color: #FFFFFF;
+}
+
+[data-theme="birthday"] .btn-choice:hover:not(:disabled) .btn-workout-circle::before {
+  filter: drop-shadow(0 8px 14px rgba(184, 59, 94, 0.28));
+}
+
+[data-theme="birthday"] .btn-choice:hover:not(:disabled) .btn-no-workout-circle {
+  color: #2A3740;
+}
+
+[data-theme="birthday"] .btn-choice:hover:not(:disabled) .btn-no-workout-circle::before {
+  filter: drop-shadow(0 8px 14px rgba(96, 134, 152, 0.26));
+}
+
+[data-theme="birthday"] .btn-choice:active:not(:disabled) .btn-circle {
+  transform: translateY(-1px) scale(0.95);
+  transition: transform 110ms ease;
+}
+
+[data-theme="birthday"] .btn-workout.is-selected .btn-workout-circle,
+[data-theme="birthday"] .btn-workout.is-selected:hover:not(:disabled) .btn-workout-circle {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  color: #FFFFFF;
+  transform: translateY(0);
+  animation: bdayBalloonBob 3.4s ease-in-out infinite;
+}
+
+[data-theme="birthday"] .btn-workout.is-selected .btn-workout-circle::before {
+  filter: drop-shadow(0 0 11px rgba(212, 175, 90, 0.55)) drop-shadow(0 7px 14px rgba(184, 59, 94, 0.34));
+}
+
+[data-theme="birthday"] .btn-no-workout.is-selected .btn-no-workout-circle,
+[data-theme="birthday"] .btn-no-workout.is-selected:hover:not(:disabled) .btn-no-workout-circle {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  color: #26333B;
+  transform: translateY(0);
+  animation: bdayBalloonBob 3.4s ease-in-out infinite;
+}
+
+[data-theme="birthday"] .btn-no-workout.is-selected .btn-no-workout-circle::before {
+  filter: drop-shadow(0 0 10px rgba(124, 166, 186, 0.5)) drop-shadow(0 7px 14px rgba(96, 134, 152, 0.28));
 }
 
 

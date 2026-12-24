@@ -379,3 +379,61 @@ export function MailSealIcon({ className = '', size = 28 }: IconProps) {
     </svg>
   );
 }
+
+export function BirthdayCakeIcon({ className = '', size = 20 }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Warm glowing flame */}
+      <path
+        d="M12 1.6 C13.5 3.3 14.1 4.6 13.7 5.7 C13.4 6.5 12.7 7 12 7 C11.3 7 10.6 6.5 10.3 5.7 C9.9 4.6 10.5 3.3 12 1.6 Z"
+        fill="#F4A236"
+      />
+      <path
+        d="M12 2.9 C12.8 4 13.1 4.9 12.9 5.7 C12.7 6.2 12.3 6.5 12 6.5 C11.7 6.5 11.3 6.2 11.1 5.7 C10.9 4.9 11.2 4 12 2.9 Z"
+        fill="#FFF5B8"
+      />
+      {/* Sky-blue striped candle */}
+      <rect x="10.8" y="7.1" width="2.4" height="3.9" rx="0.9" fill="#A9CFE0" stroke="#7BA6BA" strokeWidth="0.6" />
+      <path d="M10.9 8.9 L13.1 7.9" stroke="#FFF9F0" strokeWidth="0.85" strokeLinecap="round" />
+      {/* Tiny corner gold star accent */}
+      <path
+        d="M19.3 3.8 L19.8 5 L21 5.1 L20 5.9 L20.3 7.1 L19.3 6.4 L18.3 7.1 L18.6 5.9 L17.6 5.1 L18.8 5 Z"
+        fill="#D4AF5A"
+      />
+      {/* Pastel blush cake sponge + warm rim */}
+      <rect
+        x="4.8"
+        y="11"
+        width="14.4"
+        height="8.5"
+        rx="2"
+        fill="#F2B5C4"
+        stroke="#C97E92"
+        strokeWidth="0.7"
+      />
+      {/* Cream scalloped frosting top */}
+      <path
+        d="M4.8 12.4 C4.8 11.4 5.5 10.8 6.5 10.8 H17.5 C18.5 10.8 19.2 11.4 19.2 12.4 V13.6 Q18.1 15 17 13.7 Q15.7 15.2 14.4 13.7 Q13.2 15.2 12 13.7 Q10.8 15.2 9.6 13.7 Q8.3 15.2 7 13.7 Q5.9 15 4.8 13.6 Z"
+        fill="#FFF8F0"
+        stroke="#D4AF5A"
+        strokeWidth="0.65"
+        strokeLinejoin="round"
+      />
+      {/* Pastel star sprinkles on cake */}
+      <circle cx="8" cy="12.6" r="0.65" fill="#F7E396" />
+      <circle cx="15.8" cy="12.6" r="0.65" fill="#C9B3DC" />
+      <circle cx="8.6" cy="16.9" r="0.7" fill="#B8D4B8" />
+      <circle cx="12" cy="16.5" r="0.7" fill="#F7E396" />
+      <circle cx="15.4" cy="17" r="0.7" fill="#A9CFE0" />
+      {/* Warm gold cake stand */}
+      <rect x="3.2" y="19.5" width="17.6" height="2" rx="1" fill="#D4AF5A" />
+    </svg>
+  );
+}

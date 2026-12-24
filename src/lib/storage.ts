@@ -4,9 +4,11 @@
 
 import {
   DEFAULT_THEME,
+  getBirthdayThemeOverride,
   getHolidayThemeOverride,
   getUpcomingHolidayOffer,
   isValidThemeId,
+  type BirthdayMemberIdentity,
   type HolidayOffer,
   type ThemeId,
 } from './themes';
@@ -223,10 +225,12 @@ function removeStorageValue(key: string): void {
 
 export interface ResolveThemeOptions {
   allowNewYearsOverride?: boolean;
+  signedInMember?: BirthdayMemberIdentity | null;
 }
 
 /**
- * Resolves the theme to display right now: active holiday takeover (unless dismissed
+ * Resolves the theme to display right now: signed-in member's birthday takeover
+ * (unless dismissed for this year), else active holiday takeover (unless dismissed
  * for this holiday occurrence or gated for newcomers on New Year's), else active early
  * holiday opt-in through that holiday, otherwise the user's saved theme.
  */
@@ -234,7 +238,12 @@ export function resolveEffectiveTheme(
   now: Date = new Date(),
   options: ResolveThemeOptions = {}
 ): ThemeId {
-  const { allowNewYearsOverride = true } = options;
+  const { allowNewYearsOverride = true, signedInMember = null } = options;
+  const birthdayOverride = getBirthdayThemeOverride(signedInMember, now);
+  if (birthdayOverride && getDismissedHolidayKey() !== birthdayOverride.key) {
+    return birthdayOverride.theme;
+  }
+
   const override = getHolidayThemeOverride(now);
   if (
     override &&
@@ -290,7 +299,23 @@ export function saveUserThemeChoice(
   now: Date = new Date(),
   options: ResolveThemeOptions = {}
 ): ThemeId {
-  const { allowNewYearsOverride = true } = options;
+  const { allowNewYearsOverride = true, signedInMember = null } = options;
+  const birthdayOverride = getBirthdayThemeOverride(signedInMember, now);
+  if (birthdayOverride) {
+    if (nextTheme === birthdayOverride.theme) {
+      clearDismissedHolidayKey();
+      return birthdayOverride.theme;
+    }
+    setDismissedHolidayKey(birthdayOverride.key);
+    const offer = getUpcomingHolidayOffer(now);
+    if (offer && getEarlyHolidayOptInKey() === offer.key && nextTheme !== offer.theme) {
+      removeStorageValue(KEY_HOLIDAY_EARLY_OPT_IN);
+      setStorageValue(KEY_HOLIDAY_PROMPT_DISMISSED, offer.key);
+    }
+    setStoredTheme(nextTheme);
+    return nextTheme;
+  }
+
   const override = getHolidayThemeOverride(now);
   const overrideActive =
     override !== null && (override.theme !== 'newyears' || allowNewYearsOverride);

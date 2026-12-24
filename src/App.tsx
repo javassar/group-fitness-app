@@ -88,7 +88,12 @@ import {
   type UnfeasibleDismissal,
 } from './lib/storage';
 import { computeYearWrapped } from './lib/wrapped';
-import { applyTheme, type HolidayOffer, type ThemeId } from './lib/themes';
+import {
+  applyTheme,
+  getBirthdayThemeOverride,
+  type HolidayOffer,
+  type ThemeId,
+} from './lib/themes';
 import { WrappedModal } from './components/WrappedModal';
 import { WrappedDoodleGallery } from './components/WrappedDoodles';
 import { PasscodeScreen } from './screens/PasscodeScreen';
@@ -307,10 +312,19 @@ export function App() {
     signedInEndingOrPrevYearWorkouts >= NEW_YEARS_MIN_WORKOUTS;
 
   const currentClockDate = toLocalDate(currentDate);
+  const signedInMemberForTheme =
+    members.find((m) => m.id === effectiveMemberId) ?? null;
+  const birthdayOverride = getBirthdayThemeOverride(
+    signedInMemberForTheme,
+    currentClockDate
+  );
   // themeRevision triggers re-evaluation after localStorage theme mutations or tab wake.
   const theme: ThemeId =
     themeRevision >= 0
-      ? resolveEffectiveTheme(currentClockDate, { allowNewYearsOverride })
+      ? resolveEffectiveTheme(currentClockDate, {
+          allowNewYearsOverride,
+          signedInMember: signedInMemberForTheme,
+        })
       : getStoredTheme();
 
   useEffect(() => {
@@ -318,7 +332,10 @@ export function App() {
   }, [theme]);
 
   const handleSelectTheme = (nextTheme: ThemeId) => {
-    saveUserThemeChoice(nextTheme, currentClockDate, { allowNewYearsOverride });
+    saveUserThemeChoice(nextTheme, currentClockDate, {
+      allowNewYearsOverride,
+      signedInMember: signedInMemberForTheme,
+    });
     setThemeRevision((v) => v + 1);
   };
 
@@ -1616,6 +1633,7 @@ export function App() {
     !showEarlyGoalConfirmModal;
   const showHolidayOfferModal =
     holidayOfferPrompt !== null &&
+    !birthdayOverride &&
     !showWrappedModal &&
     !showEarlyGoalConfirmModal &&
     !showUnfeasibleGoalModal;
@@ -1672,6 +1690,7 @@ export function App() {
             signedInMemberId={signedInMember.id}
             statsRows={statsRows}
             todayLog={todayLog}
+            birthdayGreetingName={theme === 'birthday' ? signedInMember.name : undefined}
             todayPlan={todayPlan}
             plans={plans}
             planRoutines={planRoutines}
@@ -1776,6 +1795,8 @@ export function App() {
           <SettingsScreen
             client={client}
             signedInMemberId={signedInMember.id}
+            signedInMemberName={signedInMember.name}
+            isBirthdayThemeActive={theme === 'birthday' && birthdayOverride !== null}
             passcode={effectivePasscode}
             todayDate={effectiveCurrentDate}
             theme={theme}

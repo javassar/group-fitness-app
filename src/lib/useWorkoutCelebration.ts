@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import confetti from 'canvas-confetti';
 import type { WorkoutCelebrationInfo } from './goals';
-import { clearFloatingBursts, fireGhostBurst, fireHeartBurst } from './ghostBurst';
+import {
+  clearFloatingBursts,
+  fireBalloonBurst,
+  fireGhostBurst,
+  fireHeartBurst,
+} from './ghostBurst';
 import { clearSparkleBursts, fireSparkleBurst } from './sparkleBurst';
 import {
   getActiveThemeId,
@@ -356,7 +361,8 @@ export function useWorkoutCelebration({
         style === 'snowflakes' ||
         style === 'thanksgiving' ||
         style === 'halloween' ||
-        style === 'valentines';
+        style === 'valentines' ||
+        style === 'birthday';
 
       const fireBurst = (
         originOverride?: { x: number; y: number },
@@ -373,6 +379,8 @@ export function useWorkoutCelebration({
             fireGhostBurst(origin);
           } else if (style === 'valentines') {
             fireHeartBurst(colors, origin);
+          } else if (style === 'birthday') {
+            fireBalloonBurst(colors, origin);
           } else if (style === 'thanksgiving') {
             fireSparkleBurst(colors, origin, 'harvest');
           } else {

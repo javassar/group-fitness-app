@@ -13,8 +13,10 @@ import {
   applyTheme,
   DEFAULT_THEME,
   getActiveThemeId,
+  getBirthdayThemeOverride,
   getGroupedThemeOptions,
   getHolidayThemeOverride,
+  getMemberBirthday,
   getThemeCelebrationStyle,
   getThemeConfettiColors,
   getThemeOption,
@@ -25,9 +27,9 @@ import {
 } from './themes';
 
 describe('themes metadata and helpers', () => {
-  it('defines all sixteen expected themes with valid palettes', () => {
+  it('defines all seventeen expected themes with valid palettes', () => {
     const ids = THEME_OPTIONS.map((t) => t.id);
-    expect(ids).toHaveLength(16);
+    expect(ids).toHaveLength(17);
     expect(new Set(ids)).toEqual(
       new Set([
         'default',
@@ -46,8 +48,16 @@ describe('themes metadata and helpers', () => {
         'thanksgiving',
         'americana',
         'newyears',
+        'birthday',
       ])
     );
+    expect(getThemeOption('birthday').colorScheme).toBe('light');
+    expect(getThemeOption('birthday').hiddenFromPicker).toBe(true);
+    expect(getThemeCelebrationStyle('birthday')).toBe('birthday');
+    const grouped = getGroupedThemeOptions();
+    expect(
+      [...grouped.primary, ...grouped.seasonal].some((o) => o.id === 'birthday')
+    ).toBe(false);
     expect(getThemeOption('rose').colorScheme).toBe('light');
     expect(getThemeOption('matcha').colorScheme).toBe('light');
     expect(getThemeOption('countryclub').colorScheme).toBe('light');
@@ -119,10 +129,13 @@ describe('themes metadata and helpers', () => {
     for (const s of seasonal) {
       expect(primaryIds.has(s.id)).toBe(false);
     }
-    expect(primary.length + seasonal.length).toBe(THEME_OPTIONS.length);
+    expect(primary.length + seasonal.length).toBe(
+      THEME_OPTIONS.filter((t) => !t.hiddenFromPicker).length
+    );
   });
 
   it('validates theme ids strictly', () => {
+    expect(isValidThemeId('birthday')).toBe(true);
     expect(isValidThemeId('default')).toBe(true);
     expect(isValidThemeId('rose')).toBe(true);
     expect(isValidThemeId('volt')).toBe(true);
@@ -502,5 +515,68 @@ describe('theme storage and DOM application', () => {
     expect(resolveChristmasBackgroundUrl('plaid.jpg', mockModules)).toBe('url("/assets/plaid.jpg")');
     expect(resolveChristmasBackgroundUrl('trees.png', mockModules)).toBe('url("/assets/Trees.PNG")');
     expect(resolveChristmasBackgroundUrl('missing.jpg', mockModules)).toBe('none');
+  });
+
+  it('activates Birthday theme only on the matching member device and restores saved theme afterward', () => {
+    const members = [
+      { id: 'u1', name: 'Jeannie', month: 10, day: 9 },
+      { id: 'u2', name: 'Jackie', month: 4, day: 6 },
+      { id: 'u3', name: 'Gray', month: 7, day: 22 },
+      { id: 'u4', name: 'Jannah', month: 1, day: 4 },
+      { id: 'u5', name: 'Audrey', month: 4, day: 17 },
+      { id: 'u6', name: 'Jack', month: 1, day: 29 },
+      { id: 'u7', name: 'Joie', month: 12, day: 20 },
+    ];
+
+    setStoredTheme('matcha');
+
+    for (const member of members) {
+      const bday = new Date(2026, member.month - 1, member.day);
+      expect(getMemberBirthday(member)).toEqual({ month: member.month, day: member.day });
+      expect(getBirthdayThemeOverride(member, bday)?.theme).toBe('birthday');
+      expect(
+        resolveEffectiveTheme(bday, { signedInMember: member })
+      ).toBe('birthday');
+
+      // Other group members do NOT get the Birthday theme on someone else's birthday
+      for (const other of members) {
+        if (other.id === member.id) continue;
+        expect(getBirthdayThemeOverride(other, bday)).toBeNull();
+        expect(
+          resolveEffectiveTheme(bday, { signedInMember: other })
+        ).toBe('matcha');
+      }
+    }
+
+    // Alias support ('Jean' -> Oct 9, 'Jan' -> Jan 4)
+    expect(getBirthdayThemeOverride({ name: 'Jean' }, new Date(2026, 9, 9))?.theme).toBe(
+      'birthday'
+    );
+    expect(getBirthdayThemeOverride({ name: 'Jan' }, new Date(2026, 0, 4))?.theme).toBe(
+      'birthday'
+    );
+
+    // Day before and day after Joie's birthday stay on saved theme (and switching away persists cleanly)
+    expect(
+      resolveEffectiveTheme(new Date(2026, 11, 19), { signedInMember: { id: 'u7', name: 'Joie' } })
+    ).toBe('matcha');
+    expect(
+      resolveEffectiveTheme(new Date(2026, 11, 21), { signedInMember: { id: 'u7', name: 'Joie' } })
+    ).toBe('matcha');
+
+    // Early holiday opt-in does not override opting out of Birthday back to a regular theme
+    setEarlyHolidayOptIn('2026-christmas', true);
+    expect(
+      resolveEffectiveTheme(new Date(2026, 11, 20), { signedInMember: { id: 'u7', name: 'Joie' } })
+    ).toBe('birthday');
+    saveUserThemeChoice('paper', new Date(2026, 11, 20), {
+      signedInMember: { id: 'u7', name: 'Joie' },
+    });
+    expect(
+      resolveEffectiveTheme(new Date(2026, 11, 20), { signedInMember: { id: 'u7', name: 'Joie' } })
+    ).toBe('paper');
+    expect(
+      resolveEffectiveTheme(new Date(2026, 11, 21), { signedInMember: { id: 'u7', name: 'Joie' } })
+    ).toBe('paper');
   });
 });

@@ -20,6 +20,8 @@ import type { ThemeId } from '../lib/themes';
 interface SettingsScreenProps {
   client: DataClient;
   signedInMemberId: string;
+  signedInMemberName?: string;
+  isBirthdayThemeActive?: boolean;
   passcode: string;
   todayDate: string;
   theme: ThemeId;
@@ -44,6 +46,8 @@ interface SettingsScreenProps {
 export function SettingsScreen({
   client,
   signedInMemberId,
+  signedInMemberName,
+  isBirthdayThemeActive = false,
   passcode,
   todayDate,
   theme,
@@ -235,7 +239,12 @@ export function SettingsScreen({
         </div>
       )}
 
-      <ThemeCard theme={theme} onSelectTheme={onSelectTheme} />
+      <ThemeCard
+        theme={theme}
+        onSelectTheme={onSelectTheme}
+        memberName={signedInMemberName}
+        isBirthdayActive={isBirthdayThemeActive}
+      />
 
       {currentYear !== undefined && currentYear >= GOALS_START_YEAR && (
         <section className="settings-card" aria-label="Yearly goal settings">

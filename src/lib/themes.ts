@@ -19,8 +19,9 @@ export type ThemeId =
   | 'halloween'
   | 'thanksgiving'
   | 'christmas'
-  |  'lavender'
+  | 'lavender'
   | 'newyears'
+  | 'birthday'
 ;
 
 export interface ThemePreviewPalette {
@@ -39,6 +40,7 @@ export interface ThemeOption {
   metaThemeColor: string;
   confettiColors: [string, string, string, string];
   preview: ThemePreviewPalette;
+  hiddenFromPicker?: boolean;
 }
 
 export const DEFAULT_THEME: ThemeId = 'default';
@@ -290,6 +292,22 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
       status: '#4CC38A',
     },
   },
+  {
+    id: 'birthday',
+    name: 'Birthday Bash',
+    description: 'Pastel rainbow, warm cream & gold',
+    colorScheme: 'light',
+    metaThemeColor: '#FFF5E6',
+    confettiColors: ['#F2B5C4', '#F7E396', '#A9CFE0', '#C9B3DC'],
+    preview: {
+      bg: '#FFF5E6',
+      card: '#FFFFFF',
+      accent: '#9E1946',
+      text: '#2A1D2E',
+      status: '#1F7A5A',
+    },
+    hiddenFromPicker: true,
+  },
 ];
 
 export function isValidThemeId(value: unknown): value is ThemeId {
@@ -309,7 +327,8 @@ export function isValidThemeId(value: unknown): value is ThemeId {
     value === 'thanksgiving' ||
     value === 'lavender' ||
     value === 'christmas' ||
-    value === 'newyears' 
+    value === 'newyears' ||
+    value === 'birthday'
   );
 }
 
@@ -333,7 +352,9 @@ export function getGroupedThemeOptions(): {
 } {
   const seasonalSet = new Set<ThemeId>(SEASONAL_THEME_IDS);
   return {
-    primary: THEME_OPTIONS.filter((option) => !seasonalSet.has(option.id)),
+    primary: THEME_OPTIONS.filter(
+      (option) => !option.hiddenFromPicker && !seasonalSet.has(option.id)
+    ),
     seasonal: SEASONAL_THEME_IDS.map((id) => getThemeOption(id)),
   };
 }
@@ -352,7 +373,8 @@ export type CelebrationStyle =
   | 'halloween'
   | 'thanksgiving'
   | 'christmas'
-  | 'newyears';
+  | 'newyears'
+  | 'birthday';
 
 export function getThemeCelebrationStyle(theme: ThemeId): CelebrationStyle {
   if (theme === 'rose') return 'sparkles';
@@ -364,7 +386,95 @@ export function getThemeCelebrationStyle(theme: ThemeId): CelebrationStyle {
   if (theme === 'thanksgiving') return 'thanksgiving';
   if (theme === 'americana') return 'americana';
   if (theme === 'newyears') return 'newyears';
+  if (theme === 'birthday') return 'birthday';
   return 'confetti';
+}
+
+export interface MemberBirthday {
+  month: number; // 1..12
+  day: number; // 1..31
+}
+
+export interface BirthdayMemberIdentity {
+  id?: string;
+  name?: string;
+}
+
+// Birthdays mapped by lowercase first name / nickname (plus mock member IDs)
+// so each user only gets the Birthday theme on their own signed-in device.
+const MEMBER_BIRTHDAYS_BY_NAME: Readonly<Record<string, MemberBirthday>> = {
+  jean: { month: 10, day: 9 },
+  jeannie: { month: 10, day: 9 },
+  jackie: { month: 4, day: 6 },
+  gray: { month: 7, day: 22 },
+  jan: { month: 1, day: 4 },
+  jannah: { month: 1, day: 4 },
+  audrey: { month: 4, day: 17 },
+  jack: { month: 1, day: 29 },
+  joie: { month: 12, day: 20 },
+};
+
+const MEMBER_BIRTHDAYS_BY_MOCK_ID: Readonly<Record<string, MemberBirthday>> = {
+  'm-jeannie': { month: 10, day: 9 },
+  'm-jackie': { month: 4, day: 6 },
+  'm-gray': { month: 7, day: 22 },
+  'm-jan': { month: 1, day: 4 },
+  'm-audrey': { month: 4, day: 17 },
+  'm-jack': { month: 1, day: 29 },
+  'm-joie': { month: 12, day: 20 },
+};
+
+function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+export function getMemberBirthday(
+  member: BirthdayMemberIdentity | null | undefined
+): MemberBirthday | null {
+  if (!member) return null;
+  const normalizedName = member.name?.trim().toLowerCase() ?? '';
+  if (normalizedName && normalizedName in MEMBER_BIRTHDAYS_BY_NAME) {
+    return MEMBER_BIRTHDAYS_BY_NAME[normalizedName];
+  }
+  if (member.id && member.id in MEMBER_BIRTHDAYS_BY_MOCK_ID) {
+    return MEMBER_BIRTHDAYS_BY_MOCK_ID[member.id];
+  }
+  return null;
+}
+
+/**
+ * Returns the one-day birthday theme override if the signed-in member has a
+ * birthday on `now`'s local calendar date, or null otherwise.
+ */
+export function getBirthdayThemeOverride(
+  member: BirthdayMemberIdentity | null | undefined,
+  now: Date = new Date()
+): HolidayThemeOverride | null {
+  const birthday = getMemberBirthday(member);
+  if (!birthday) return null;
+
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const day = now.getDate();
+  const effectiveDay =
+    birthday.month === 2 && birthday.day === 29 && !isLeapYear(year)
+      ? 28
+      : birthday.day;
+
+  if (month !== birthday.month || day !== effectiveDay) {
+    return null;
+  }
+
+  const keyIdentity = (member?.id ?? member?.name ?? 'user')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '');
+
+  return {
+    key: `${year}-birthday-${keyIdentity}`,
+    label: 'Birthday',
+    theme: 'birthday',
+  };
 }
 
 export interface HolidayThemeOverride {
