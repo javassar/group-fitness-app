@@ -119,21 +119,21 @@ export function createBalloonConfigs(
 
   for (let i = 0; i < count; i += 1) {
     const spreadRatio = count > 1 ? i / (count - 1) - 0.5 : 0;
-    const dx = spreadRatio * 230 + (random() * 2 - 1) * 28;
+    const dx = spreadRatio * 200 + (random() * 2 - 1) * 24;
     const swaySign = i % 2 === 0 ? 1 : -1;
-    const sway = swaySign * (14 + random() * 14);
-    const tiltDeg = swaySign * (6 + random() * 8);
+    const sway = swaySign * (8 + random() * 10);
+    const tiltDeg = swaySign * (4 + random() * 5);
 
     configs.push({
-      x: originX + (random() * 2 - 1) * 16,
+      x: originX + (random() * 2 - 1) * 18,
       y: originY + (random() * 2 - 1) * 8,
       dx,
       rise: riseDistance - random() * 45,
       sway,
       tiltDeg,
-      endScale: 1.2 + random() * 0.3,
-      delayMs: Math.round(random() * 240),
-      durationMs: Math.round(1650 + random() * 500),
+      endScale: 1.04 + random() * 0.14,
+      delayMs: Math.round(random() * 420),
+      durationMs: Math.round(2600 + random() * 800),
       color: palette[i % palette.length],
       sizePx: BALLOON_SIZES_PX[i % BALLOON_SIZES_PX.length],
     });

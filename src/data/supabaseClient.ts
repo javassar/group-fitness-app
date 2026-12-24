@@ -448,6 +448,8 @@ export class SupabaseDataClient implements DataClient {
       monthly_ordinal: number | null;
       start_date: string;
       end_date: string | null;
+      cycle_days?: string[] | null;
+      anchor_date?: string | null;
       is_active?: boolean | null;
       is_deleted?: boolean | null;
       created_at: string;
@@ -463,6 +465,10 @@ export class SupabaseDataClient implements DataClient {
         row.monthly_ordinal === null ? null : (Number(row.monthly_ordinal) as MonthlyOrdinal),
       startDate: row.start_date,
       endDate: row.end_date ?? null,
+      cycleDays: Array.isArray(row.cycle_days)
+        ? row.cycle_days.map((item) => (typeof item === 'string' ? item : ''))
+        : null,
+      anchorDate: row.anchor_date ?? null,
       isActive: row.is_active ?? true,
       isDeleted: row.is_deleted ?? false,
       createdAt: row.created_at,
@@ -471,15 +477,20 @@ export class SupabaseDataClient implements DataClient {
   }
 
   async upsertPlanRoutine(memberId: string, routine: PlanRoutineInput): Promise<string> {
+    const isCycle = routine.frequency === 'cycle';
     const { data, error } = await this.client.rpc('upsert_plan_routine', {
       p_passcode: this.passcode,
       p_member_id: memberId,
       p_routine_id: routine.id ?? null,
       p_text: routine.text.trim().slice(0, 200),
       p_frequency: routine.frequency,
-      p_weekdays: routine.weekdays,
+      p_weekdays: isCycle ? [] : routine.weekdays,
       p_monthly_ordinal: routine.frequency === 'monthly' ? routine.monthlyOrdinal : null,
       p_start_date: routine.startDate,
+      p_cycle_days: isCycle
+        ? (routine.cycleDays ?? []).map((item) => item.trim().slice(0, 200))
+        : null,
+      p_anchor_date: isCycle ? (routine.anchorDate ?? routine.startDate) : null,
     });
     if (error) {
       throw new Error(error.message);
@@ -523,9 +534,14 @@ export class SupabaseDataClient implements DataClient {
     const payload = routines.map((r) => ({
       text: r.text.trim().slice(0, 200),
       frequency: r.frequency,
-      weekdays: r.weekdays,
+      weekdays: r.frequency === 'cycle' ? [] : r.weekdays,
       monthlyOrdinal: r.frequency === 'monthly' ? r.monthlyOrdinal : null,
       startDate: r.startDate,
+      cycleDays:
+        r.frequency === 'cycle'
+          ? (r.cycleDays ?? []).map((item) => item.trim().slice(0, 200))
+          : null,
+      anchorDate: r.frequency === 'cycle' ? (r.anchorDate ?? r.startDate) : null,
     }));
     const { error } = await this.client.rpc('replace_member_routines', {
       p_passcode: this.passcode,

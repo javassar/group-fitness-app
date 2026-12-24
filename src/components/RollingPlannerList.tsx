@@ -20,6 +20,10 @@ interface RollingPlannerListProps {
   onResetDay: (date: string) => Promise<void>;
   onSaveStatusChange?: (status: string | null) => void;
   onLoadMoreDays: () => void;
+  isSelectingRange?: boolean;
+  selectedRangeStart?: string | null;
+  selectedRangeEnd?: string | null;
+  onSelectRangeDate?: (date: string) => void;
 }
 
 interface RollingMonthGroup {
@@ -48,8 +52,20 @@ export function RollingPlannerList({
   onResetDay,
   onSaveStatusChange,
   onLoadMoreDays,
+  isSelectingRange = false,
+  selectedRangeStart = null,
+  selectedRangeEnd = null,
+  onSelectRangeDate,
 }: RollingPlannerListProps) {
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
+  const [prevSelectingRange, setPrevSelectingRange] = useState(isSelectingRange);
+
+  if (isSelectingRange !== prevSelectingRange) {
+    setPrevSelectingRange(isSelectingRange);
+    if (isSelectingRange && expandedDate !== null) {
+      setExpandedDate(null);
+    }
+  }
 
   const monthGroups: RollingMonthGroup[] = [];
   let currentGroup: RollingMonthGroup | null = null;
@@ -86,6 +102,10 @@ export function RollingPlannerList({
 
   const handleToggleDate = (date: string) => {
     if (date < todayDate) return;
+    if (isSelectingRange) {
+      onSelectRangeDate?.(date);
+      return;
+    }
     setExpandedDate((prev) => (prev === date ? null : date));
   };
 
@@ -109,7 +129,17 @@ export function RollingPlannerList({
               const isPast = date < todayDate;
               const isBeforeYear = date < `${currentYear}-01-01`;
               const isToday = date === todayDate;
-              const isExpanded = !isPast && expandedDate === date;
+              const isExpanded = !isPast && !isSelectingRange && expandedDate === date;
+              const isRangeStart =
+                isSelectingRange && selectedRangeStart === date;
+              const isRangeEnd =
+                isSelectingRange && selectedRangeEnd === date;
+              const isInRange =
+                isSelectingRange &&
+                selectedRangeStart !== null &&
+                (selectedRangeEnd !== null
+                  ? date >= selectedRangeStart && date <= selectedRangeEnd
+                  : date === selectedRangeStart);
               const resolved = resolvePlanForDate(date, myPlanEntries, myRoutines);
               const isWorkedOut = !isBeforeYear && myWorkedOutSet.has(date);
               const isPaused = !isBeforeYear && !isWorkedOut && myPausedSet.has(date);
@@ -151,16 +181,20 @@ export function RollingPlannerList({
                   role="listitem"
                   className={`ledger-item-container${isExpanded ? ' is-expanded' : ''}${
                     isToday ? ' is-today-row' : ''
-                  }${isPast ? ' is-past-row' : ''}`}
+                  }${isPast ? ' is-past-row' : ''}${
+                    isInRange ? ' is-range-selected' : ''
+                  }${isRangeStart || isRangeEnd ? ' is-range-edge' : ''}`}
                 >
                   <button
                     type="button"
                     className={`ledger-row ${isPast ? 'is-readonly' : 'is-interactive'}`}
+                    disabled={isSelectingRange && isPast}
                     onClick={() => handleToggleDate(date)}
-                    aria-expanded={!isPast ? isExpanded : undefined}
+                    aria-expanded={!isPast && !isSelectingRange ? isExpanded : undefined}
+                    aria-pressed={isSelectingRange && !isPast ? isInRange : undefined}
                     aria-label={`${formatDateShort(date)}: ${sourceLabel}${
                       resolved.text ? `, ${resolved.text}` : ''
-                    }`}
+                    }${isRangeStart ? ', start date' : ''}${isRangeEnd ? ', end date' : ''}`}
                   >
                     <div className="ledger-row-left">
                       <span className={`ledger-dot ${dotClass}`} aria-hidden="true" />
@@ -169,6 +203,17 @@ export function RollingPlannerList({
                     </div>
 
                     <div className="ledger-row-right">
+                      {isSelectingRange && isInRange && (
+                        <span className="ledger-badge is-range-badge">
+                          {isRangeStart && isRangeEnd
+                            ? '1-day'
+                            : isRangeStart
+                              ? 'Start'
+                              : isRangeEnd
+                                ? 'End'
+                                : 'In cycle'}
+                        </span>
+                      )}
                       {isPast ? (
                         <>
                           {isWorkedOut && (

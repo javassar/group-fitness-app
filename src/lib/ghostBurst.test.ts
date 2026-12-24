@@ -122,6 +122,8 @@ describe('ghostBurst', () => {
     for (const cfg of configs) {
       expect(BALLOON_SIZES_PX).toContain(cfg.sizePx);
       expect(cfg.y + cfg.rise).toBeLessThan(-50);
+      expect(cfg.durationMs).toBeGreaterThanOrEqual(2600);
+      expect(cfg.endScale).toBeLessThanOrEqual(1.2);
       expect(colors).toContain(cfg.color);
     }
 

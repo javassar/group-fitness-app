@@ -54,7 +54,7 @@ export function HistoryScreen({
   const [onlyUnlogged, setOnlyUnlogged] = useState(initialOnlyUnlogged);
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   const { activeCelebration, runCelebration, cancelCelebration } =
-    useWorkoutCelebration();
+    useWorkoutCelebration({ suppressRoutineBursts: true });
 
   const isSelf = viewingMember.id === signedInMemberId;
 

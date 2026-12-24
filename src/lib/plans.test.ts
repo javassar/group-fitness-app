@@ -4,11 +4,14 @@ import type { Plan, PlanRoutine } from '../data/types';
 import { todayLocal } from './dates';
 import {
   addDays,
+  buildCycleRoutineFromDates,
+  buildCycleRoutineFromWeek,
   buildRoutinesFromWeek,
   computeCopyLastWeekUpdates,
   computePlanSaveAction,
   formatPlannerWeekHeading,
   formatRoutineScheduleSummary,
+  formatRoutineSourceCaption,
   getEffectiveRoutineStartDate,
   getPlannerFetchRange,
   getPlannerWeekDates,
@@ -16,6 +19,7 @@ import {
   getRollingPlannerDates,
   getRollingPlannerFetchRange,
   getRoutineDisplayStatus,
+  getRoutineTextForDate,
   isRoutineActive,
   readPlannerViewMode,
   resolvePlanForDate,
@@ -700,6 +704,133 @@ describe('MockDataClient plans & routines support', () => {
           '2026-12-23'
         )
       ).toEqual({ kind: 'ending', label: 'Active · Ends Dec 26', isActive: true });
+    });
+
+    it('saves a full week (1..7) as one cycle routine preserving weekday alignment mid-week', () => {
+      // Wed Dec 23, 2026 in week Sun Dec 20 .. Sat Dec 26
+      const weekDays = getPlannerWeekDatesByOffset('2026-12-23', 0);
+      const texts = new Map<string, string>(
+        weekDays.map((d, idx) => [d.date, String(idx + 1)])
+      );
+      const { routine, redundantDates } = buildCycleRoutineFromWeek({
+        name: '',
+        weekDays,
+        resolvedTextByDate: texts,
+        frequency: 'weekly',
+        startDate: '2026-12-23',
+        todayDate: '2026-12-23',
+      });
+
+      expect(routine).toEqual({
+        text: '7-day routine',
+        frequency: 'cycle',
+        weekdays: [],
+        monthlyOrdinal: null,
+        startDate: '2026-12-23',
+        cycleDays: ['1', '2', '3', '4', '5', '6', '7'],
+        anchorDate: '2026-12-20',
+      });
+      expect(redundantDates).toEqual([
+        '2026-12-23',
+        '2026-12-24',
+        '2026-12-25',
+        '2026-12-26',
+      ]);
+
+      const stored: PlanRoutine = {
+        ...routine!,
+        id: 'r-week',
+        memberId: 'm-1',
+        createdAt: '',
+        updatedAt: '',
+        endDate: null,
+      };
+      // Does not retroactively apply before startDate
+      expect(getRoutineTextForDate(stored, '2026-12-22')).toBeNull();
+      // Wed Dec 23 -> slot 3 ('4'), Sat Dec 26 -> slot 6 ('7'), Sun Dec 27 -> slot 0 ('1')
+      expect(getRoutineTextForDate(stored, '2026-12-23')).toBe('4');
+      expect(getRoutineTextForDate(stored, '2026-12-26')).toBe('7');
+      expect(getRoutineTextForDate(stored, '2026-12-27')).toBe('1');
+      expect(formatRoutineSourceCaption([stored])).toBe('Repeats weekly');
+      expect(formatRoutineScheduleSummary(stored)).toContain('Every week · Sun: 1');
+    });
+
+    it('supports biweekly week routines and N-day rolling interval cycles with rest days', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-23T15:00:00Z'));
+
+      // 3-day rolling interval: Push, Pull, Rest ('')
+      const { routine: pplRoutine } = buildCycleRoutineFromDates({
+        name: 'PPL Split',
+        dates: ['2026-12-24', '2026-12-25', '2026-12-26'],
+        resolvedTextByDate: new Map([
+          ['2026-12-24', 'Push'],
+          ['2026-12-25', 'Pull'],
+        ]),
+        todayDate: '2026-12-23',
+      });
+      expect(pplRoutine?.text).toBe('PPL Split');
+      expect(pplRoutine?.cycleDays).toEqual(['Push', 'Pull', '']);
+
+      // 9-day rolling interval
+      const nineDates = Array.from({ length: 9 }, (_, i) => addDays('2026-12-24', i));
+      const { routine: nineDayRoutine } = buildCycleRoutineFromDates({
+        dates: nineDates,
+        resolvedTextByDate: new Map([
+          ['2026-12-24', 'Day A'],
+          ['2026-12-28', 'Day E'],
+        ]),
+        todayDate: '2026-12-23',
+      });
+      expect(nineDayRoutine?.text).toBe('9-day routine');
+
+      const client = new MockDataClient('test');
+      await client.replaceMemberRoutines('m-jan', [pplRoutine!], true, [
+        '2026-12-24',
+        '2026-12-25',
+        '2026-12-26',
+      ]);
+      const janRoutines = (await client.getPlanRoutines()).filter(
+        (r) => r.memberId === 'm-jan' && !r.isDeleted && r.isActive !== false
+      );
+      expect(janRoutines).toHaveLength(1);
+      expect(resolvePlanForDate('2026-12-24', new Map(), janRoutines).text).toBe('Push');
+      expect(resolvePlanForDate('2026-12-25', new Map(), janRoutines).text).toBe('Pull');
+      expect(resolvePlanForDate('2026-12-26', new Map(), janRoutines)).toMatchObject({
+        text: null,
+        source: 'none',
+      });
+      expect(resolvePlanForDate('2026-12-27', new Map(), janRoutines).text).toBe('Push');
+      expect(formatRoutineSourceCaption(janRoutines)).toBe('Repeats every 3 days');
+
+      // Biweekly week routine preserves off-week status badge
+      const nextWeek = getPlannerWeekDatesByOffset('2026-12-23', 1); // Dec 27..Jan 2
+      const { routine: biweeklyWeek } = buildCycleRoutineFromWeek({
+        weekDays: nextWeek,
+        resolvedTextByDate: new Map([[nextWeek[1].date, 'Legs']]),
+        frequency: 'biweekly',
+        startDate: nextWeek[0].date,
+        todayDate: '2026-12-23',
+      });
+      const storedBiweekly: PlanRoutine = {
+        ...biweeklyWeek!,
+        id: 'r-bw',
+        memberId: 'm-1',
+        createdAt: '',
+        updatedAt: '',
+        endDate: null,
+      };
+      expect(getRoutineTextForDate(storedBiweekly, nextWeek[1].date)).toBe('Legs');
+      expect(getRoutineTextForDate(storedBiweekly, addDays(nextWeek[1].date, 7))).toBeNull();
+      expect(
+        getRoutineTextForDate(storedBiweekly, addDays(nextWeek[1].date, 14))
+      ).toBe('Legs');
+      expect(formatRoutineSourceCaption([storedBiweekly])).toBe(
+        'Repeats every 2 weeks'
+      );
+      expect(
+        getRoutineDisplayStatus(storedBiweekly, addDays(nextWeek[1].date, 7)).kind
+      ).toBe('off_week');
     });
   });
 });

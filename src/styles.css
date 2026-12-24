@@ -5861,9 +5861,41 @@ select {
 
 .planner-rolling-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.planner-action-btn.is-active-selection {
+  background-color: var(--accent-light);
+  border-color: var(--accent-border);
+  color: var(--badge-accent-text);
+}
+
+.planner-range-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background-color: var(--accent-light);
+  border: 1px solid var(--accent-border);
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  color: var(--text-main);
+}
+
+.planner-range-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.35;
+}
+
+.planner-range-error {
+  color: var(--danger-color);
+  font-weight: 600;
 }
 
 .planner-rolling-container {
@@ -5874,6 +5906,20 @@ select {
 
 .ledger-item-container.is-today-row {
   background-color: var(--bg-today-row);
+}
+
+.ledger-item-container.is-range-selected {
+  background-color: var(--accent-tint-soft);
+}
+
+.ledger-item-container.is-range-edge {
+  box-shadow: inset 3px 0 0 var(--accent-color);
+}
+
+.ledger-badge.is-range-badge {
+  background-color: var(--accent-color);
+  color: var(--text-on-accent);
+  border: 1px solid var(--accent-border);
 }
 
 .ledger-item-container.is-past-row {
@@ -6164,6 +6210,73 @@ select {
   width: 18px;
   height: 18px;
   accent-color: var(--accent-hover);
+}
+
+.routine-cycle-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.routine-cycle-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.routine-cycle-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.routine-cycle-slot-label {
+  width: 96px;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.routine-cycle-slot-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine-cycle-preview-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 6px;
+}
+
+.routine-cycle-preview-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  font-size: 0.75rem;
+}
+
+.routine-cycle-chip-day {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.routine-cycle-chip-val {
+  color: var(--text-main);
+}
+
+.routine-cycle-chip-val.is-rest {
+  color: var(--text-dim);
+  font-style: italic;
 }
 
 /* ==========================================================================
@@ -9375,12 +9488,48 @@ select {
   will-change: transform, opacity;
 }
 
+@keyframes balloonFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(0px, 0px) scale(0.84) rotate(0deg);
+  }
+  8% {
+    opacity: 0.96;
+    transform: translate(-50%, -50%)
+      translate(calc(var(--ghost-dx) * 0.08 + var(--ghost-sway) * 0.35), calc(var(--ghost-rise) * 0.08))
+      scale(0.95) rotate(calc(var(--ghost-tilt) * 0.4));
+  }
+  30% {
+    opacity: 0.96;
+    transform: translate(-50%, -50%)
+      translate(calc(var(--ghost-dx) * 0.30 + var(--ghost-sway)), calc(var(--ghost-rise) * 0.30))
+      scale(1) rotate(var(--ghost-tilt));
+  }
+  55% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%)
+      translate(calc(var(--ghost-dx) * 0.55 - var(--ghost-sway) * 0.55), calc(var(--ghost-rise) * 0.55))
+      scale(1.03) rotate(calc(var(--ghost-tilt) * -0.65));
+  }
+  80% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%)
+      translate(calc(var(--ghost-dx) * 0.80 + var(--ghost-sway) * 0.55), calc(var(--ghost-rise) * 0.80))
+      scale(var(--ghost-end-scale)) rotate(calc(var(--ghost-tilt) * 0.4));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--ghost-dx), var(--ghost-rise))
+      scale(var(--ghost-end-scale)) rotate(calc(var(--ghost-tilt) * -0.25));
+  }
+}
+
 .balloon-burst-item {
   position: fixed;
   pointer-events: none;
   filter: drop-shadow(0 3px 6px rgba(42, 29, 46, 0.22));
-  animation-name: ghostFloatUp;
-  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation-name: balloonFloatUp;
+  animation-timing-function: linear;
   animation-fill-mode: both;
   will-change: transform, opacity;
 }

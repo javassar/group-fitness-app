@@ -75,7 +75,7 @@ export interface Plan {
   updatedAt: string; // ISO timestamp
 }
 
-export type RoutineFrequency = 'weekly' | 'biweekly' | 'monthly';
+export type RoutineFrequency = 'weekly' | 'biweekly' | 'monthly' | 'cycle';
 
 export type MonthlyOrdinal = 1 | 2 | 3 | 4 | -1;
 
@@ -88,6 +88,8 @@ export interface PlanRoutine {
   monthlyOrdinal: MonthlyOrdinal | null;
   startDate: string; // YYYY-MM-DD
   endDate: string | null; // YYYY-MM-DD inclusive cutoff when ended after startDate
+  cycleDays?: string[] | null; // Ordered slot texts ('' = planned rest) when frequency === 'cycle'
+  anchorDate?: string | null; // YYYY-MM-DD Day-0 anchor for cycle modulo (<= startDate)
   isActive?: boolean; // false when explicitly terminated / turned off
   isDeleted?: boolean; // true when permanently removed or superseded by edit/reactivation
   createdAt: string;
@@ -101,6 +103,8 @@ export interface PlanRoutineInput {
   weekdays: number[];
   monthlyOrdinal: MonthlyOrdinal | null;
   startDate: string; // YYYY-MM-DD
+  cycleDays?: string[] | null;
+  anchorDate?: string | null;
 }
 
 export interface DataClient {

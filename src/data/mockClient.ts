@@ -1408,7 +1408,12 @@ export class MockDataClient implements DataClient {
           a.createdAt.localeCompare(b.createdAt) ||
           a.id.localeCompare(b.id)
       )
-      .map((r) => ({ ...r, weekdays: [...r.weekdays] }));
+      .map((r) => ({
+        ...r,
+        weekdays: [...r.weekdays],
+        cycleDays: r.cycleDays ? [...r.cycleDays] : null,
+        anchorDate: r.anchorDate ?? null,
+      }));
   }
 
   async upsertPlanRoutine(memberId: string, routine: PlanRoutineInput): Promise<string> {
@@ -1422,10 +1427,25 @@ export class MockDataClient implements DataClient {
     if (!cleanText) {
       throw new Error('routine text must be 1 to 200 characters');
     }
-    const weekdays = Array.from(
-      new Set(routine.weekdays.filter((d) => d >= 0 && d <= 6))
-    ).sort((a, b) => a - b);
-    if (weekdays.length === 0) {
+    const isCycle = routine.frequency === 'cycle';
+    const cycleDays = isCycle
+      ? (routine.cycleDays ?? []).map((item) => item.trim().slice(0, 200))
+      : null;
+    if (isCycle) {
+      if (!cycleDays || cycleDays.length < 1 || cycleDays.length > 90) {
+        throw new Error('cycle routine must contain 1 to 90 days');
+      }
+      if (!cycleDays.some((s) => s.length > 0)) {
+        throw new Error('cycle routine must contain at least one planned workout');
+      }
+    }
+
+    const weekdays = isCycle
+      ? []
+      : Array.from(new Set(routine.weekdays.filter((d) => d >= 0 && d <= 6))).sort(
+          (a, b) => a - b
+        );
+    if (!isCycle && weekdays.length === 0) {
       throw new Error('select at least one weekday');
     }
 
@@ -1446,6 +1466,13 @@ export class MockDataClient implements DataClient {
       if (existing.isDeleted || existing.isActive === false || (existing.endDate !== null && existing.endDate < today)) {
         throw new Error('archived routine cannot be edited');
       }
+      const nextAnchor = isCycle
+        ? (() => {
+            const candidate = routine.anchorDate ?? existing.anchorDate ?? startDate;
+            return candidate <= startDate ? candidate : startDate;
+          })()
+        : null;
+
       if (existing.startDate < today) {
         const cutoff = addDays(startDate, -1);
         existing.endDate =
@@ -1453,6 +1480,26 @@ export class MockDataClient implements DataClient {
         existing.isActive = false;
         existing.isDeleted = true;
         existing.updatedAt = nowIso;
+
+        const id = `r-mock-${this.nextRoutineSeq++}`;
+        this.planRoutines.push({
+          id,
+          memberId,
+          text: cleanText,
+          frequency: routine.frequency,
+          weekdays,
+          monthlyOrdinal:
+            routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null,
+          startDate,
+          endDate: null,
+          cycleDays,
+          anchorDate: nextAnchor,
+          isActive: true,
+          isDeleted: false,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+        return id;
       } else {
         existing.text = cleanText;
         existing.frequency = routine.frequency;
@@ -1460,12 +1507,20 @@ export class MockDataClient implements DataClient {
         existing.monthlyOrdinal =
           routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null;
         existing.startDate = startDate;
+        existing.cycleDays = cycleDays;
+        existing.anchorDate = nextAnchor;
         existing.isActive = true;
         existing.isDeleted = false;
         existing.updatedAt = nowIso;
         return existing.id;
       }
     }
+
+    const anchorDate = isCycle
+      ? routine.anchorDate && routine.anchorDate <= startDate
+        ? routine.anchorDate
+        : startDate
+      : null;
 
     const id = `r-mock-${this.nextRoutineSeq++}`;
     this.planRoutines.push({
@@ -1478,6 +1533,8 @@ export class MockDataClient implements DataClient {
         routine.frequency === 'monthly' ? (routine.monthlyOrdinal ?? 1) : null,
       startDate,
       endDate: null,
+      cycleDays,
+      anchorDate,
       isActive: true,
       isDeleted: false,
       createdAt: nowIso,
@@ -1546,6 +1603,16 @@ export class MockDataClient implements DataClient {
       today,
       existing.frequency
     );
+    const nextAnchor =
+      existing.frequency === 'cycle'
+        ? (existing.cycleDays?.length ?? 0) % 7 === 0
+          ? (() => {
+              const candidate = existing.anchorDate ?? existing.startDate;
+              return candidate <= nextStart ? candidate : nextStart;
+            })()
+          : nextStart
+        : null;
+
     if (existing.endDate !== null && existing.startDate < today) {
       // Keep the prior historical range for Wrapped/History and hide it from the popup.
       existing.isActive = false;
@@ -1561,6 +1628,8 @@ export class MockDataClient implements DataClient {
         monthlyOrdinal: existing.monthlyOrdinal,
         startDate: nextStart,
         endDate: null,
+        cycleDays: existing.cycleDays ? [...existing.cycleDays] : null,
+        anchorDate: nextAnchor,
         isActive: true,
         isDeleted: false,
         createdAt: nowIso,
@@ -1568,6 +1637,7 @@ export class MockDataClient implements DataClient {
       });
     } else {
       existing.startDate = nextStart;
+      existing.anchorDate = nextAnchor;
       existing.endDate = null;
       existing.isActive = true;
       existing.updatedAt = nowIso;

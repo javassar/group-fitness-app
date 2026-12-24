@@ -8,15 +8,18 @@ import type {
 import type { WeekDayInfo } from '../lib/dates';
 import {
   addDays,
-  buildRoutinesFromWeek,
+  buildCycleRoutineFromDates,
+  buildCycleRoutineFromWeek,
   formatMonthlyOrdinal,
   formatPlanMonthDay,
   formatRoutineScheduleSummary,
+  getDefaultCycleRoutineName,
   getEffectiveRoutineStartDate,
   getOrdinalOfDateInMonth,
   getRoutineDisplayStatus,
   getSundayOfWeek,
   getWeekday,
+  MAX_CYCLE_DAYS,
 } from '../lib/plans';
 
 const DAY_PILLS = [
@@ -73,6 +76,8 @@ export function RoutinesModal({
     getOrdinalOfDateInMonth(todayDate)
   );
   const [biweeklyStart, setBiweeklyStart] = useState<string>(todayDate);
+  const [cycleDaysDraft, setCycleDaysDraft] = useState<string[]>([]);
+  const [cycleAnchorDate, setCycleAnchorDate] = useState<string>(todayDate);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -89,6 +94,8 @@ export function RoutinesModal({
     setMonthlyWeekday(getWeekday(todayDate));
     setMonthlyOrdinal(getOrdinalOfDateInMonth(todayDate));
     setBiweeklyStart(weekOffset >= 1 ? viewedSunday : todayDate);
+    setCycleDaysDraft([]);
+    setCycleAnchorDate(todayDate);
     setFormError(null);
   };
 
@@ -103,6 +110,8 @@ export function RoutinesModal({
     setBiweeklyStart(
       getEffectiveRoutineStartDate(routine.startDate, todayDate, routine.frequency)
     );
+    setCycleDaysDraft(routine.cycleDays ? [...routine.cycleDays] : []);
+    setCycleAnchorDate(routine.anchorDate ?? routine.startDate);
     setFormError(null);
   };
 
@@ -119,6 +128,43 @@ export function RoutinesModal({
   };
 
   const handleSave = async () => {
+    if (frequency === 'cycle') {
+      const cleanedSlots = cycleDaysDraft.map((s) => s.trim().slice(0, 200));
+      if (cleanedSlots.length === 0 || !cleanedSlots.some((s) => s.length > 0)) {
+        setFormError('Enter a workout on at least one day in the cycle.');
+        return;
+      }
+      const cleanTitle =
+        text.trim().slice(0, 200) || getDefaultCycleRoutineName(cleanedSlots.length);
+      const effectiveStart = editingRoutine
+        ? editingRoutine.startDate >= todayDate
+          ? editingRoutine.startDate
+          : todayDate
+        : todayDate;
+
+      setIsSubmitting(true);
+      setFormError(null);
+      try {
+        await onSaveRoutine({
+          id: editingRoutine?.id ?? null,
+          text: cleanTitle,
+          frequency: 'cycle',
+          weekdays: [],
+          monthlyOrdinal: null,
+          startDate: effectiveStart,
+          cycleDays: cleanedSlots,
+          anchorDate:
+            cycleAnchorDate <= effectiveStart ? cycleAnchorDate : effectiveStart,
+        });
+        closeForm();
+      } catch {
+        setFormError('Could not save routine. Try again.');
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
     const cleaned = text.trim().slice(0, 200);
     if (!cleaned) {
       setFormError('Enter a workout name first.');
@@ -315,132 +361,217 @@ export function RoutinesModal({
           </>
         ) : (
           <div className="routine-form">
-            <div className="routine-field">
-              <label htmlFor="routine-text-input" className="routine-label">
-                Workout
-              </label>
-              <input
-                id="routine-text-input"
-                type="text"
-                className="planner-input"
-                placeholder="e.g. run+lift, yoga, 5k"
-                maxLength={200}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                autoFocus
-              />
-            </div>
-
-            <div className="routine-field">
-              <span className="routine-label">Repeats</span>
-              <div className="segmented-control" role="group" aria-label="Repeat frequency">
-                {(
-                  [
-                    ['weekly', 'Weekly'],
-                    ['biweekly', 'Every 2 wks'],
-                    ['monthly', 'Monthly'],
-                  ] as const
-                ).map(([freq, label]) => (
-                  <button
-                    key={freq}
-                    type="button"
-                    className={`segmented-btn ${frequency === freq ? 'active' : ''}`}
-                    onClick={() => setFrequency(freq)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {frequency !== 'monthly' ? (
+            {frequency === 'cycle' ? (
               <>
                 <div className="routine-field">
-                  <span className="routine-label">Days</span>
-                  <div className="weekday-pill-row" role="group" aria-label="Days of week">
-                    {DAY_PILLS.map((pill) => {
-                      const active = weekdays.includes(pill.dow);
+                  <label htmlFor="routine-cycle-name-input" className="routine-label">
+                    Routine name (optional)
+                  </label>
+                  <input
+                    id="routine-cycle-name-input"
+                    type="text"
+                    className="planner-input"
+                    placeholder={getDefaultCycleRoutineName(cycleDaysDraft.length || 1)}
+                    maxLength={200}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+
+                <div className="routine-field">
+                  <div className="routine-cycle-header">
+                    <span className="routine-label">
+                      Cycle days ({cycleDaysDraft.length}{' '}
+                      {cycleDaysDraft.length === 1 ? 'day' : 'days'})
+                    </span>
+                    {cycleDaysDraft.length < MAX_CYCLE_DAYS && (
+                      <button
+                        type="button"
+                        className="btn-text-link"
+                        onClick={() => setCycleDaysDraft((prev) => [...prev, ''])}
+                      >
+                        + Add day
+                      </button>
+                    )}
+                  </div>
+                  <div className="routine-cycle-editor-list">
+                    {cycleDaysDraft.map((slotVal, idx) => {
+                      const isSundayAligned =
+                        (cycleDaysDraft.length === 7 || cycleDaysDraft.length === 14) &&
+                        getWeekday(cycleAnchorDate) === 0;
+                      const slotLabel = isSundayAligned
+                        ? cycleDaysDraft.length === 14
+                          ? `${idx < 7 ? 'Wk 1' : 'Wk 2'} · ${LONG_WEEKDAYS[idx % 7].slice(0, 3)}`
+                          : LONG_WEEKDAYS[idx]
+                        : `Day ${idx + 1}`;
                       return (
-                        <button
-                          key={pill.dow}
-                          type="button"
-                          className={`weekday-pill ${active ? 'active' : ''}`}
-                          aria-label={pill.label}
-                          aria-pressed={active}
-                          onClick={() => toggleWeekday(pill.dow)}
-                        >
-                          {pill.short}
-                        </button>
+                        <div key={idx} className="routine-cycle-slot-row">
+                          <span className="routine-cycle-slot-label">{slotLabel}</span>
+                          <input
+                            type="text"
+                            className="planner-input routine-cycle-slot-input"
+                            placeholder="Rest (leave blank)"
+                            maxLength={200}
+                            value={slotVal}
+                            aria-label={slotLabel}
+                            onChange={(e) => {
+                              const next = e.target.value;
+                              setCycleDaysDraft((prev) =>
+                                prev.map((v, i) => (i === idx ? next : v))
+                              );
+                            }}
+                          />
+                          {cycleDaysDraft.length > 1 && (
+                            <button
+                              type="button"
+                              className="btn-text-link routine-delete-link"
+                              aria-label={`Remove ${slotLabel}`}
+                              onClick={() =>
+                                setCycleDaysDraft((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
                 </div>
-
-                {frequency === 'biweekly' && (
-                  <div className="routine-field">
-                    <span className="routine-label">Starting week</span>
-                    <div className="routine-choice-row">
-                      {biweeklyChoices.map((choice) => (
-                        <button
-                          key={choice.value}
-                          type="button"
-                          className={`routine-chip-btn ${
-                            biweeklyStart === choice.value ? 'active' : ''
-                          }`}
-                          onClick={() => setBiweeklyStart(choice.value)}
-                        >
-                          {choice.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </>
             ) : (
               <>
                 <div className="routine-field">
-                  <span className="routine-label">Which week of the month</span>
-                  <div className="routine-choice-row" role="group" aria-label="Week of month">
-                    {ORDINAL_OPTIONS.map((ord) => (
+                  <label htmlFor="routine-text-input" className="routine-label">
+                    Workout
+                  </label>
+                  <input
+                    id="routine-text-input"
+                    type="text"
+                    className="planner-input"
+                    placeholder="e.g. run+lift, yoga, 5k"
+                    maxLength={200}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+
+                <div className="routine-field">
+                  <span className="routine-label">Repeats</span>
+                  <div className="segmented-control" role="group" aria-label="Repeat frequency">
+                    {(
+                      [
+                        ['weekly', 'Weekly'],
+                        ['biweekly', 'Every 2 wks'],
+                        ['monthly', 'Monthly'],
+                      ] as const
+                    ).map(([freq, label]) => (
                       <button
-                        key={ord}
+                        key={freq}
                         type="button"
-                        className={`routine-chip-btn ${
-                          monthlyOrdinal === ord ? 'active' : ''
-                        }`}
-                        onClick={() => setMonthlyOrdinal(ord)}
+                        className={`segmented-btn ${frequency === freq ? 'active' : ''}`}
+                        onClick={() => setFrequency(freq)}
                       >
-                        {formatMonthlyOrdinal(ord)}
+                        {label}
                       </button>
                     ))}
                   </div>
                 </div>
 
-                <div className="routine-field">
-                  <span className="routine-label">Day of week</span>
-                  <div className="weekday-pill-row" role="group" aria-label="Day of week">
-                    {DAY_PILLS.map((pill) => {
-                      const active = monthlyWeekday === pill.dow;
-                      return (
-                        <button
-                          key={pill.dow}
-                          type="button"
-                          className={`weekday-pill ${active ? 'active' : ''}`}
-                          aria-label={pill.label}
-                          aria-pressed={active}
-                          onClick={() => setMonthlyWeekday(pill.dow)}
-                        >
-                          {pill.short}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                {frequency !== 'monthly' ? (
+                  <>
+                    <div className="routine-field">
+                      <span className="routine-label">Days</span>
+                      <div className="weekday-pill-row" role="group" aria-label="Days of week">
+                        {DAY_PILLS.map((pill) => {
+                          const active = weekdays.includes(pill.dow);
+                          return (
+                            <button
+                              key={pill.dow}
+                              type="button"
+                              className={`weekday-pill ${active ? 'active' : ''}`}
+                              aria-label={pill.label}
+                              aria-pressed={active}
+                              onClick={() => toggleWeekday(pill.dow)}
+                            >
+                              {pill.short}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                <p className="routine-preview">
-                  Repeats on the {formatMonthlyOrdinal(monthlyOrdinal)}{' '}
-                  {LONG_WEEKDAYS[monthlyWeekday]} of every month
-                </p>
+                    {frequency === 'biweekly' && (
+                      <div className="routine-field">
+                        <span className="routine-label">Starting week</span>
+                        <div className="routine-choice-row">
+                          {biweeklyChoices.map((choice) => (
+                            <button
+                              key={choice.value}
+                              type="button"
+                              className={`routine-chip-btn ${
+                                biweeklyStart === choice.value ? 'active' : ''
+                              }`}
+                              onClick={() => setBiweeklyStart(choice.value)}
+                            >
+                              {choice.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="routine-field">
+                      <span className="routine-label">Which week of the month</span>
+                      <div className="routine-choice-row" role="group" aria-label="Week of month">
+                        {ORDINAL_OPTIONS.map((ord) => (
+                          <button
+                            key={ord}
+                            type="button"
+                            className={`routine-chip-btn ${
+                              monthlyOrdinal === ord ? 'active' : ''
+                            }`}
+                            onClick={() => setMonthlyOrdinal(ord)}
+                          >
+                            {formatMonthlyOrdinal(ord)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="routine-field">
+                      <span className="routine-label">Day of week</span>
+                      <div className="weekday-pill-row" role="group" aria-label="Day of week">
+                        {DAY_PILLS.map((pill) => {
+                          const active = monthlyWeekday === pill.dow;
+                          return (
+                            <button
+                              key={pill.dow}
+                              type="button"
+                              className={`weekday-pill ${active ? 'active' : ''}`}
+                              aria-label={pill.label}
+                              aria-pressed={active}
+                              onClick={() => setMonthlyWeekday(pill.dow)}
+                            >
+                              {pill.short}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <p className="routine-preview">
+                      Repeats on the {formatMonthlyOrdinal(monthlyOrdinal)}{' '}
+                      {LONG_WEEKDAYS[monthlyWeekday]} of every month
+                    </p>
+                  </>
+                )}
               </>
             )}
 
@@ -498,6 +629,7 @@ export function WeekAsRoutineModal({
   onConfirm,
   onClose,
 }: WeekAsRoutineModalProps) {
+  const [routineName, setRoutineName] = useState('');
   const [frequency, setFrequency] = useState<'weekly' | 'biweekly'>('weekly');
   const [replaceExisting, setReplaceExisting] = useState(existingRoutineCount > 0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -514,7 +646,8 @@ export function WeekAsRoutineModal({
       ? manualTextByDate
       : resolvedTextByDate;
 
-  const { routines, redundantDates } = buildRoutinesFromWeek({
+  const { routine, redundantDates } = buildCycleRoutineFromWeek({
+    name: routineName,
     weekDays,
     resolvedTextByDate: sourceTextByDate,
     frequency,
@@ -523,11 +656,11 @@ export function WeekAsRoutineModal({
   });
 
   const handleConfirm = async () => {
-    if (routines.length === 0) return;
+    if (!routine) return;
     setIsSubmitting(true);
     setError(null);
     try {
-      await onConfirm(routines, replaceExisting, redundantDates);
+      await onConfirm([routine], replaceExisting, redundantDates);
       onClose();
     } catch {
       setError('Could not save week as routine. Try again.');
@@ -550,6 +683,21 @@ export function WeekAsRoutineModal({
         </h2>
 
         <div className="routine-field">
+          <label htmlFor="week-routine-name-input" className="routine-label">
+            Routine name (optional)
+          </label>
+          <input
+            id="week-routine-name-input"
+            type="text"
+            className="planner-input"
+            placeholder={frequency === 'biweekly' ? 'Every 2 weeks routine' : '7-day routine'}
+            maxLength={200}
+            value={routineName}
+            onChange={(e) => setRoutineName(e.target.value)}
+          />
+        </div>
+
+        <div className="routine-field">
           <span className="routine-label">How often</span>
           <div className="segmented-control" role="group" aria-label="Routine repeat">
             <button
@@ -570,15 +718,32 @@ export function WeekAsRoutineModal({
         </div>
 
         <div className="routine-preview-list">
-          {routines.length > 0 ? (
-            routines.map((item) => (
-              <div key={item.text} className="routine-preview-row">
-                <span className="routine-item-text">{item.text}</span>
-                <span className="routine-item-meta">
-                  {formatRoutineScheduleSummary(item)}
-                </span>
+          {routine ? (
+            <div className="routine-preview-row">
+              <span className="routine-item-text">{routine.text}</span>
+              <span className="routine-item-meta">
+                {frequency === 'biweekly'
+                  ? 'Saves as 1 routine · repeats every 2 weeks'
+                  : 'Saves as 1 weekly routine · blank days stay rest'}
+              </span>
+              <div className="routine-cycle-preview-grid">
+                {weekDays.map((day, idx) => {
+                  const slot = (sourceTextByDate.get(day.date) ?? '').trim();
+                  return (
+                    <div key={day.date} className="routine-cycle-preview-chip">
+                      <span className="routine-cycle-chip-day">
+                        {LONG_WEEKDAYS[idx].slice(0, 3)}
+                      </span>
+                      <span
+                        className={`routine-cycle-chip-val${slot ? '' : ' is-rest'}`}
+                      >
+                        {slot || 'Rest'}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
-            ))
+            </div>
           ) : (
             <p className="planner-source-note">
               No custom days left to add as a new routine.
@@ -614,7 +779,174 @@ export function WeekAsRoutineModal({
             onClick={() => {
               void handleConfirm();
             }}
-            disabled={isSubmitting || routines.length === 0}
+            disabled={isSubmitting || !routine}
+          >
+            {isSubmitting ? 'Saving...' : 'Save routine'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface IntervalAsRoutineModalProps {
+  dates: string[];
+  resolvedTextByDate: Map<string, string>;
+  todayDate: string;
+  existingRoutineCount: number;
+  onConfirm: (
+    routines: PlanRoutineInput[],
+    replaceExisting: boolean,
+    redundantDates: string[]
+  ) => Promise<void>;
+  onClose: () => void;
+}
+
+export function IntervalAsRoutineModal({
+  dates,
+  resolvedTextByDate,
+  todayDate,
+  existingRoutineCount,
+  onConfirm,
+  onClose,
+}: IntervalAsRoutineModalProps) {
+  const [routineName, setRoutineName] = useState('');
+  const [slotTexts, setSlotTexts] = useState<string[]>(() =>
+    dates.map((d) => (resolvedTextByDate.get(d) ?? '').trim())
+  );
+  const [replaceExisting, setReplaceExisting] = useState(existingRoutineCount > 0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const editedTextMap = new Map<string, string>();
+  dates.forEach((d, idx) => {
+    editedTextMap.set(d, slotTexts[idx] ?? '');
+  });
+
+  const { routine, redundantDates } = buildCycleRoutineFromDates({
+    name: routineName,
+    dates,
+    resolvedTextByDate: editedTextMap,
+    todayDate,
+  });
+
+  const startDate = dates[0] ?? todayDate;
+  const endDate = dates[dates.length - 1] ?? startDate;
+  const cycleLen = dates.length;
+
+  const handleConfirm = async () => {
+    if (!routine) {
+      setError('Add at least one workout in the selected days.');
+      return;
+    }
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      await onConfirm([routine], replaceExisting, redundantDates);
+      onClose();
+    } catch {
+      setError('Could not save interval as routine. Try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal-card planner-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="interval-routine-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="interval-routine-title" className="modal-title">
+          Repeat {cycleLen}-day interval
+        </h2>
+
+        <p className="routine-preview">
+          {cycleLen === 1
+            ? `${formatPlanMonthDay(startDate)} · repeats every day`
+            : `${formatPlanMonthDay(startDate)} – ${formatPlanMonthDay(endDate)} · repeats every ${cycleLen} days`}
+        </p>
+
+        <div className="routine-field">
+          <label htmlFor="interval-routine-name-input" className="routine-label">
+            Routine name (optional)
+          </label>
+          <input
+            id="interval-routine-name-input"
+            type="text"
+            className="planner-input"
+            placeholder={getDefaultCycleRoutineName(cycleLen)}
+            maxLength={200}
+            value={routineName}
+            onChange={(e) => setRoutineName(e.target.value)}
+          />
+        </div>
+
+        <div className="routine-field">
+          <span className="routine-label">Days in cycle</span>
+          <div className="routine-cycle-editor-list">
+            {dates.map((dateStr, idx) => (
+              <div key={dateStr} className="routine-cycle-slot-row">
+                <span className="routine-cycle-slot-label">
+                  Day {idx + 1} · {formatPlanMonthDay(dateStr)}
+                </span>
+                <input
+                  type="text"
+                  className="planner-input routine-cycle-slot-input"
+                  placeholder="Rest (leave blank)"
+                  maxLength={200}
+                  value={slotTexts[idx] ?? ''}
+                  aria-label={`Day ${idx + 1} (${formatPlanMonthDay(dateStr)})`}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setSlotTexts((prev) => prev.map((v, i) => (i === idx ? next : v)));
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {existingRoutineCount > 0 && (
+          <label className="routine-checkbox-row">
+            <input
+              type="checkbox"
+              checked={replaceExisting}
+              onChange={(e) => setReplaceExisting(e.target.checked)}
+            />
+            <span>
+              Terminate my {existingRoutineCount} existing{' '}
+              {existingRoutineCount === 1 ? 'routine' : 'routines'}
+            </span>
+          </label>
+        )}
+
+        <p className="modal-body">
+          Applies starting {formatPlanMonthDay(startDate)} onward. Blank days inside the
+          interval repeat as rest days, and you can still edit or skip any single date.
+        </p>
+
+        {error && <p className="form-error">{error}</p>}
+
+        <div className="planner-modal-footer">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              void handleConfirm();
+            }}
+            disabled={isSubmitting || !routine}
           >
             {isSubmitting ? 'Saving...' : 'Save routine'}
           </button>

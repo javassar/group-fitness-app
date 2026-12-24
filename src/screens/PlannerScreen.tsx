@@ -7,13 +7,16 @@ import type {
   PlanRoutine,
   PlanRoutineInput,
 } from '../data/types';
+import { getDateRangeAscending } from '../lib/dates';
 import { computeMemberYearAccounting } from '../lib/pauses';
 import {
   DEFAULT_ROLLING_FORWARD_DAYS,
+  MAX_CYCLE_DAYS,
   ROLLING_LOAD_STEP_DAYS,
   ROLLING_PAST_DAYS,
   computeCopyLastWeekUpdates,
   computePlanSaveAction,
+  diffDatesDays,
   formatPlanMonthDay,
   formatPlannerWeekHeading,
   formatRoutineSourceCaption,
@@ -34,7 +37,11 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from '../components/Icons';
-import { RoutinesModal, WeekAsRoutineModal } from '../components/PlannerModals';
+import {
+  IntervalAsRoutineModal,
+  RoutinesModal,
+  WeekAsRoutineModal,
+} from '../components/PlannerModals';
 import { RollingPlannerList } from '../components/RollingPlannerList';
 
 type PlannerScope = 'mine' | 'everyone';
@@ -101,6 +108,11 @@ export function PlannerScreen({
   const [isCopying, setIsCopying] = useState(false);
   const [showRoutinesModal, setShowRoutinesModal] = useState(false);
   const [showWeekRoutineModal, setShowWeekRoutineModal] = useState(false);
+  const [isSelectingInterval, setIsSelectingInterval] = useState(false);
+  const [intervalStart, setIntervalStart] = useState<string | null>(null);
+  const [intervalEnd, setIntervalEnd] = useState<string | null>(null);
+  const [intervalSelectionError, setIntervalSelectionError] = useState<string | null>(null);
+  const [showIntervalRoutineModal, setShowIntervalRoutineModal] = useState(false);
   const [savingDates, setSavingDates] = useState<Set<string>>(() => new Set());
 
   const draftsRef = useRef(drafts);
@@ -322,8 +334,17 @@ export function PlannerScreen({
     };
   }, [isModeMenuOpen]);
 
+  const resetIntervalSelection = () => {
+    setIsSelectingInterval(false);
+    setIntervalStart(null);
+    setIntervalEnd(null);
+    setIntervalSelectionError(null);
+    setShowIntervalRoutineModal(false);
+  };
+
   const handleScopeChange = (nextScope: PlannerScope) => {
     flushAllPending();
+    resetIntervalSelection();
     setIsModeMenuOpen(false);
     setScope(nextScope);
   };
@@ -332,6 +353,7 @@ export function PlannerScreen({
     setIsModeMenuOpen(false);
     if (nextMode === viewMode) return;
     flushAllPending();
+    resetIntervalSelection();
     setViewMode(nextMode);
     savePlannerViewMode(nextMode);
     setSaveNotice(null);
@@ -371,6 +393,39 @@ export function PlannerScreen({
       }
     }
   }
+
+  const intervalDates =
+    intervalStart && intervalEnd && intervalEnd >= intervalStart
+      ? getDateRangeAscending(intervalStart, intervalEnd)
+      : [];
+  const resolvedIntervalTexts = new Map<string, string>();
+  for (const dateStr of intervalDates) {
+    const resolved = resolvePlanForDate(dateStr, myPlanEntries, myRoutines);
+    const val = dateStr in drafts ? drafts[dateStr] : (resolved.text ?? '');
+    const trimmed = val.trim();
+    if (trimmed) {
+      resolvedIntervalTexts.set(dateStr, trimmed);
+    }
+  }
+
+  const handleSelectIntervalDate = (date: string) => {
+    if (date < todayDate) return;
+    setIntervalSelectionError(null);
+    if (!intervalStart || date < intervalStart) {
+      setIntervalStart(date);
+      setIntervalEnd(null);
+      return;
+    }
+    const spanDays = diffDatesDays(intervalStart, date) + 1;
+    if (spanDays > MAX_CYCLE_DAYS) {
+      setIntervalSelectionError(
+        `Please pick an interval of ${MAX_CYCLE_DAYS} days or fewer.`
+      );
+      return;
+    }
+    setIntervalEnd(date);
+    setShowIntervalRoutineModal(true);
+  };
 
   const handleRollingDraftChange = (date: string, nextValue: string) => {
     setDrafts((prev) => ({ ...prev, [date]: nextValue }));
@@ -700,10 +755,31 @@ export function PlannerScreen({
               className="btn-secondary planner-action-btn"
               onClick={() => {
                 flushAllPending();
+                resetIntervalSelection();
                 setShowRoutinesModal(true);
               }}
             >
               {activeRoutines.length > 0 ? `Routines (${activeRoutines.length})` : 'Routines'}
+            </button>
+
+            <button
+              type="button"
+              className={`btn-secondary planner-action-btn${
+                isSelectingInterval ? ' is-active-selection' : ''
+              }`}
+              onClick={() => {
+                flushAllPending();
+                if (isSelectingInterval) {
+                  resetIntervalSelection();
+                } else {
+                  setIntervalStart(null);
+                  setIntervalEnd(null);
+                  setIntervalSelectionError(null);
+                  setIsSelectingInterval(true);
+                }
+              }}
+            >
+              {isSelectingInterval ? 'Cancel selection' : 'Select routine dates'}
             </button>
 
             <button
@@ -753,6 +829,37 @@ export function PlannerScreen({
         )}
       </div>
 
+      {scope === 'mine' && viewMode === 'rolling' && isSelectingInterval && (
+        <div className="planner-range-banner" role="status" aria-live="polite">
+          <div className="planner-range-banner-text">
+            {!intervalStart ? (
+              <span>Tap a start date (today or later) to begin your repeating routine.</span>
+            ) : (
+              <span>
+                Start: <strong>{formatPlanMonthDay(intervalStart)}</strong> — tap an end date
+                (same day for daily, or pick an earlier date to restart).
+              </span>
+            )}
+            {intervalSelectionError && (
+              <span className="planner-range-error">{intervalSelectionError}</span>
+            )}
+          </div>
+          {intervalStart && (
+            <button
+              type="button"
+              className="btn-text-link"
+              onClick={() => {
+                setIntervalStart(null);
+                setIntervalEnd(null);
+                setIntervalSelectionError(null);
+              }}
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      )}
+
       {scope === 'mine' && viewMode === 'rolling' ? (
         <RollingPlannerList
           todayDate={todayDate}
@@ -763,6 +870,10 @@ export function PlannerScreen({
           myWorkedOutSet={myWorkedOutSet}
           myPausedSet={myPausedSet}
           drafts={drafts}
+          isSelectingRange={isSelectingInterval}
+          selectedRangeStart={intervalStart}
+          selectedRangeEnd={intervalEnd}
+          onSelectRangeDate={handleSelectIntervalDate}
           onDraftChange={handleRollingDraftChange}
           onClearDraft={handleClearDraft}
           onSavePlan={onSavePlan}
@@ -1043,6 +1154,23 @@ export function PlannerScreen({
           existingRoutineCount={activeRoutines.length}
           onConfirm={handleConfirmWeekRoutine}
           onClose={() => setShowWeekRoutineModal(false)}
+        />
+      )}
+
+      {showIntervalRoutineModal && intervalDates.length > 0 && (
+        <IntervalAsRoutineModal
+          dates={intervalDates}
+          resolvedTextByDate={resolvedIntervalTexts}
+          todayDate={todayDate}
+          existingRoutineCount={activeRoutines.length}
+          onConfirm={async (routines, replaceExisting, redundantDates) => {
+            await handleConfirmWeekRoutine(routines, replaceExisting, redundantDates);
+            resetIntervalSelection();
+          }}
+          onClose={() => {
+            setShowIntervalRoutineModal(false);
+            setIntervalEnd(null);
+          }}
         />
       )}
     </div>

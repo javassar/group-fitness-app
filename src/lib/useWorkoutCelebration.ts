@@ -248,14 +248,35 @@ export interface ActiveCelebration {
 }
 
 /**
+ * Returns whether celebratory confetti/particle bursts should fire for a logged
+ * workout given whether routine (non-milestone) bursts are suppressed.
+ */
+export function shouldFireCelebrationBursts({
+  isGoalCompletion,
+  hasOverlayMessage,
+  suppressRoutineBursts = false,
+}: {
+  isGoalCompletion: boolean;
+  hasOverlayMessage: boolean;
+  suppressRoutineBursts?: boolean;
+}): boolean {
+  if (!suppressRoutineBursts) {
+    return true;
+  }
+  return isGoalCompletion || hasOverlayMessage;
+}
+
+/**
  * Shared celebratory state + particle/haptic runner used by both TodayCard and HistoryScreen.
  */
 export function useWorkoutCelebration({
   originRef,
+  suppressRoutineBursts = false,
   onGoalCompleted,
   onCelebrationCancelled,
 }: {
   originRef?: RefObject<HTMLElement | null>;
+  suppressRoutineBursts?: boolean;
   onGoalCompleted?: () => void;
   onCelebrationCancelled?: () => void;
 } = {}) {
@@ -346,6 +367,16 @@ export function useWorkoutCelebration({
       } catch {
         // Ignore if vibration is blocked or unsupported on the device
       }
+    }
+
+    if (
+      !shouldFireCelebrationBursts({
+        isGoalCompletion,
+        hasOverlayMessage,
+        suppressRoutineBursts,
+      })
+    ) {
+      return;
     }
 
     try {

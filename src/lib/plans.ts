@@ -21,6 +21,17 @@ const PLANNER_VIEW_STORAGE_KEY = 'group-fitness-planner-view';
 export const DEFAULT_ROLLING_FORWARD_DAYS = 60;
 export const ROLLING_PAST_DAYS = 14;
 export const ROLLING_LOAD_STEP_DAYS = 30;
+export const MAX_CYCLE_DAYS = 90;
+
+export function diffDatesDays(startDate: string, endDate: string): number {
+  const startParts = parseDateParts(startDate);
+  const endParts = parseDateParts(endDate);
+  return Math.round(
+    (Date.UTC(endParts.year, endParts.month - 1, endParts.day) -
+      Date.UTC(startParts.year, startParts.month - 1, startParts.day)) /
+      DAY_MS
+  );
+}
 
 export function readPlannerViewMode(): PlannerViewMode {
   if (typeof window === 'undefined') return 'week';
@@ -226,7 +237,15 @@ export interface RoutineDisplayStatus {
 export function getRoutineDisplayStatus(
   routine: Pick<
     PlanRoutine,
-    'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate' | 'endDate' | 'isActive' | 'isDeleted'
+    | 'frequency'
+    | 'weekdays'
+    | 'monthlyOrdinal'
+    | 'startDate'
+    | 'endDate'
+    | 'isActive'
+    | 'isDeleted'
+    | 'cycleDays'
+    | 'anchorDate'
   >,
   todayDate: string
 ): RoutineDisplayStatus {
@@ -247,7 +266,24 @@ export function getRoutineDisplayStatus(
       isActive: true,
     };
   }
-  if (routine.frequency !== 'weekly') {
+  if (routine.frequency !== 'weekly' && routine.frequency !== 'cycle') {
+    const thisSunday = getSundayOfWeek(todayDate);
+    let matchesThisWeek = false;
+    for (let i = 0; i < 7; i += 1) {
+      if (routineMatchesDate(routine, addDays(thisSunday, i))) {
+        matchesThisWeek = true;
+        break;
+      }
+    }
+    if (!matchesThisWeek) {
+      return { kind: 'off_week', label: 'Active · Off week', isActive: true };
+    }
+  }
+  if (
+    routine.frequency === 'cycle' &&
+    Array.isArray(routine.cycleDays) &&
+    routine.cycleDays.length === 14
+  ) {
     const thisSunday = getSundayOfWeek(todayDate);
     let matchesThisWeek = false;
     for (let i = 0; i < 7; i += 1) {
@@ -263,33 +299,50 @@ export function getRoutineDisplayStatus(
   return { kind: 'active', label: 'Active', isActive: true };
 }
 
-export function routineMatchesDate(
+export function getRoutineTextForDate(
   routine: Pick<
     PlanRoutine,
-    'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate'
+    'text' | 'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate'
   > & {
     endDate?: string | null;
     isActive?: boolean;
+    cycleDays?: string[] | null;
+    anchorDate?: string | null;
   },
   dateStr: string
-): boolean {
+): string | null {
   if (routine.isActive === false && !routine.endDate) {
-    return false;
+    return null;
   }
   if (dateStr < routine.startDate) {
-    return false;
+    return null;
   }
   if (routine.endDate && dateStr > routine.endDate) {
-    return false;
+    return null;
+  }
+
+  if (routine.frequency === 'cycle') {
+    const days = routine.cycleDays ?? [];
+    if (days.length === 0) {
+      return null;
+    }
+    const anchor = routine.anchorDate || routine.startDate;
+    const diff = diffDatesDays(anchor, dateStr);
+    if (diff < 0) {
+      return null;
+    }
+    const idx = diff % days.length;
+    const slot = (days[idx] ?? '').trim();
+    return slot.length > 0 ? slot : null;
   }
 
   const dow = getWeekday(dateStr);
   if (!routine.weekdays.includes(dow)) {
-    return false;
+    return null;
   }
 
   if (routine.frequency === 'weekly') {
-    return true;
+    return routine.text;
   }
 
   if (routine.frequency === 'biweekly') {
@@ -302,19 +355,45 @@ export function routineMatchesDate(
         Date.UTC(startParts.year, startParts.month - 1, startParts.day)) /
         DAY_MS
     );
-    return diffDays % 14 === 0;
+    return diffDays % 14 === 0 ? routine.text : null;
   }
 
   if (routine.frequency === 'monthly') {
     if (routine.monthlyOrdinal === -1) {
-      return addDays(dateStr, 7).slice(5, 7) !== dateStr.slice(5, 7);
+      return addDays(dateStr, 7).slice(5, 7) !== dateStr.slice(5, 7)
+        ? routine.text
+        : null;
     }
     const { day } = parseDateParts(dateStr);
     const nth = Math.floor((day - 1) / 7) + 1;
-    return nth === routine.monthlyOrdinal;
+    return nth === routine.monthlyOrdinal ? routine.text : null;
   }
 
-  return false;
+  return null;
+}
+
+export function routineMatchesDate(
+  routine: Pick<
+    PlanRoutine,
+    'frequency' | 'weekdays' | 'monthlyOrdinal' | 'startDate'
+  > & {
+    text?: string;
+    endDate?: string | null;
+    isActive?: boolean;
+    cycleDays?: string[] | null;
+    anchorDate?: string | null;
+  },
+  dateStr: string
+): boolean {
+  return (
+    getRoutineTextForDate(
+      {
+        ...routine,
+        text: routine.text ?? 'match',
+      },
+      dateStr
+    ) !== null
+  );
 }
 
 export interface ResolvedDatePlan {
@@ -329,11 +408,16 @@ export function resolvePlanForDate(
   memberPlansByDate: ReadonlyMap<string, Pick<Plan, 'text' | 'isSkip'>>,
   memberRoutines: ReadonlyArray<PlanRoutine>
 ): ResolvedDatePlan {
-  const matchingRoutines = memberRoutines.filter((r) => routineMatchesDate(r, dateStr));
-  const routineText =
-    matchingRoutines.length > 0
-      ? matchingRoutines.map((r) => r.text).join(', ')
-      : null;
+  const matchingRoutines: PlanRoutine[] = [];
+  const matchedTexts: string[] = [];
+  for (const r of memberRoutines) {
+    const slotText = getRoutineTextForDate(r, dateStr);
+    if (slotText !== null) {
+      matchingRoutines.push(r);
+      matchedTexts.push(slotText);
+    }
+  }
+  const routineText = matchedTexts.length > 0 ? matchedTexts.join(', ') : null;
 
   const entry = memberPlansByDate.get(dateStr);
   if (entry) {
@@ -397,9 +481,42 @@ export function formatMonthlyOrdinal(ordinal: MonthlyOrdinal): string {
   }
 }
 
+function isSundayAlignedCycle(
+  routine: Pick<PlanRoutine, 'cycleDays' | 'anchorDate' | 'startDate'>
+): boolean {
+  const days = routine.cycleDays ?? [];
+  const anchor = routine.anchorDate || routine.startDate;
+  return (days.length === 7 || days.length === 14) && Boolean(anchor) && getWeekday(anchor) === 0;
+}
+
 export function formatRoutineScheduleSummary(
-  routine: Pick<PlanRoutine, 'frequency' | 'weekdays' | 'monthlyOrdinal'>
+  routine: Pick<
+    PlanRoutine,
+    'frequency' | 'weekdays' | 'monthlyOrdinal' | 'cycleDays' | 'anchorDate' | 'startDate'
+  >
 ): string {
+  if (routine.frequency === 'cycle') {
+    const days = routine.cycleDays ?? [];
+    if (days.length === 0) return 'Custom cycle';
+    if (days.length === 1) {
+      return `Every day · ${days[0]?.trim() || 'Rest'}`;
+    }
+    if (isSundayAlignedCycle(routine)) {
+      const weekPart = days
+        .slice(0, 7)
+        .map((t, i) => (t.trim() ? `${SHORT_WEEKDAYS[i]}: ${t.trim()}` : null))
+        .filter((s): s is string => s !== null);
+      const isTwoWeekPattern =
+        days.length === 14 && days.slice(7).every((t) => !t.trim());
+      if (days.length === 7 || isTwoWeekPattern) {
+        const prefix = isTwoWeekPattern ? 'Every 2 weeks' : 'Every week';
+        return weekPart.length > 0 ? `${prefix} · ${weekPart.join(', ')}` : prefix;
+      }
+    }
+    const entries = days.map((t, idx) => `Day ${idx + 1}: ${t.trim() || 'Rest'}`);
+    return `Every ${days.length} days · ${entries.join(', ')}`;
+  }
+
   const sortedDays = [...routine.weekdays].sort((a, b) => a - b);
   if (routine.frequency === 'monthly') {
     const dayIdx = sortedDays[0] ?? 0;
@@ -416,20 +533,115 @@ export function formatRoutineScheduleSummary(
 }
 
 export function formatRoutineSourceCaption(
-  matchingRoutines: ReadonlyArray<Pick<PlanRoutine, 'frequency'>>
+  matchingRoutines: ReadonlyArray<
+    Pick<PlanRoutine, 'frequency' | 'cycleDays' | 'anchorDate' | 'startDate'>
+  >
 ): string {
   if (matchingRoutines.length === 0) return '';
   if (matchingRoutines.length === 1) {
-    switch (matchingRoutines[0].frequency) {
+    const r = matchingRoutines[0];
+    switch (r.frequency) {
       case 'weekly':
         return 'Repeats weekly';
       case 'biweekly':
         return 'Repeats every 2 weeks';
       case 'monthly':
         return 'Repeats monthly';
+      case 'cycle': {
+        const len = r.cycleDays?.length ?? 0;
+        if (len === 1) return 'Repeats daily';
+        if (len === 7 && isSundayAlignedCycle(r)) return 'Repeats weekly';
+        if (
+          len === 14 &&
+          isSundayAlignedCycle(r) &&
+          (r.cycleDays ?? []).slice(7).every((t) => !t.trim())
+        ) {
+          return 'Repeats every 2 weeks';
+        }
+        return `Repeats every ${len} days`;
+      }
     }
   }
   return 'From routines';
+}
+
+export function getDefaultCycleRoutineName(cycleLength: number): string {
+  if (cycleLength === 1) return 'Daily routine';
+  return `${cycleLength}-day routine`;
+}
+
+export function buildCycleRoutineFromWeek(params: {
+  name?: string;
+  weekDays: ReadonlyArray<WeekDayInfo>;
+  resolvedTextByDate: ReadonlyMap<string, string>;
+  frequency: 'weekly' | 'biweekly';
+  startDate: string;
+  todayDate: string;
+}): { routine: PlanRoutineInput | null; redundantDates: string[] } {
+  const { name, weekDays, resolvedTextByDate, frequency, startDate, todayDate } = params;
+  const slots = weekDays.map((day) =>
+    (resolvedTextByDate.get(day.date) ?? '').trim().slice(0, 200)
+  );
+  if (!slots.some((s) => s.length > 0)) {
+    return { routine: null, redundantDates: [] };
+  }
+
+  const cycleDays =
+    frequency === 'biweekly' ? [...slots, ...Array(7).fill('')] : slots;
+  const anchorDate = weekDays[0]?.date ?? startDate;
+  const cleanName = (name ?? '').trim().slice(0, 200);
+  const defaultName =
+    frequency === 'biweekly' ? 'Every 2 weeks routine' : '7-day routine';
+
+  const redundantDates = weekDays
+    .filter((d) => d.date >= todayDate)
+    .map((d) => d.date);
+
+  return {
+    routine: {
+      text: cleanName || defaultName,
+      frequency: 'cycle',
+      weekdays: [],
+      monthlyOrdinal: null,
+      startDate,
+      cycleDays,
+      anchorDate,
+    },
+    redundantDates,
+  };
+}
+
+export function buildCycleRoutineFromDates(params: {
+  name?: string;
+  dates: ReadonlyArray<string>;
+  resolvedTextByDate: ReadonlyMap<string, string>;
+  todayDate: string;
+}): { routine: PlanRoutineInput | null; redundantDates: string[] } {
+  const { name, dates, resolvedTextByDate, todayDate } = params;
+  if (dates.length === 0 || dates.length > MAX_CYCLE_DAYS) {
+    return { routine: null, redundantDates: [] };
+  }
+  const cycleDays = dates.map((d) =>
+    (resolvedTextByDate.get(d) ?? '').trim().slice(0, 200)
+  );
+  if (!cycleDays.some((s) => s.length > 0)) {
+    return { routine: null, redundantDates: [] };
+  }
+
+  const startDate = dates[0] >= todayDate ? dates[0] : todayDate;
+  const cleanName = (name ?? '').trim().slice(0, 200);
+  return {
+    routine: {
+      text: cleanName || getDefaultCycleRoutineName(cycleDays.length),
+      frequency: 'cycle',
+      weekdays: [],
+      monthlyOrdinal: null,
+      startDate,
+      cycleDays,
+      anchorDate: dates[0],
+    },
+    redundantDates: dates.filter((d) => d >= todayDate),
+  };
 }
 
 export function buildRoutinesFromWeek(params: {
