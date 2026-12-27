@@ -72,6 +72,31 @@ export class SupabaseDataClient implements DataClient {
     this.client = getSupabaseClient(supabaseUrl, supabaseAnonKey);
   }
 
+  private async fetchAllRpcRows<T>(
+    fnName: string,
+    params: Record<string, unknown>,
+    pageSize = 500
+  ): Promise<T[]> {
+    const allRows: T[] = [];
+    let offset = 0;
+    const maxPages = 50;
+    for (let page = 0; page < maxPages; page += 1) {
+      const { data, error } = await this.client
+        .rpc(fnName, params)
+        .range(offset, offset + pageSize - 1);
+      if (error) {
+        throw new Error(error.message);
+      }
+      const batch = (data as T[]) || [];
+      allRows.push(...batch);
+      if (batch.length < pageSize) {
+        break;
+      }
+      offset += batch.length;
+    }
+    return allRows;
+  }
+
   async checkPasscode(passcode: string): Promise<boolean> {
     const { data, error } = await this.client.rpc('check_passcode', {
       p_passcode: passcode,
@@ -294,31 +319,24 @@ export class SupabaseDataClient implements DataClient {
   }
 
   async getGroupWorkedOutDates(year: number): Promise<MemberWorkedOutDate[]> {
-    const { data, error } = await this.client.rpc('get_group_worked_out_dates', {
-      p_passcode: this.passcode,
-      p_year: year,
-    });
-    if (error) {
-      throw new Error(error.message);
-    }
     interface WorkedOutDateDbRow {
       member_id: string;
       log_date: string;
     }
-    return ((data as WorkedOutDateDbRow[]) || []).map((row) => ({
+    const rows = await this.fetchAllRpcRows<WorkedOutDateDbRow>(
+      'get_group_worked_out_dates',
+      {
+        p_passcode: this.passcode,
+        p_year: year,
+      }
+    );
+    return rows.map((row) => ({
       memberId: row.member_id,
       logDate: row.log_date,
     }));
   }
 
   async getGoalHistory(year: number): Promise<GoalHistoryEntry[]> {
-    const { data, error } = await this.client.rpc('get_goal_history', {
-      p_passcode: this.passcode,
-      p_year: year,
-    });
-    if (error) {
-      throw new Error(error.message);
-    }
     interface GoalHistoryDbRow {
       member_id: string;
       old_goal_type: GoalType | null;
@@ -328,7 +346,11 @@ export class SupabaseDataClient implements DataClient {
       changed_at: string;
       effective_date: string;
     }
-    return ((data as GoalHistoryDbRow[]) || []).map((row) => ({
+    const rows = await this.fetchAllRpcRows<GoalHistoryDbRow>('get_goal_history', {
+      p_passcode: this.passcode,
+      p_year: year,
+    });
+    return rows.map((row) => ({
       memberId: row.member_id,
       oldGoal:
         row.old_goal_type !== null && row.old_goal_value !== null
@@ -389,14 +411,6 @@ export class SupabaseDataClient implements DataClient {
   }
 
   async getPlans(startDate: string, endDate: string): Promise<Plan[]> {
-    const { data, error } = await this.client.rpc('get_plans', {
-      p_passcode: this.passcode,
-      p_start_date: startDate,
-      p_end_date: endDate,
-    });
-    if (error) {
-      throw new Error(error.message);
-    }
     interface PlanDbRow {
       member_id: string;
       plan_date: string;
@@ -404,7 +418,12 @@ export class SupabaseDataClient implements DataClient {
       is_skip: boolean;
       updated_at: string;
     }
-    return ((data as PlanDbRow[]) || []).map((row) => ({
+    const rows = await this.fetchAllRpcRows<PlanDbRow>('get_plans', {
+      p_passcode: this.passcode,
+      p_start_date: startDate,
+      p_end_date: endDate,
+    });
+    return rows.map((row) => ({
       memberId: row.member_id,
       date: row.plan_date,
       text: row.text,
@@ -433,12 +452,6 @@ export class SupabaseDataClient implements DataClient {
   }
 
   async getPlanRoutines(): Promise<PlanRoutine[]> {
-    const { data, error } = await this.client.rpc('get_plan_routines', {
-      p_passcode: this.passcode,
-    });
-    if (error) {
-      throw new Error(error.message);
-    }
     interface RoutineDbRow {
       id: string;
       member_id: string;
@@ -455,7 +468,10 @@ export class SupabaseDataClient implements DataClient {
       created_at: string;
       updated_at: string;
     }
-    return ((data as RoutineDbRow[]) || []).map((row) => ({
+    const rows = await this.fetchAllRpcRows<RoutineDbRow>('get_plan_routines', {
+      p_passcode: this.passcode,
+    });
+    return rows.map((row) => ({
       id: row.id,
       memberId: row.member_id,
       text: row.text,
@@ -556,20 +572,20 @@ export class SupabaseDataClient implements DataClient {
   }
 
   async getGroupYearLogs(year: number): Promise<GroupYearLogEntry[]> {
-    const { data, error } = await this.client.rpc('get_group_year_logs', {
-      p_passcode: this.passcode,
-      p_year: year,
-    });
-    if (error) {
-      throw new Error(error.message);
-    }
     interface GroupYearLogDbRow {
       member_id: string;
       log_date: string;
       status: DayStatus;
       logged_same_day?: boolean;
     }
-    return ((data as GroupYearLogDbRow[]) || []).map((row) => ({
+    const rows = await this.fetchAllRpcRows<GroupYearLogDbRow>(
+      'get_group_year_logs',
+      {
+        p_passcode: this.passcode,
+        p_year: year,
+      }
+    );
+    return rows.map((row) => ({
       memberId: row.member_id,
       logDate: row.log_date,
       status: row.status,

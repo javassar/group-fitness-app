@@ -2368,4 +2368,41 @@ describe('computeYearWrapped', () => {
     expect(summary!.diagnostics[0].finalGoalPct).toBe(Math.round((25 / 365) * 100));
     expect(summary!.diagnostics[0].goalHitDate).toBe('2026-01-25');
   });
+
+  it('deduplicates 100% next-year recommendation presets when finishing at 96% or higher', () => {
+    const members: Member[] = [{ id: 'ace', name: 'Ace', timeZone: 'UTC' }];
+    const fullYearLogs: GroupYearLog[] = [];
+    for (let m = 1; m <= 12; m += 1) {
+      const daysInMonth = new Date(Date.UTC(2026, m, 0)).getUTCDate();
+      for (let d = 1; d <= daysInMonth; d += 1) {
+        const logDate = `2026-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        fullYearLogs.push({ memberId: 'ace', logDate, status: 'worked_out' });
+      }
+    }
+
+    const wrapped100 = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'ace',
+      members,
+      yearLogs: fullYearLogs,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+      referenceDate: '2026-12-31',
+    });
+    expect(wrapped100!.recommendation.options.map((o) => o.percent)).toEqual([100]);
+
+    // 358 of 365 workouts = 98% -> options should be [98, 100], without duplicate 100%
+    const wrapped98 = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'ace',
+      members,
+      yearLogs: fullYearLogs.slice(0, 358),
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+      referenceDate: '2026-12-31',
+    });
+    expect(wrapped98!.recommendation.options.map((o) => o.percent)).toEqual([98, 100]);
+  });
 });

@@ -28,6 +28,9 @@ begin
 end;
 $$;
 
+-- Drop prior signature cleanly in case return columns differ on older setups.
+drop function if exists public.get_goal_history(text, int);
+
 create or replace function public.get_goal_history(
   p_passcode text,
   p_year int

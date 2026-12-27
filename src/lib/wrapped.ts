@@ -761,31 +761,39 @@ function buildNextYearRecommendation({
   const pUp5 = Math.min(100, pKeep + 5);
   const pUp10 = Math.min(100, pKeep + 10);
 
+  const candidates: Array<{
+    id: NextYearGoalOption['id'];
+    label: string;
+    percent: number;
+  }> = [
+    { id: 'keep_pace', label: 'I like where I am', percent: pKeep },
+    { id: 'up_5', label: "Let's kick it up a notch", percent: pUp5 },
+    { id: 'up_10', label: "Let's kill it", percent: pUp10 },
+  ];
+
+  const seenPercents = new Set<number>();
+  const options: NextYearGoalOption[] = [];
+  for (const item of candidates) {
+    if (seenPercents.has(item.percent)) continue;
+    seenPercents.add(item.percent);
+    options.push({
+      id: item.id,
+      label: item.label,
+      percent: item.percent,
+      targetDays: computeWorkoutsTarget(
+        { type: 'percent', value: item.percent },
+        nextYear,
+        nextYearDays
+      ),
+    });
+  }
+
   return {
     nextYear,
     basePercent: pKeep,
     customOnly: false,
     existingNextYearGoal,
-    options: [
-      {
-        id: 'keep_pace',
-        label: 'I like where I am',
-        percent: pKeep,
-        targetDays: computeWorkoutsTarget({ type: 'percent', value: pKeep }, nextYear, nextYearDays),
-      },
-      {
-        id: 'up_5',
-        label: "Let's kick it up a notch",
-        percent: pUp5,
-        targetDays: computeWorkoutsTarget({ type: 'percent', value: pUp5 }, nextYear, nextYearDays),
-      },
-      {
-        id: 'up_10',
-        label: "Let's kill it",
-        percent: pUp10,
-        targetDays: computeWorkoutsTarget({ type: 'percent', value: pUp10 }, nextYear, nextYearDays),
-      },
-    ],
+    options,
   };
 }
 
