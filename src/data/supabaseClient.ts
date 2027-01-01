@@ -12,6 +12,7 @@ import type {
   Member,
   MemberGoal,
   MemberPause,
+  MemberPauseInput,
   MemberWorkedOutDate,
   MonthlyOrdinal,
   Plan,
@@ -404,6 +405,36 @@ export class SupabaseDataClient implements DataClient {
       p_member_id: memberId,
       p_year: year,
       p_is_paused: isPaused,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async saveMemberPause(
+    memberId: string,
+    year: number,
+    input: MemberPauseInput
+  ): Promise<void> {
+    const { error } = await this.client.rpc('save_member_pause', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_year: year,
+      p_start_date: input.startDate,
+      p_end_date: input.endDate,
+      p_pause_id: input.id ?? null,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async deleteMemberPause(memberId: string, year: number, pauseId: number): Promise<void> {
+    const { error } = await this.client.rpc('delete_member_pause', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_year: year,
+      p_pause_id: pauseId,
     });
     if (error) {
       throw new Error(error.message);

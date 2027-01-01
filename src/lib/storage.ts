@@ -564,17 +564,6 @@ export function isWrappedPreviewQueryParam(
   }
 }
 
-export function isSheet2026PreviewQueryParam(
-  search: string = typeof window !== 'undefined' ? window.location.search : ''
-): boolean {
-  try {
-    const params = new URLSearchParams(search);
-    return params.get('sheetDec26') === '1';
-  } catch {
-    return false;
-  }
-}
-
 export function isDoodleGalleryQueryParam(
   search: string = typeof window !== 'undefined' ? window.location.search : ''
 ): boolean {

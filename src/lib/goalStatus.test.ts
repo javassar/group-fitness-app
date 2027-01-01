@@ -34,8 +34,8 @@ function makeGoalEntry(
 }
 
 describe('computeMemberStatusHistory and computeStatusHistory', () => {
-  it('1. worked out Jan 1, 2, 3, evaluated through Jan 3: gap +1.5, on_track, "3 days"', () => {
-    const res = computeMemberStatusHistory({
+  it('1. waits during Days 1-6 (returns null) and turns on_track at Day 7 when on pace', () => {
+    const day3 = computeMemberStatusHistory({
       year: YEAR,
       memberId: MEMBER_ID,
       memberToday: '2027-01-03',
@@ -43,16 +43,27 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
       workedOutDates: ['2027-01-01', '2027-01-02', '2027-01-03'],
       goalHistory: [makeGoalEntry('2027-01-01', { type: 'percent', value: 50 })],
     });
+    expect(day3).toBeNull();
 
-    expect(res).not.toBeNull();
-    expect(res?.state).toBe('on_track');
-    expect(res?.runDays).toBe(3);
-    expect(res?.durationText).toBe('3 days');
-    expect(res?.gaps).toHaveLength(3);
-    expect(res?.gaps[2].gap).toBe(1.5);
+    const day7 = computeMemberStatusHistory({
+      year: YEAR,
+      memberId: MEMBER_ID,
+      memberToday: '2027-01-07',
+      todayStatus: 'worked_out',
+      workedOutDates: ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-07'],
+      goalHistory: [makeGoalEntry('2027-01-01', { type: 'percent', value: 50 })],
+    });
+
+    expect(day7).not.toBeNull();
+    expect(day7?.state).toBe('on_track');
+    expect(day7?.runDays).toBe(7);
+    expect(day7?.longestOnTrackRun).toBe(7);
+    expect(day7?.durationText).toBe('7 days');
+    expect(day7?.gaps).toHaveLength(1);
+    expect(day7?.gaps[0].gap).toBe(0.5);
   });
 
-  it('2. worked out Jan 1 and 2 only, evaluated through Jan 10: behind from Jan 9, runDays 2, "2 days"', () => {
+  it('2. worked out Jan 1 and 2 only, evaluated through Jan 10: behind immediately on Day 7 (no buffer), runDays 4, "4 days"', () => {
     const res = computeMemberStatusHistory({
       year: YEAR,
       memberId: MEMBER_ID,
@@ -63,16 +74,15 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
     });
 
     expect(res).not.toBeNull();
-    expect(res?.gaps).toHaveLength(10);
-    // Jan 8 (index 7): 2 - 0.5 * 8 = -2 (not strictly < -2)
-    expect(res?.gaps[7].date).toBe('2027-01-08');
-    expect(res?.gaps[7].gap).toBe(-2);
-    // Jan 9 (index 8): 2 - 0.5 * 9 = -2.5 (< -2 -> behind)
-    expect(res?.gaps[8].date).toBe('2027-01-09');
-    expect(res?.gaps[8].gap).toBe(-2.5);
+    expect(res?.gaps).toHaveLength(4);
+    expect(res?.gaps[0].date).toBe('2027-01-07');
+    expect(res?.gaps[0].gap).toBe(-1.5);
+    expect(res?.gaps[3].date).toBe('2027-01-10');
+    expect(res?.gaps[3].gap).toBe(-3);
     expect(res?.state).toBe('behind');
-    expect(res?.runDays).toBe(2);
-    expect(res?.durationText).toBe('2 days');
+    expect(res?.runDays).toBe(4);
+    expect(res?.longestOnTrackRun).toBe(0);
+    expect(res?.durationText).toBe('4 days');
   });
 
   it('3. continuing case 2, worked out Jan 11-16: behind on Jan 15 (gap -0.5), on_track on Jan 16 (gap 0), runDays 1, "1 day"', () => {
@@ -95,17 +105,17 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
     });
 
     expect(res).not.toBeNull();
-    expect(res?.gaps).toHaveLength(16);
-    expect(res?.gaps[14].date).toBe('2027-01-15');
-    expect(res?.gaps[14].gap).toBe(-0.5);
-    expect(res?.gaps[15].date).toBe('2027-01-16');
-    expect(res?.gaps[15].gap).toBe(0);
+    expect(res?.gaps).toHaveLength(10);
+    expect(res?.gaps[8].date).toBe('2027-01-15');
+    expect(res?.gaps[8].gap).toBe(-0.5);
+    expect(res?.gaps[9].date).toBe('2027-01-16');
+    expect(res?.gaps[9].gap).toBe(0);
     expect(res?.state).toBe('on_track');
     expect(res?.runDays).toBe(1);
     expect(res?.durationText).toBe('1 day');
   });
 
-  it('4. case 2 with goal changed from 50% to 10% on Jan 9: never behind, on_track for all 10 days, "10 days"', () => {
+  it('4. case 2 with goal changed from 50% to 10% on Jan 9: behind Jan 7-8, on_track from Jan 9, "2 days"', () => {
     const res = computeMemberStatusHistory({
       year: YEAR,
       memberId: MEMBER_ID,
@@ -124,10 +134,10 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
 
     expect(res).not.toBeNull();
     expect(res?.state).toBe('on_track');
-    expect(res?.runDays).toBe(10);
-    expect(res?.durationText).toBe('10 days');
-    expect(res?.gaps[8].goal).toEqual({ type: 'percent', value: 10 });
-    expect(res?.gaps[8].gap).toBeCloseTo(1.1, 10);
+    expect(res?.runDays).toBe(2);
+    expect(res?.durationText).toBe('2 days');
+    expect(res?.gaps[2].goal).toEqual({ type: 'percent', value: 10 });
+    expect(res?.gaps[2].gap).toBeCloseTo(1.1, 10);
   });
 
   it('uses the latest changedAt when multiple goal changes share the same effectiveDate', () => {
@@ -138,11 +148,11 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
       todayStatus: 'no_workout',
       workedOutDates: ['2027-01-01', '2027-01-02'],
       goalHistory: [
-        makeGoalEntry('2027-01-01', { type: 'percent', value: 50 }, null, '2027-01-01T08:00:00Z'),
+        makeGoalEntry('2027-01-01', { type: 'percent', value: 25 }, null, '2027-01-01T08:00:00Z'),
         makeGoalEntry(
           '2027-01-09',
           { type: 'percent', value: 80 },
-          { type: 'percent', value: 50 },
+          { type: 'percent', value: 25 },
           '2027-01-09T09:00:00Z'
         ),
         makeGoalEntry(
@@ -156,7 +166,7 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
 
     expect(res?.state).toBe('on_track');
     expect(res?.runDays).toBe(10);
-    expect(res?.gaps[8].goal).toEqual({ type: 'percent', value: 10 });
+    expect(res?.gaps[2].goal).toEqual({ type: 'percent', value: 10 });
   });
 
   it('5. formats duration text across day, week, and month boundaries', () => {
@@ -175,27 +185,27 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
     const unlogged = computeMemberStatusHistory({
       year: YEAR,
       memberId: MEMBER_ID,
-      memberToday: '2027-01-05',
+      memberToday: '2027-01-08',
       todayStatus: null,
-      workedOutDates: ['2027-01-01', '2027-01-02'],
+      workedOutDates: ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'],
       goalHistory,
     });
-    expect(unlogged?.lastEvaluatedDate).toBe('2027-01-04');
-    expect(unlogged?.gaps).toHaveLength(4);
+    expect(unlogged?.lastEvaluatedDate).toBe('2027-01-07');
+    expect(unlogged?.gaps).toHaveLength(1);
 
     const loggedRest = computeMemberStatusHistory({
       year: YEAR,
       memberId: MEMBER_ID,
-      memberToday: '2027-01-05',
+      memberToday: '2027-01-08',
       todayStatus: 'no_workout',
-      workedOutDates: ['2027-01-01', '2027-01-02'],
+      workedOutDates: ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'],
       goalHistory,
     });
-    expect(loggedRest?.lastEvaluatedDate).toBe('2027-01-05');
-    expect(loggedRest?.gaps).toHaveLength(5);
+    expect(loggedRest?.lastEvaluatedDate).toBe('2027-01-08');
+    expect(loggedRest?.gaps).toHaveLength(2);
   });
 
-  it('7. member with no goal rows gets no status; days before first goal are not evaluated', () => {
+  it('7. member with no goal rows gets no status; days before first goal and Day 7 are not evaluated', () => {
     const noGoal = computeMemberStatusHistory({
       year: YEAR,
       memberId: MEMBER_ID,
@@ -211,17 +221,16 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
       memberId: MEMBER_ID,
       memberToday: '2027-01-10',
       todayStatus: 'no_workout',
-      workedOutDates: ['2027-01-01', '2027-01-02', '2027-01-06'],
+      workedOutDates: ['2027-01-01', '2027-01-02', '2027-01-06', '2027-01-07', '2027-01-09'],
       goalHistory: [makeGoalEntry('2027-01-06', { type: 'percent', value: 50 })],
     });
     expect(midMonthStart).not.toBeNull();
-    // Only Jan 6 through Jan 10 (5 days) are evaluated
-    expect(midMonthStart?.gaps).toHaveLength(5);
-    expect(midMonthStart?.gaps[0].date).toBe('2027-01-06');
-    // Still counts workouts and calendar days from Jan 1 through Jan 6
-    expect(midMonthStart?.gaps[0].counted).toBe(6);
-    expect(midMonthStart?.gaps[0].workouts).toBe(3);
-    expect(midMonthStart?.gaps[0].gap).toBe(0);
+    // Jan 6 is day 6 (waiting for Day 7), so Jan 7 through Jan 10 (4 days) are evaluated
+    expect(midMonthStart?.gaps).toHaveLength(4);
+    expect(midMonthStart?.gaps[0].date).toBe('2027-01-07');
+    expect(midMonthStart?.gaps[0].counted).toBe(7);
+    expect(midMonthStart?.gaps[0].workouts).toBe(4);
+    expect(midMonthStart?.gaps[0].gap).toBe(0.5);
     expect(midMonthStart?.runDays).toBe(5);
   });
 
@@ -303,17 +312,25 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
         memberId: 'm-1',
         name: 'One',
         timeZone: 'UTC',
-        memberToday: '2027-01-03',
-        workedOutBeforeToday: 2,
+        memberToday: '2027-01-08',
+        workedOutBeforeToday: 4,
         todayStatus: 'worked_out',
       },
       {
         memberId: 'm-2',
         name: 'Two',
         timeZone: 'UTC',
-        memberToday: '2027-01-03',
+        memberToday: '2027-01-08',
         workedOutBeforeToday: 0,
         todayStatus: null,
+      },
+      {
+        memberId: 'm-3',
+        name: 'Three',
+        timeZone: 'UTC',
+        memberToday: '2027-01-03',
+        workedOutBeforeToday: 2,
+        todayStatus: 'worked_out',
       },
     ];
 
@@ -324,6 +341,11 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
         { memberId: 'm-1', logDate: '2027-01-01' },
         { memberId: 'm-1', logDate: '2027-01-02' },
         { memberId: 'm-1', logDate: '2027-01-03' },
+        { memberId: 'm-1', logDate: '2027-01-05' },
+        { memberId: 'm-1', logDate: '2027-01-08' },
+        { memberId: 'm-3', logDate: '2027-01-01' },
+        { memberId: 'm-3', logDate: '2027-01-02' },
+        { memberId: 'm-3', logDate: '2027-01-03' },
       ],
       goalHistory: [
         {
@@ -333,12 +355,70 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
           changedAt: '2027-01-01T10:00:00Z',
           effectiveDate: '2027-01-01',
         },
+        {
+          memberId: 'm-3',
+          oldGoal: null,
+          newGoal: { type: 'percent', value: 50 },
+          changedAt: '2027-01-01T10:00:00Z',
+          effectiveDate: '2027-01-01',
+        },
       ],
     });
 
     expect(map.get('m-1')?.state).toBe('on_track');
-    expect(map.get('m-1')?.durationText).toBe('3 days');
+    expect(map.get('m-1')?.durationText).toBe('8 days');
     expect(map.get('m-2')).toBeUndefined();
+    expect(map.get('m-3')).toBeUndefined();
+  });
+
+  it('11. flips immediately to behind without a -2 buffer (Jeannie 242/364 vs 67%) and respects paused Week 1', () => {
+    // 242 workouts in days 1..242, paused Dec 30, rest Dec 29 & Dec 31 -> 242/364 = 66.48% < 67%
+    const dates242: string[] = [];
+    for (let i = 0; i < 242; i++) {
+      const d = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+      dates242.push(d);
+    }
+    const jeannieLike = computeMemberStatusHistory({
+      year: 2026,
+      memberId: MEMBER_ID,
+      memberToday: '2026-12-31',
+      todayStatus: 'no_workout',
+      workedOutDates: dates242,
+      goalHistory: [makeGoalEntry('2026-01-01', { type: 'percent', value: 67 })],
+      memberPauses: [
+        { id: 1, memberId: MEMBER_ID, year: 2026, startDate: '2026-12-30', endDate: '2026-12-30' },
+      ],
+    });
+    expect(jeannieLike?.state).toBe('behind');
+    expect(jeannieLike?.gaps[jeannieLike.gaps.length - 1].gap).toBeCloseTo(-1.88, 2);
+
+    // Paused Jan 1-5: 6 counted days through Jan 11 -> still waiting for Day 7; Day 7 is Jan 12
+    const pausedDay6 = computeMemberStatusHistory({
+      year: YEAR,
+      memberId: MEMBER_ID,
+      memberToday: '2027-01-11',
+      todayStatus: 'worked_out',
+      workedOutDates: ['2027-01-07', '2027-01-08', '2027-01-09', '2027-01-11'],
+      goalHistory: [makeGoalEntry('2027-01-01', { type: 'percent', value: 50 })],
+      memberPauses: [
+        { id: 2, memberId: MEMBER_ID, year: YEAR, startDate: '2027-01-01', endDate: '2027-01-05' },
+      ],
+    });
+    expect(pausedDay6).toBeNull();
+
+    const pausedDay7 = computeMemberStatusHistory({
+      year: YEAR,
+      memberId: MEMBER_ID,
+      memberToday: '2027-01-12',
+      todayStatus: 'worked_out',
+      workedOutDates: ['2027-01-07', '2027-01-08', '2027-01-09', '2027-01-12'],
+      goalHistory: [makeGoalEntry('2027-01-01', { type: 'percent', value: 50 })],
+      memberPauses: [
+        { id: 2, memberId: MEMBER_ID, year: YEAR, startDate: '2027-01-01', endDate: '2027-01-05' },
+      ],
+    });
+    expect(pausedDay7?.state).toBe('on_track');
+    expect(pausedDay7?.runDays).toBe(7);
   });
 
   it('MockDataClient provides worked-out dates, full goal history, behind, on-track, and goal-met states in 2026', async () => {

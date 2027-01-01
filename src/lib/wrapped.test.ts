@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MockDataClient } from '../data/mockClient';
 import type {
   GoalHistoryEntry,
@@ -189,50 +189,56 @@ describe('computeYearWrapped', () => {
   });
 
   it('produces consistent personality and award assignments across demo mode data', async () => {
-    const client = new MockDataClient('test');
-    const year = 2026;
-    const [members, workedOutDates, goals, goalHistory, pauses] = await Promise.all([
-      client.listMembers(),
-      client.getGroupWorkedOutDates(year),
-      client.getGoals(year),
-      client.getGoalHistory(year),
-      client.getMemberPauses(year),
-    ]);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-20T19:00:00.000Z'));
+    try {
+      const client = new MockDataClient('test');
+      const year = 2026;
+      const [members, workedOutDates, goals, goalHistory, pauses] = await Promise.all([
+        client.listMembers(),
+        client.getGroupWorkedOutDates(year),
+        client.getGoals(year),
+        client.getGoalHistory(year),
+        client.getMemberPauses(year),
+      ]);
 
-    const perMemberLogs = await Promise.all(
-      members.map(async (m) => ({
-        memberId: m.id,
-        logs: await client.getMemberLogs(m.id, year),
-      }))
-    );
+      const perMemberLogs = await Promise.all(
+        members.map(async (m) => ({
+          memberId: m.id,
+          logs: await client.getMemberLogs(m.id, year),
+        }))
+      );
 
-    const yearLogs: GroupYearLog[] = [];
-    for (const item of perMemberLogs) {
-      for (const l of item.logs) {
-        yearLogs.push({ memberId: item.memberId, logDate: l.date, status: l.status });
+      const yearLogs: GroupYearLog[] = [];
+      for (const item of perMemberLogs) {
+        for (const l of item.logs) {
+          yearLogs.push({ memberId: item.memberId, logDate: l.date, status: l.status });
+        }
       }
+      expect(workedOutDates.length).toBeGreaterThan(0);
+
+      const wrapped = computeYearWrapped({
+        year,
+        signedInMemberId: 'm-jackie',
+        members,
+        yearLogs,
+        memberGoals: goals,
+        goalHistory,
+        memberPauses: pauses,
+        referenceDate: '2026-12-20',
+      });
+
+      expect(wrapped).not.toBeNull();
+      expect(wrapped!.diagnostics.length).toBeGreaterThanOrEqual(6);
+
+      // Non-Special-Guest awards must all be unique
+      const nonGuestTitles = wrapped!.groupAwards
+        .filter((a) => a.id !== 'special_guest')
+        .map((a) => a.title);
+      expect(new Set(nonGuestTitles).size).toBe(nonGuestTitles.length);
+    } finally {
+      vi.useRealTimers();
     }
-    expect(workedOutDates.length).toBeGreaterThan(0);
-
-    const wrapped = computeYearWrapped({
-      year,
-      signedInMemberId: 'm-jackie',
-      members,
-      yearLogs,
-      memberGoals: goals,
-      goalHistory,
-      memberPauses: pauses,
-      referenceDate: '2026-12-20',
-    });
-
-    expect(wrapped).not.toBeNull();
-    expect(wrapped!.diagnostics.length).toBeGreaterThanOrEqual(6);
-
-    // Non-Special-Guest awards must all be unique
-    const nonGuestTitles = wrapped!.groupAwards
-      .filter((a) => a.id !== 'special_guest')
-      .map((a) => a.title);
-    expect(new Set(nonGuestTitles).size).toBe(nonGuestTitles.length);
   });
 
   it('awards Master Plan Keeper cleanly with >=20 planned days, >=70% follow-through, and skips when leader already won', () => {

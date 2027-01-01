@@ -10,6 +10,7 @@ import type {
   Member,
   MemberGoal,
   MemberPause,
+  MemberPauseInput,
   MemberWorkedOutDate,
   MonthlyOrdinal,
   Plan,
@@ -71,6 +72,7 @@ export class MockDataClient implements DataClient {
   private goalChanges: (GoalChange & { year: number })[] = [];
   private goalHistory: (GoalHistoryEntry & { year: number })[] = [];
   private memberPauses: MemberPause[] = [];
+  private nextPauseId = 10;
   // Key format: `${memberId}:${date}`
   private plans: Map<string, Plan> = new Map();
   private planRoutines: PlanRoutine[] = [];
@@ -1304,6 +1306,7 @@ export class MockDataClient implements DataClient {
           !this.memberPauses.some((p) => p.memberId === memberId && p.year === fillYear)
         ) {
           this.memberPauses.push({
+            id: this.nextPauseId++,
             memberId,
             year: fillYear,
             startDate: `${fillYear}-01-01`,
@@ -1316,6 +1319,7 @@ export class MockDataClient implements DataClient {
     if (isPaused) {
       if (!activePause) {
         this.memberPauses.push({
+          id: this.nextPauseId++,
           memberId,
           year,
           startDate: carryMinYear !== null ? `${year}-01-01` : today,
@@ -1334,6 +1338,7 @@ export class MockDataClient implements DataClient {
         }
       } else if (carryMinYear !== null && today > `${year}-01-01`) {
         this.memberPauses.push({
+          id: this.nextPauseId++,
           memberId,
           year,
           startDate: `${year}-01-01`,
@@ -1341,6 +1346,140 @@ export class MockDataClient implements DataClient {
         });
       }
     }
+  }
+
+  async saveMemberPause(
+    memberId: string,
+    year: number,
+    input: MemberPauseInput
+  ): Promise<void> {
+    this.assertPasscode();
+    const today = todayLocal();
+    const currentYear = parseInt(today.slice(0, 4), 10);
+    if (year !== currentYear) {
+      throw new Error('pauses can only be modified for the current year');
+    }
+    const yearStart = `${year}-01-01`;
+    if (!input.startDate || input.startDate < yearStart || input.startDate > today) {
+      throw new Error('start date must be between Jan 1 and today');
+    }
+    if (input.endDate !== null) {
+      if (input.endDate < input.startDate) {
+        throw new Error('end date cannot be before start date');
+      }
+      if (input.endDate > today) {
+        throw new Error('end date cannot be in the future');
+      }
+    }
+
+    const pauseId = input.id ?? null;
+    const existing =
+      pauseId !== null
+        ? this.memberPauses.find((p) => p.id === pauseId && p.memberId === memberId)
+        : undefined;
+    if (pauseId !== null) {
+      if (!existing) {
+        throw new Error('pause not found');
+      }
+      if (existing.year !== year && !(existing.year < year && existing.endDate === null)) {
+        throw new Error('pauses from past years cannot be modified');
+      }
+    }
+
+    const carriedPauses = this.memberPauses.filter(
+      (p) => p.memberId === memberId && p.year < year && p.endDate === null
+    );
+    const carryMinYear =
+      carriedPauses.length > 0 ? Math.min(...carriedPauses.map((p) => p.year)) : null;
+    if (carryMinYear !== null) {
+      for (const oldPause of carriedPauses) {
+        const yearEnd = `${oldPause.year}-12-31`;
+        oldPause.endDate = oldPause.startDate > yearEnd ? oldPause.startDate : yearEnd;
+      }
+      for (let fillYear = carryMinYear + 1; fillYear < year; fillYear++) {
+        if (!this.memberPauses.some((p) => p.memberId === memberId && p.year === fillYear)) {
+          this.memberPauses.push({
+            id: this.nextPauseId++,
+            memberId,
+            year: fillYear,
+            startDate: `${fillYear}-01-01`,
+            endDate: `${fillYear}-12-31`,
+          });
+        }
+      }
+    }
+
+    if (input.endDate === null) {
+      const otherActive = this.memberPauses.find(
+        (p) =>
+          p.memberId === memberId &&
+          p.year === year &&
+          p.endDate === null &&
+          (pauseId === null || p.id !== pauseId)
+      );
+      if (otherActive) {
+        throw new Error(
+          'an active pause already exists; set an end date on the other active pause first'
+        );
+      }
+    }
+
+    if (existing && existing.year === year) {
+      existing.startDate = input.startDate;
+      existing.endDate = input.endDate;
+    } else {
+      this.memberPauses.push({
+        id: this.nextPauseId++,
+        memberId,
+        year,
+        startDate: input.startDate,
+        endDate: input.endDate,
+      });
+    }
+  }
+
+  async deleteMemberPause(memberId: string, year: number, pauseId: number): Promise<void> {
+    this.assertPasscode();
+    const today = todayLocal();
+    const currentYear = parseInt(today.slice(0, 4), 10);
+    if (year !== currentYear) {
+      throw new Error('pauses can only be modified for the current year');
+    }
+    const idx = this.memberPauses.findIndex(
+      (p) => p.id === pauseId && p.memberId === memberId
+    );
+    if (idx === -1) return;
+    const existing = this.memberPauses[idx];
+    if (existing.year === year) {
+      this.memberPauses.splice(idx, 1);
+      return;
+    }
+    if (existing.year < year && existing.endDate === null) {
+      const carriedPauses = this.memberPauses.filter(
+        (p) => p.memberId === memberId && p.year < year && p.endDate === null
+      );
+      const carryMinYear =
+        carriedPauses.length > 0 ? Math.min(...carriedPauses.map((p) => p.year)) : null;
+      for (const oldPause of carriedPauses) {
+        const yearEnd = `${oldPause.year}-12-31`;
+        oldPause.endDate = oldPause.startDate > yearEnd ? oldPause.startDate : yearEnd;
+      }
+      if (carryMinYear !== null) {
+        for (let fillYear = carryMinYear + 1; fillYear < year; fillYear++) {
+          if (!this.memberPauses.some((p) => p.memberId === memberId && p.year === fillYear)) {
+            this.memberPauses.push({
+              id: this.nextPauseId++,
+              memberId,
+              year: fillYear,
+              startDate: `${fillYear}-01-01`,
+              endDate: `${fillYear}-12-31`,
+            });
+          }
+        }
+      }
+      return;
+    }
+    throw new Error('pauses from past years cannot be modified');
   }
 
   async getPlans(startDate: string, endDate: string): Promise<Plan[]> {

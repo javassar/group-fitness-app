@@ -11,6 +11,7 @@ import type {
   Member,
   MemberGoal,
   MemberPause,
+  MemberPauseInput,
   MemberWorkedOutDate,
   Plan,
   PlanRoutine,
@@ -70,7 +71,6 @@ import {
   getWrappedAutoOpened,
   getWrappedDismissedFromToday,
   isDoodleGalleryQueryParam,
-  isSheet2026PreviewQueryParam,
   isUnfeasibleGoalDismissedOnDate,
   isWrappedPreviewQueryParam,
   resolveEffectiveTheme,
@@ -89,12 +89,6 @@ import {
   type UnfeasibleDismissal,
 } from './lib/storage';
 import { computeYearWrapped } from './lib/wrapped';
-import {
-  applySheet2026PreviewGoals,
-  applySheet2026PreviewLogs,
-  applySheet2026PreviewPauses,
-  SHEET_2026_PREVIEW_CUTOFF_DATE,
-} from './lib/sheet2026Preview';
 import {
   applyTheme,
   getBirthdayThemeOverride,
@@ -223,10 +217,6 @@ export function App() {
   const [sessionWrappedDismissedKey, setSessionWrappedDismissedKey] = useState<string | null>(
     null
   );
-  const [previewNextYearGoalOverride, setPreviewNextYearGoalOverride] = useState<{
-    memberId: string;
-    goal: Goal;
-  } | null>(null);
   const [sessionUnfeasibleDismissal, setSessionUnfeasibleDismissal] = useState<{
     key: string;
     dismissal: UnfeasibleDismissal;
@@ -994,6 +984,18 @@ export function App() {
     await loadData();
   };
 
+  const handleSaveMemberPause = async (input: MemberPauseInput) => {
+    if (!effectiveMemberId) return;
+    await client.saveMemberPause(effectiveMemberId, currentYear, input);
+    await loadData();
+  };
+
+  const handleDeleteMemberPause = async (pauseId: number) => {
+    if (!effectiveMemberId) return;
+    await client.deleteMemberPause(effectiveMemberId, currentYear, pauseId);
+    await loadData();
+  };
+
   // Save or clear past day log from History or Today
   const handleSaveDayLog = async (
     date: string,
@@ -1373,64 +1375,23 @@ export function App() {
     (currentMonth === '01' || currentMonth === '02' || currentMonth === '03') &&
     currentYear - 1 >= GOALS_START_YEAR;
   const isWrappedPreview = isDemo || isWrappedPreviewQueryParam();
-  const isSheet2026Preview =
-    !isDemo &&
-    isWrappedPreview &&
-    isSheet2026PreviewQueryParam() &&
-    wrappedDataset?.year === 2026;
-  const wrappedLogsForComputation =
-    wrappedDataset && isSheet2026Preview
-      ? applySheet2026PreviewLogs({
-          year: wrappedDataset.year,
-          members,
-          liveLogs: wrappedDataset.logs,
-        })
-      : wrappedDataset?.logs ?? [];
-  const wrappedPausesForComputation =
-    wrappedDataset && isSheet2026Preview
-      ? applySheet2026PreviewPauses({
-          year: wrappedDataset.year,
-          members,
-          livePauses: wrappedDataset.pauses,
-        })
-      : wrappedDataset?.pauses ?? [];
-  const wrappedGoalsForComputation =
-    wrappedDataset && isSheet2026Preview
-      ? applySheet2026PreviewGoals({
-          year: wrappedDataset.year,
-          members,
-          liveGoals: wrappedDataset.goals,
-          liveGoalHistory: wrappedDataset.goalHistory,
-        })
-      : {
-          goals: wrappedDataset?.goals ?? [],
-          goalHistory: wrappedDataset?.goalHistory ?? [],
-        };
-  const effectivePreviewNextYearGoal =
-    isSheet2026Preview &&
-    previewNextYearGoalOverride?.memberId === signedInMember.id
-      ? previewNextYearGoalOverride.goal
-      : (signedInNextYearGoal?.goal ?? null);
   const wrappedSummary =
     wrappedDataset && members.length > 0
       ? computeYearWrapped({
           year: wrappedDataset.year,
           signedInMemberId: signedInMember.id,
           members,
-          yearLogs: wrappedLogsForComputation,
-          memberGoals: wrappedGoalsForComputation.goals,
-          goalHistory: wrappedGoalsForComputation.goalHistory,
-          memberPauses: wrappedPausesForComputation,
+          yearLogs: wrappedDataset.logs,
+          memberGoals: wrappedDataset.goals,
+          goalHistory: wrappedDataset.goalHistory,
+          memberPauses: wrappedDataset.pauses,
           plans: wrappedDataset.plans,
           planRoutines,
-          referenceDate: isSheet2026Preview
-            ? SHEET_2026_PREVIEW_CUTOFF_DATE
-            : wrappedDataset.year === currentYear
-              ? effectiveCurrentDate
-              : undefined,
+          referenceDate:
+            wrappedDataset.year === currentYear ? effectiveCurrentDate : undefined,
           existingNextYearGoal:
             wrappedDataset.year === currentYear
-              ? effectivePreviewNextYearGoal
+              ? (signedInNextYearGoal?.goal ?? null)
               : (signedInGoal?.goal ?? null),
         })
       : null;
@@ -1451,11 +1412,7 @@ export function App() {
 
   if (
     isExplicitlySettingCurrentGoal ||
-    (!isSheet2026Preview &&
-      isGoalRequired &&
-      !suppressJan1GoalPrompts &&
-      !isWrappedOpen &&
-      !editingNextYearGoal)
+    (isGoalRequired && !suppressJan1GoalPrompts && !isWrappedOpen && !editingNextYearGoal)
   ) {
     return (
       <div className="app-layout">
@@ -1655,10 +1612,7 @@ export function App() {
   const canEditNextYearGoalInWrapped =
     wrappedSummary !== null &&
     (wrappedSummary.year === currentYear
-      ? isLastTwoWeeksOfYear(
-          isSheet2026Preview ? SHEET_2026_PREVIEW_CUTOFF_DATE : effectiveCurrentDate,
-          currentYear
-        )
+      ? isLastTwoWeeksOfYear(effectiveCurrentDate, currentYear)
       : isJan1);
 
   const dismissalScopeKey = `${isDemo ? 'demo' : 'live'}:${currentYear}:${signedInMember.id}`;
@@ -1700,21 +1654,6 @@ export function App() {
   return (
     <div className="app-layout">
       {demoBanner}
-      {isSheet2026Preview && wrappedSummary && (
-        <div className="demo-banner" role="status">
-          <span>
-            2026 Sheet Preview (through Dec 26): Live Jackie &amp; Jeannie + CSV (Jack,
-            Audrey, Jan, Gray).
-          </span>
-          <button
-            type="button"
-            className="demo-banner-exit"
-            onClick={() => setIsWrappedOpen(true)}
-          >
-            Open Wrapped
-          </button>
-        </div>
-      )}
 
       <header className="app-header">
         <div className="app-header-main">
@@ -1882,6 +1821,8 @@ export function App() {
             showNextYearGoalPrompt={showNextYearGoalPrompt}
             memberPauses={memberPauses}
             onToggleMemberPause={handleToggleMemberPause}
+            onSaveMemberPause={handleSaveMemberPause}
+            onDeleteMemberPause={handleDeleteMemberPause}
             onChangeGoal={() => {
               setSkipFrictionPassage(false);
               setIsPenaltyFreeGoalChange(false);
@@ -1917,17 +1858,10 @@ export function App() {
           isSavingGoal={isSaving}
           noteStatus={wrappedNoteStatus}
           onSaveNextYearGoal={async (goal) => {
-            if (isSheet2026Preview) {
-              setPreviewNextYearGoalOverride({ memberId: signedInMember.id, goal });
-              return true;
-            }
             return handleSaveGoal(goal, wrappedSummary.recommendation.nextYear);
           }}
           onStickWithGoal={async () => {
             if (!wrappedSummary.recommendation.existingNextYearGoal) return true;
-            if (isSheet2026Preview) {
-              return true;
-            }
             if (wrappedSummary.recommendation.nextYear === currentYear) {
               return handleSaveGoal(
                 wrappedSummary.recommendation.existingNextYearGoal,
@@ -1939,15 +1873,11 @@ export function App() {
           onSkipNextYearGoal={
             canEditNextYearGoalInWrapped
               ? () => {
-                  if (isSheet2026Preview) return;
                   markGoalSkipped(wrappedSummary.recommendation.nextYear);
                 }
               : undefined
           }
           onSaveWrappedNote={async (note) => {
-            if (isSheet2026Preview) {
-              return true;
-            }
             try {
               await client.setWrappedNote(
                 signedInMember.id,

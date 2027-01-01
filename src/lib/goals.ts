@@ -266,12 +266,22 @@ export function goalStatusText(status: GoalStatus): string {
 export function getGoalCardHeadline({
   goalMet,
   status,
+  daysCounted,
 }: {
   goalMet: boolean;
   status: GoalStatus;
+  daysCounted?: number;
 }): string {
   if (goalMet) {
     return 'Goal met.';
+  }
+  if (
+    status.state === 'not_started' &&
+    daysCounted !== undefined &&
+    daysCounted > 0 &&
+    daysCounted < 7
+  ) {
+    return 'Streak tracking starts on day 7.';
   }
   return goalStatusText(status);
 }

@@ -67,6 +67,12 @@ export interface MemberPause {
   endDate: string | null; // null if currently active
 }
 
+export interface MemberPauseInput {
+  id?: number | null;
+  startDate: string; // YYYY-MM-DD
+  endDate: string | null;
+}
+
 export interface Plan {
   memberId: string;
   date: string; // YYYY-MM-DD
@@ -126,6 +132,8 @@ export interface DataClient {
   getGoalHistory(year: number): Promise<GoalHistoryEntry[]>;
   getMemberPauses(year: number): Promise<MemberPause[]>;
   setMemberPause(memberId: string, year: number, isPaused: boolean): Promise<void>;
+  saveMemberPause(memberId: string, year: number, input: MemberPauseInput): Promise<void>;
+  deleteMemberPause(memberId: string, year: number, pauseId: number): Promise<void>;
   getPlans(startDate: string, endDate: string): Promise<Plan[]>;
   setPlan(memberId: string, date: string, text: string, isSkip?: boolean): Promise<void>;
   getPlanRoutines(): Promise<PlanRoutine[]>;

@@ -22,9 +22,12 @@ export interface DailyGapEntry {
   goal: Goal;
 }
 
+export const MIN_STREAK_COUNTED_DAYS = 7;
+
 export interface MemberStatusHistory {
   state: TrackingState;
   runDays: number;
+  longestOnTrackRun: number;
   durationText: string;
   gaps: DailyGapEntry[];
   lastEvaluatedDate: string;
@@ -236,6 +239,9 @@ export function computeMemberStatusHistory({
   const gaps: DailyGapEntry[] = [];
   let state: TrackingState | null = null;
   let runStartIndex = 0;
+  let waitingDaysCount = 0;
+  let currentOnTrackRun = 0;
+  let longestOnTrackRun = 0;
 
   while (curUtc <= endUtc) {
     const dateStr = formatUtcDate(curUtc);
@@ -257,12 +263,15 @@ export function computeMemberStatusHistory({
 
     if (dateStr >= evalStartDate) {
       const counted = calendarDays - pausedSoFar;
-      if (counted > 0) {
+      if (counted > 0 && counted < MIN_STREAK_COUNTED_DAYS) {
+        waitingDaysCount += 1;
+      } else if (counted >= MIN_STREAK_COUNTED_DAYS) {
         const activeGoal = timeline[goalIdx].newGoal;
         const den = activeGoal.type === 'days' ? D : 100;
-        // Compute integer surplus first so exact boundary checks (-2 and 0) avoid float drift
+        // Compute integer surplus first so exact boundary checks avoid float drift
         const surplus = workoutsSoFar * den - activeGoal.value * counted;
         const gap = surplus / den;
+        const nextState: TrackingState = surplus >= 0 ? 'on_track' : 'behind';
 
         const entryIndex = gaps.length;
         gaps.push({
@@ -274,18 +283,23 @@ export function computeMemberStatusHistory({
         });
 
         if (state === null) {
-          state = surplus < -2 * den ? 'behind' : 'on_track';
+          state = nextState;
           runStartIndex = entryIndex;
-        } else if (state === 'on_track') {
-          if (surplus < -2 * den) {
-            state = 'behind';
-            runStartIndex = entryIndex;
-          }
+          currentOnTrackRun = nextState === 'on_track' ? 1 + waitingDaysCount : 0;
         } else {
-          if (surplus >= 0) {
-            state = 'on_track';
+          if (nextState === 'on_track') {
+            currentOnTrackRun += 1;
+          } else {
+            currentOnTrackRun = 0;
+          }
+          if (nextState !== state) {
+            state = nextState;
             runStartIndex = entryIndex;
           }
+        }
+
+        if (currentOnTrackRun > longestOnTrackRun) {
+          longestOnTrackRun = currentOnTrackRun;
         }
       }
     }
@@ -297,12 +311,16 @@ export function computeMemberStatusHistory({
     return null;
   }
 
-  const runDays = gaps.length - runStartIndex;
+  const runDays =
+    state === 'on_track' && runStartIndex === 0
+      ? gaps.length + waitingDaysCount
+      : gaps.length - runStartIndex;
   const lastEntry = gaps[gaps.length - 1];
 
   return {
     state,
     runDays,
+    longestOnTrackRun,
     durationText: formatDurationText(runDays),
     gaps,
     lastEvaluatedDate: lastEntry.date,

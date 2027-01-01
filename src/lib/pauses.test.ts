@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { MockDataClient } from '../data/mockClient';
 import type { MemberPause } from '../data/types';
 import { computeMemberPauseSummary, enumerateDateRange } from './pauses';
 
@@ -109,5 +110,86 @@ describe('computeMemberPauseSummary', () => {
     expect(summary.pausedDaysElapsed).toBe(5);
     expect(summary.pausedDates).toContain('2026-01-10');
     expect(summary.pausedDates).toContain('2026-11-02');
+  });
+});
+
+describe('MockDataClient retrospective pause editing and deletion', () => {
+  it('supports adding, editing, and deleting pauses in the current year and ending prior-year carryovers', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-15T19:00:00.000Z'));
+    try {
+      const client = new MockDataClient('test');
+
+      // Turn pause on in 2026 (at Dec 29 via fake clock, then advance to Jan 15, 2027)
+      vi.setSystemTime(new Date('2026-12-29T19:00:00.000Z'));
+      await client.setMemberPause('m-jan', 2026, true);
+
+      vi.setSystemTime(new Date('2027-01-15T19:00:00.000Z'));
+      const carriedList = await client.getMemberPauses(2027);
+      const janCarry = carriedList.find(
+        (p) => p.memberId === 'm-jan' && p.year === 2027 && p.endDate === null
+      );
+      expect(janCarry?.id).toBeDefined();
+
+      // Take back the carried 2027 pause completely via deleteMemberPause
+      await client.deleteMemberPause('m-jan', 2027, janCarry!.id!);
+      const afterCarryDelete = await client.getMemberPauses(2027);
+      expect(afterCarryDelete.filter((p) => p.memberId === 'm-jan')).toHaveLength(0);
+      // 2026 pause remains preserved through Dec 31, 2026
+      const past2026 = await client.getMemberPauses(2026);
+      expect(
+        past2026.find((p) => p.memberId === 'm-jan')?.endDate
+      ).toBe('2026-12-31');
+
+      // Add a past pause range in 2027 (Jan 4 - Jan 8), then edit to Jan 4 - Jan 6 (forgot to turn off)
+      await client.saveMemberPause('m-jan', 2027, {
+        startDate: '2027-01-04',
+        endDate: '2027-01-08',
+      });
+      const addedList = await client.getMemberPauses(2027);
+      const added = addedList.find((p) => p.memberId === 'm-jan');
+      expect(added?.startDate).toBe('2027-01-04');
+      expect(added?.endDate).toBe('2027-01-08');
+
+      await client.saveMemberPause('m-jan', 2027, {
+        id: added!.id!,
+        startDate: '2027-01-04',
+        endDate: '2027-01-06',
+      });
+      const editedList = await client.getMemberPauses(2027);
+      const editedSummary = computeMemberPauseSummary(
+        'm-jan',
+        editedList,
+        2027,
+        '2027-01-15'
+      );
+      expect(editedSummary.pausedDates).toEqual([
+        '2027-01-04',
+        '2027-01-05',
+        '2027-01-06',
+      ]);
+
+      // Validation guards
+      await expect(
+        client.saveMemberPause('m-jan', 2027, {
+          startDate: '2027-01-10',
+          endDate: '2027-01-05',
+        })
+      ).rejects.toThrow('end date cannot be before start date');
+
+      await expect(
+        client.saveMemberPause('m-jan', 2027, {
+          startDate: '2026-12-31',
+          endDate: '2027-01-02',
+        })
+      ).rejects.toThrow('start date must be between Jan 1 and today');
+
+      // Delete that edited pause
+      await client.deleteMemberPause('m-jan', 2027, added!.id!);
+      const finalList = await client.getMemberPauses(2027);
+      expect(finalList.filter((p) => p.memberId === 'm-jan')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

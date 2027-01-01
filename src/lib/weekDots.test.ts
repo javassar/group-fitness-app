@@ -97,6 +97,16 @@ describe('computeWeekDots (rolling 7 days)', () => {
       { date: '2026-12-31', state: 'open', isToday: false },
       { date: '2027-01-01', state: 'worked_out', isToday: true },
     ]);
+
+    // Before logging on Jan 1, all 7 dots are completely empty ('open') with no prior-year workouts or pauses
+    const unloggedJan1 = computeWeekDots({
+      memberToday: '2027-01-01',
+      todayStatus: null,
+      workedOutDates: ['2026-12-28', '2026-12-30', '2026-12-31'],
+      pausedDates: ['2026-12-29'],
+      year: YEAR,
+    });
+    expect(unloggedJan1.every((d) => d.state === 'open')).toBe(true);
   });
 
   it('6. rolling window shifts forward by 1 day on consecutive days', () => {

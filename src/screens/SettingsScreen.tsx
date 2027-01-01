@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { DataClient, Goal, MemberPause } from '../data/types';
+import type { DataClient, Goal, MemberPause, MemberPauseInput } from '../data/types';
 import { isMockMode } from '../data';
 import { describeGoal, GOALS_START_YEAR } from '../lib/goals';
 import { computeMemberPauseSummary } from '../lib/pauses';
@@ -33,6 +33,8 @@ interface SettingsScreenProps {
   showNextYearGoalPrompt?: boolean;
   memberPauses?: MemberPause[];
   onToggleMemberPause?: () => Promise<void>;
+  onSaveMemberPause?: (input: MemberPauseInput) => Promise<void>;
+  onDeleteMemberPause?: (pauseId: number) => Promise<void>;
   onChangeGoal?: () => void;
   onSetCurrentGoal?: () => void;
   onConfigureNextYearGoal?: () => void;
@@ -59,6 +61,8 @@ export function SettingsScreen({
   showNextYearGoalPrompt = false,
   memberPauses,
   onToggleMemberPause,
+  onSaveMemberPause,
+  onDeleteMemberPause,
   onChangeGoal,
   onSetCurrentGoal,
   onConfigureNextYearGoal,
@@ -346,11 +350,16 @@ export function SettingsScreen({
       )}
 
       <VacationPauseCard
+        year={effectiveYear}
+        todayDate={todayDate}
         isPaused={pauseSummary.isPaused}
         pausedAt={pauseSummary.pausedAt}
         pausedDaysCount={pauseSummary.pausedDaysCount}
+        pauses={(memberPauses ?? []).filter((p) => p.memberId === signedInMemberId)}
         isLoading={isTogglingPause}
         onTogglePause={handleTogglePause}
+        onSavePause={onSaveMemberPause}
+        onDeletePause={onDeleteMemberPause}
       />
 
       <RemindersCard

@@ -284,12 +284,13 @@ export function TodayCard({
           const isSelected = day.date === selectedDate;
           const isRealToday = day.date === todayDate;
           const isFuture = day.date > todayDate;
-          const isBeforeYear = day.date < minDate;
+          const selectedYearStart = `${selectedDate.slice(0, 4)}-01-01`;
+          const isBeforeYear = day.date < minDate || day.date < selectedYearStart;
           const isClickable = !isFuture && !isBeforeYear && !isSaving;
           const dayStatus = isSelected ? currentStatus : (logsMap.get(day.date) ?? null);
           const isCompleted = !isBeforeYear && dayStatus === 'worked_out';
 
-          let dotClass = 'is-missed';
+          let dotClass = isRealToday ? 'is-future' : 'is-missed';
           let statusText = 'Not logged';
 
           if (isBeforeYear) {

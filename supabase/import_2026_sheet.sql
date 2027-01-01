@@ -1,13 +1,22 @@
 -- ==============================================================================
--- Import 2026 Google Sheet Data (Feb 2, 2026 - Nov 1, 2026)
--- Jan: 175 workout days
--- Jack: 143 workout days
--- Audrey: 129 workout days
--- Gray: 247 workout days
--- Jackie: 0 workout days (empty, per request)
+-- Import 2026 Google Sheet Data (Feb 2, 2026 - Dec 30, 2026; Dec 31 left empty)
+--   Jan (Jannah): 233 worked_out, 99 no_workout | Goal: 70% | Pause: Jan 1 - Feb 1
+--   Gray:         305 worked_out, 27 no_workout | Goal: 75% | Pause: Jan 1 - Feb 1
+--   Audrey:       149 worked_out, 183 no_workout | Goal: 40% | Pause: Jan 1 - Feb 1
+--   Jack:         165 worked_out, 167 no_workout | Goal: none | Pause: Jan 1 - Feb 1
 --
--- Run this once in your Supabase SQL Editor.
+-- Leaves Jackie, Jeannie, Joie, and all Dec 31 logs completely untouched.
+-- Safe to run in the Supabase SQL Editor.
 -- ==============================================================================
+
+begin;
+
+-- 1. Replace 2026 logs (Jan 1 - Dec 30 only; Dec 31 left empty) for sheet members
+delete from public.day_logs d
+using public.members m
+where d.member_id = m.id
+  and m.name in ('Jan', 'Jannah', 'Gray', 'Audrey', 'Jack')
+  and d.log_date between date '2026-01-01' and date '2026-12-30';
 
 with sheet_data (member_name, log_date, status) as (
   values
@@ -1102,13 +1111,356 @@ with sheet_data (member_name, log_date, status) as (
     ('Jan', '2026-11-01'::date, 'worked_out'),
     ('Jack', '2026-11-01'::date, 'no_workout'),
     ('Audrey', '2026-11-01'::date, 'no_workout'),
-    ('Gray', '2026-11-01'::date, 'worked_out')
+    ('Gray', '2026-11-01'::date, 'worked_out'),
+    ('Jan', '2026-11-02'::date, 'worked_out'),
+    ('Jack', '2026-11-02'::date, 'worked_out'),
+    ('Audrey', '2026-11-02'::date, 'no_workout'),
+    ('Gray', '2026-11-02'::date, 'worked_out'),
+    ('Jan', '2026-11-03'::date, 'worked_out'),
+    ('Jack', '2026-11-03'::date, 'worked_out'),
+    ('Audrey', '2026-11-03'::date, 'no_workout'),
+    ('Gray', '2026-11-03'::date, 'worked_out'),
+    ('Jan', '2026-11-04'::date, 'worked_out'),
+    ('Jack', '2026-11-04'::date, 'no_workout'),
+    ('Audrey', '2026-11-04'::date, 'no_workout'),
+    ('Gray', '2026-11-04'::date, 'worked_out'),
+    ('Jan', '2026-11-05'::date, 'worked_out'),
+    ('Jack', '2026-11-05'::date, 'worked_out'),
+    ('Audrey', '2026-11-05'::date, 'worked_out'),
+    ('Gray', '2026-11-05'::date, 'worked_out'),
+    ('Jan', '2026-11-06'::date, 'worked_out'),
+    ('Jack', '2026-11-06'::date, 'no_workout'),
+    ('Audrey', '2026-11-06'::date, 'worked_out'),
+    ('Gray', '2026-11-06'::date, 'worked_out'),
+    ('Jan', '2026-11-07'::date, 'worked_out'),
+    ('Jack', '2026-11-07'::date, 'no_workout'),
+    ('Audrey', '2026-11-07'::date, 'no_workout'),
+    ('Gray', '2026-11-07'::date, 'worked_out'),
+    ('Jan', '2026-11-08'::date, 'worked_out'),
+    ('Jack', '2026-11-08'::date, 'worked_out'),
+    ('Audrey', '2026-11-08'::date, 'worked_out'),
+    ('Gray', '2026-11-08'::date, 'worked_out'),
+    ('Jan', '2026-11-09'::date, 'worked_out'),
+    ('Jack', '2026-11-09'::date, 'no_workout'),
+    ('Audrey', '2026-11-09'::date, 'no_workout'),
+    ('Gray', '2026-11-09'::date, 'no_workout'),
+    ('Jan', '2026-11-10'::date, 'worked_out'),
+    ('Jack', '2026-11-10'::date, 'no_workout'),
+    ('Audrey', '2026-11-10'::date, 'no_workout'),
+    ('Gray', '2026-11-10'::date, 'worked_out'),
+    ('Jan', '2026-11-11'::date, 'worked_out'),
+    ('Jack', '2026-11-11'::date, 'no_workout'),
+    ('Audrey', '2026-11-11'::date, 'worked_out'),
+    ('Gray', '2026-11-11'::date, 'worked_out'),
+    ('Jan', '2026-11-12'::date, 'worked_out'),
+    ('Jack', '2026-11-12'::date, 'worked_out'),
+    ('Audrey', '2026-11-12'::date, 'worked_out'),
+    ('Gray', '2026-11-12'::date, 'worked_out'),
+    ('Jan', '2026-11-13'::date, 'worked_out'),
+    ('Jack', '2026-11-13'::date, 'no_workout'),
+    ('Audrey', '2026-11-13'::date, 'no_workout'),
+    ('Gray', '2026-11-13'::date, 'worked_out'),
+    ('Jan', '2026-11-14'::date, 'worked_out'),
+    ('Jack', '2026-11-14'::date, 'no_workout'),
+    ('Audrey', '2026-11-14'::date, 'worked_out'),
+    ('Gray', '2026-11-14'::date, 'worked_out'),
+    ('Jan', '2026-11-15'::date, 'worked_out'),
+    ('Jack', '2026-11-15'::date, 'no_workout'),
+    ('Audrey', '2026-11-15'::date, 'no_workout'),
+    ('Gray', '2026-11-15'::date, 'worked_out'),
+    ('Jan', '2026-11-16'::date, 'worked_out'),
+    ('Jack', '2026-11-16'::date, 'worked_out'),
+    ('Audrey', '2026-11-16'::date, 'no_workout'),
+    ('Gray', '2026-11-16'::date, 'worked_out'),
+    ('Jan', '2026-11-17'::date, 'worked_out'),
+    ('Jack', '2026-11-17'::date, 'no_workout'),
+    ('Audrey', '2026-11-17'::date, 'no_workout'),
+    ('Gray', '2026-11-17'::date, 'worked_out'),
+    ('Jan', '2026-11-18'::date, 'worked_out'),
+    ('Jack', '2026-11-18'::date, 'worked_out'),
+    ('Audrey', '2026-11-18'::date, 'worked_out'),
+    ('Gray', '2026-11-18'::date, 'worked_out'),
+    ('Jan', '2026-11-19'::date, 'worked_out'),
+    ('Jack', '2026-11-19'::date, 'no_workout'),
+    ('Audrey', '2026-11-19'::date, 'worked_out'),
+    ('Gray', '2026-11-19'::date, 'worked_out'),
+    ('Jan', '2026-11-20'::date, 'worked_out'),
+    ('Jack', '2026-11-20'::date, 'worked_out'),
+    ('Audrey', '2026-11-20'::date, 'no_workout'),
+    ('Gray', '2026-11-20'::date, 'worked_out'),
+    ('Jan', '2026-11-21'::date, 'worked_out'),
+    ('Jack', '2026-11-21'::date, 'worked_out'),
+    ('Audrey', '2026-11-21'::date, 'no_workout'),
+    ('Gray', '2026-11-21'::date, 'worked_out'),
+    ('Jan', '2026-11-22'::date, 'no_workout'),
+    ('Jack', '2026-11-22'::date, 'no_workout'),
+    ('Audrey', '2026-11-22'::date, 'worked_out'),
+    ('Gray', '2026-11-22'::date, 'worked_out'),
+    ('Jan', '2026-11-23'::date, 'worked_out'),
+    ('Jack', '2026-11-23'::date, 'worked_out'),
+    ('Audrey', '2026-11-23'::date, 'worked_out'),
+    ('Gray', '2026-11-23'::date, 'worked_out'),
+    ('Jan', '2026-11-24'::date, 'worked_out'),
+    ('Jack', '2026-11-24'::date, 'no_workout'),
+    ('Audrey', '2026-11-24'::date, 'no_workout'),
+    ('Gray', '2026-11-24'::date, 'worked_out'),
+    ('Jan', '2026-11-25'::date, 'worked_out'),
+    ('Jack', '2026-11-25'::date, 'no_workout'),
+    ('Audrey', '2026-11-25'::date, 'no_workout'),
+    ('Gray', '2026-11-25'::date, 'worked_out'),
+    ('Jan', '2026-11-26'::date, 'worked_out'),
+    ('Jack', '2026-11-26'::date, 'no_workout'),
+    ('Audrey', '2026-11-26'::date, 'no_workout'),
+    ('Gray', '2026-11-26'::date, 'worked_out'),
+    ('Jan', '2026-11-27'::date, 'worked_out'),
+    ('Jack', '2026-11-27'::date, 'worked_out'),
+    ('Audrey', '2026-11-27'::date, 'worked_out'),
+    ('Gray', '2026-11-27'::date, 'worked_out'),
+    ('Jan', '2026-11-28'::date, 'worked_out'),
+    ('Jack', '2026-11-28'::date, 'no_workout'),
+    ('Audrey', '2026-11-28'::date, 'no_workout'),
+    ('Gray', '2026-11-28'::date, 'worked_out'),
+    ('Jan', '2026-11-29'::date, 'worked_out'),
+    ('Jack', '2026-11-29'::date, 'worked_out'),
+    ('Audrey', '2026-11-29'::date, 'no_workout'),
+    ('Gray', '2026-11-29'::date, 'worked_out'),
+    ('Jan', '2026-11-30'::date, 'worked_out'),
+    ('Jack', '2026-11-30'::date, 'no_workout'),
+    ('Audrey', '2026-11-30'::date, 'no_workout'),
+    ('Gray', '2026-11-30'::date, 'worked_out'),
+    ('Jan', '2026-12-01'::date, 'worked_out'),
+    ('Jack', '2026-12-01'::date, 'no_workout'),
+    ('Audrey', '2026-12-01'::date, 'no_workout'),
+    ('Gray', '2026-12-01'::date, 'worked_out'),
+    ('Jan', '2026-12-02'::date, 'worked_out'),
+    ('Jack', '2026-12-02'::date, 'worked_out'),
+    ('Audrey', '2026-12-02'::date, 'worked_out'),
+    ('Gray', '2026-12-02'::date, 'worked_out'),
+    ('Jan', '2026-12-03'::date, 'worked_out'),
+    ('Jack', '2026-12-03'::date, 'worked_out'),
+    ('Audrey', '2026-12-03'::date, 'worked_out'),
+    ('Gray', '2026-12-03'::date, 'worked_out'),
+    ('Jan', '2026-12-04'::date, 'worked_out'),
+    ('Jack', '2026-12-04'::date, 'no_workout'),
+    ('Audrey', '2026-12-04'::date, 'no_workout'),
+    ('Gray', '2026-12-04'::date, 'worked_out'),
+    ('Jan', '2026-12-05'::date, 'worked_out'),
+    ('Jack', '2026-12-05'::date, 'worked_out'),
+    ('Audrey', '2026-12-05'::date, 'worked_out'),
+    ('Gray', '2026-12-05'::date, 'worked_out'),
+    ('Jan', '2026-12-06'::date, 'worked_out'),
+    ('Jack', '2026-12-06'::date, 'worked_out'),
+    ('Audrey', '2026-12-06'::date, 'worked_out'),
+    ('Gray', '2026-12-06'::date, 'worked_out'),
+    ('Jan', '2026-12-07'::date, 'worked_out'),
+    ('Jack', '2026-12-07'::date, 'no_workout'),
+    ('Audrey', '2026-12-07'::date, 'no_workout'),
+    ('Gray', '2026-12-07'::date, 'worked_out'),
+    ('Jan', '2026-12-08'::date, 'worked_out'),
+    ('Jack', '2026-12-08'::date, 'worked_out'),
+    ('Audrey', '2026-12-08'::date, 'no_workout'),
+    ('Gray', '2026-12-08'::date, 'worked_out'),
+    ('Jan', '2026-12-09'::date, 'worked_out'),
+    ('Jack', '2026-12-09'::date, 'no_workout'),
+    ('Audrey', '2026-12-09'::date, 'worked_out'),
+    ('Gray', '2026-12-09'::date, 'worked_out'),
+    ('Jan', '2026-12-10'::date, 'worked_out'),
+    ('Jack', '2026-12-10'::date, 'no_workout'),
+    ('Audrey', '2026-12-10'::date, 'no_workout'),
+    ('Gray', '2026-12-10'::date, 'worked_out'),
+    ('Jan', '2026-12-11'::date, 'worked_out'),
+    ('Jack', '2026-12-11'::date, 'no_workout'),
+    ('Audrey', '2026-12-11'::date, 'no_workout'),
+    ('Gray', '2026-12-11'::date, 'worked_out'),
+    ('Jan', '2026-12-12'::date, 'worked_out'),
+    ('Jack', '2026-12-12'::date, 'worked_out'),
+    ('Audrey', '2026-12-12'::date, 'worked_out'),
+    ('Gray', '2026-12-12'::date, 'worked_out'),
+    ('Jan', '2026-12-13'::date, 'worked_out'),
+    ('Jack', '2026-12-13'::date, 'no_workout'),
+    ('Audrey', '2026-12-13'::date, 'no_workout'),
+    ('Gray', '2026-12-13'::date, 'worked_out'),
+    ('Jan', '2026-12-14'::date, 'worked_out'),
+    ('Jack', '2026-12-14'::date, 'no_workout'),
+    ('Audrey', '2026-12-14'::date, 'no_workout'),
+    ('Gray', '2026-12-14'::date, 'worked_out'),
+    ('Jan', '2026-12-15'::date, 'worked_out'),
+    ('Jack', '2026-12-15'::date, 'no_workout'),
+    ('Audrey', '2026-12-15'::date, 'no_workout'),
+    ('Gray', '2026-12-15'::date, 'worked_out'),
+    ('Jan', '2026-12-16'::date, 'worked_out'),
+    ('Jack', '2026-12-16'::date, 'no_workout'),
+    ('Audrey', '2026-12-16'::date, 'no_workout'),
+    ('Gray', '2026-12-16'::date, 'worked_out'),
+    ('Jan', '2026-12-17'::date, 'worked_out'),
+    ('Jack', '2026-12-17'::date, 'worked_out'),
+    ('Audrey', '2026-12-17'::date, 'worked_out'),
+    ('Gray', '2026-12-17'::date, 'worked_out'),
+    ('Jan', '2026-12-18'::date, 'worked_out'),
+    ('Jack', '2026-12-18'::date, 'no_workout'),
+    ('Audrey', '2026-12-18'::date, 'no_workout'),
+    ('Gray', '2026-12-18'::date, 'worked_out'),
+    ('Jan', '2026-12-19'::date, 'worked_out'),
+    ('Jack', '2026-12-19'::date, 'no_workout'),
+    ('Audrey', '2026-12-19'::date, 'no_workout'),
+    ('Gray', '2026-12-19'::date, 'worked_out'),
+    ('Jan', '2026-12-20'::date, 'worked_out'),
+    ('Jack', '2026-12-20'::date, 'no_workout'),
+    ('Audrey', '2026-12-20'::date, 'no_workout'),
+    ('Gray', '2026-12-20'::date, 'worked_out'),
+    ('Jan', '2026-12-21'::date, 'worked_out'),
+    ('Jack', '2026-12-21'::date, 'no_workout'),
+    ('Audrey', '2026-12-21'::date, 'no_workout'),
+    ('Gray', '2026-12-21'::date, 'worked_out'),
+    ('Jan', '2026-12-22'::date, 'worked_out'),
+    ('Jack', '2026-12-22'::date, 'no_workout'),
+    ('Audrey', '2026-12-22'::date, 'no_workout'),
+    ('Gray', '2026-12-22'::date, 'worked_out'),
+    ('Jan', '2026-12-23'::date, 'worked_out'),
+    ('Jack', '2026-12-23'::date, 'no_workout'),
+    ('Audrey', '2026-12-23'::date, 'no_workout'),
+    ('Gray', '2026-12-23'::date, 'worked_out'),
+    ('Jan', '2026-12-24'::date, 'worked_out'),
+    ('Jack', '2026-12-24'::date, 'no_workout'),
+    ('Audrey', '2026-12-24'::date, 'no_workout'),
+    ('Gray', '2026-12-24'::date, 'worked_out'),
+    ('Jan', '2026-12-25'::date, 'worked_out'),
+    ('Jack', '2026-12-25'::date, 'no_workout'),
+    ('Audrey', '2026-12-25'::date, 'no_workout'),
+    ('Gray', '2026-12-25'::date, 'worked_out'),
+    ('Jan', '2026-12-26'::date, 'worked_out'),
+    ('Jack', '2026-12-26'::date, 'no_workout'),
+    ('Audrey', '2026-12-26'::date, 'no_workout'),
+    ('Gray', '2026-12-26'::date, 'worked_out'),
+    ('Jan', '2026-12-27'::date, 'worked_out'),
+    ('Jack', '2026-12-27'::date, 'worked_out'),
+    ('Audrey', '2026-12-27'::date, 'no_workout'),
+    ('Gray', '2026-12-27'::date, 'worked_out'),
+    ('Jan', '2026-12-28'::date, 'worked_out'),
+    ('Jack', '2026-12-28'::date, 'worked_out'),
+    ('Audrey', '2026-12-28'::date, 'worked_out'),
+    ('Gray', '2026-12-28'::date, 'worked_out'),
+    ('Jan', '2026-12-29'::date, 'worked_out'),
+    ('Jack', '2026-12-29'::date, 'no_workout'),
+    ('Audrey', '2026-12-29'::date, 'no_workout'),
+    ('Gray', '2026-12-29'::date, 'worked_out'),
+    ('Jan', '2026-12-30'::date, 'worked_out'),
+    ('Jack', '2026-12-30'::date, 'worked_out'),
+    ('Audrey', '2026-12-30'::date, 'worked_out'),
+    ('Gray', '2026-12-30'::date, 'worked_out')
 )
-insert into public.day_logs (member_id, log_date, status, updated_at)
-select m.id, d.log_date, d.status, now()
+insert into public.day_logs (member_id, log_date, status, logged_same_day, updated_at)
+select
+  m.id,
+  d.log_date,
+  d.status,
+  false,
+  now()
 from sheet_data d
-join public.members m on m.name = d.member_name
+join public.members m
+  on (
+    m.name = d.member_name
+    or (d.member_name = 'Jan' and m.name = 'Jannah')
+  )
 on conflict (member_id, log_date)
 do update set
   status = excluded.status,
+  logged_same_day = excluded.logged_same_day,
   updated_at = now();
+
+-- 2. Set Jan 1 - Feb 1, 2026 pause so pre-Feb-2 days do not depress % or streaks
+delete from public.member_pauses mp
+using public.members m
+where mp.member_id = m.id
+  and m.name in ('Jan', 'Jannah', 'Gray', 'Audrey', 'Jack')
+  and mp.year = 2026;
+
+insert into public.member_pauses (member_id, year, start_date, end_date)
+select m.id, 2026, date '2026-01-01', date '2026-02-01'
+from public.members m
+where m.name in ('Jan', 'Jannah', 'Gray', 'Audrey', 'Jack');
+
+-- 3. Set 2026 goals (effective Jan 1, 2026) and clear any 2026 goal for Jack
+delete from public.goal_changes gc
+using public.members m
+where gc.member_id = m.id
+  and m.name in ('Jan', 'Jannah', 'Gray', 'Audrey', 'Jack')
+  and gc.year = 2026;
+
+delete from public.member_goals mg
+using public.members m
+where mg.member_id = m.id
+  and m.name in ('Jan', 'Jannah', 'Gray', 'Audrey', 'Jack')
+  and mg.year = 2026;
+
+with sheet_goals (member_name, goal_type, goal_value) as (
+  values
+    ('Jan', 'percent', 70),
+    ('Gray', 'percent', 75),
+    ('Audrey', 'percent', 40)
+)
+insert into public.member_goals (member_id, year, goal_type, goal_value, set_at)
+select
+  m.id,
+  2026,
+  g.goal_type,
+  g.goal_value,
+  ('2026-01-01 12:00:00'::timestamp at time zone coalesce(nullif(m.time_zone, 'UTC'), 'America/Phoenix'))
+from sheet_goals g
+join public.members m
+  on (
+    m.name = g.member_name
+    or (g.member_name = 'Jan' and m.name = 'Jannah')
+  );
+
+with sheet_goals (member_name, goal_type, goal_value) as (
+  values
+    ('Jan', 'percent', 70),
+    ('Gray', 'percent', 75),
+    ('Audrey', 'percent', 40)
+)
+insert into public.goal_changes (
+  member_id,
+  year,
+  old_goal_type,
+  old_goal_value,
+  new_goal_type,
+  new_goal_value,
+  effective_date,
+  changed_at
+)
+select
+  m.id,
+  2026,
+  null,
+  null,
+  g.goal_type,
+  g.goal_value,
+  date '2026-01-01',
+  ('2026-01-01 12:00:00'::timestamp at time zone coalesce(nullif(m.time_zone, 'UTC'), 'America/Phoenix'))
+from sheet_goals g
+join public.members m
+  on (
+    m.name = g.member_name
+    or (g.member_name = 'Jan' and m.name = 'Jannah')
+  );
+
+commit;
+
+-- Quick summary check after import
+select
+  m.name,
+  count(*) filter (where d.status = 'worked_out') as worked_out_days,
+  count(*) filter (where d.status = 'no_workout') as no_workout_days,
+  count(*) filter (where d.log_date = date '2026-12-31') as dec31_rows,
+  max(mg.goal_value) as goal_percent
+from public.members m
+left join public.day_logs d
+  on d.member_id = m.id
+  and d.log_date between date '2026-01-01' and date '2026-12-31'
+left join public.member_goals mg
+  on mg.member_id = m.id
+  and mg.year = 2026
+where m.name in ('Jan', 'Jannah', 'Gray', 'Audrey', 'Jack', 'Jackie', 'Jeannie', 'Joie')
+group by m.name
+order by m.name;

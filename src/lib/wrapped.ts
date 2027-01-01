@@ -13,7 +13,6 @@ import { computeWorkoutsTarget, describeGoal } from './goals';
 import {
   collapseGoalHistoryWithin24h,
   computeMemberStatusHistory,
-  type DailyGapEntry,
 } from './goalStatus';
 export { collapseGoalHistoryWithin24h };
 import { computeMemberYearAccounting } from './pauses';
@@ -253,43 +252,6 @@ function stdDevPopulation(values: number[]): number {
   const variance =
     values.reduce((sum, v) => sum + (v - mean) * (v - mean), 0) / values.length;
   return Math.sqrt(variance);
-}
-
-function computeLongestOnTrackRunFromGaps(
-  gaps: ReadonlyArray<DailyGapEntry>,
-  year: number
-): number {
-  if (gaps.length === 0) return 0;
-  const D = daysInYear(year);
-  let state: 'on_track' | 'behind' | null = null;
-  let currentRun = 0;
-  let maxRun = 0;
-
-  for (const entry of gaps) {
-    const den = entry.goal.type === 'days' ? D : 100;
-    const surplus = entry.workouts * den - entry.goal.value * entry.counted;
-
-    if (state === null) {
-      state = surplus < -2 * den ? 'behind' : 'on_track';
-      currentRun = state === 'on_track' ? 1 : 0;
-    } else if (state === 'on_track') {
-      if (surplus < -2 * den) {
-        state = 'behind';
-        currentRun = 0;
-      } else {
-        currentRun += 1;
-      }
-    } else {
-      if (surplus >= 0) {
-        state = 'on_track';
-        currentRun = 1;
-      }
-    }
-    if (currentRun > maxRun) {
-      maxRun = currentRun;
-    }
-  }
-  return maxRun;
 }
 
 export interface ComebackEvent {
@@ -548,9 +510,7 @@ function computeMemberGoalSummary({
     memberPauses: [...memberPauses],
   });
 
-  const longestOnTrackRun = history
-    ? computeLongestOnTrackRunFromGaps(history.gaps, year)
-    : 0;
+  const longestOnTrackRun = history ? history.longestOnTrackRun : 0;
 
   const D = daysInYear(year);
   const finalGoalPct =
