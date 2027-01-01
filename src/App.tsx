@@ -65,6 +65,7 @@ import {
   getStoredDemoMode,
   getStoredInstallHintDismissed,
   getStoredMemberId,
+  getStoredNewYearsEligible,
   getStoredPasscode,
   getStoredTheme,
   getUnfeasibleGoalDismissal,
@@ -83,6 +84,7 @@ import {
   setStoredDemoMode,
   setStoredInstallHintDismissed,
   setStoredMemberId,
+  setStoredNewYearsEligible,
   setUnfeasibleGoalDismissal,
   setWrappedAutoOpened,
   setWrappedDismissedFromToday,
@@ -301,6 +303,12 @@ export function App() {
   const [prevYear, setPrevYear] = useState(currentYear);
 
   const monthDay = currentDate.slice(5, 10);
+  const newYearsThemeYear =
+    monthDay === '12-31'
+      ? currentYear + 1
+      : monthDay === '01-01'
+      ? currentYear
+      : null;
   const signedInEndingOrPrevYearWorkouts = !effectiveMemberId || !hasLoadedInitial
     ? 0
     : monthDay === '12-31'
@@ -312,10 +320,32 @@ export function App() {
         (l) => l.memberId === effectiveMemberId && l.status === 'worked_out'
       ).length
     : 0;
+  const liveNewYearsEligible = signedInEndingOrPrevYearWorkouts >= NEW_YEARS_MIN_WORKOUTS;
+  const cachedNewYearsEligible =
+    effectiveMemberId && newYearsThemeYear !== null
+      ? getStoredNewYearsEligible(effectiveMemberId, newYearsThemeYear, isDemo)
+      : null;
   const allowNewYearsOverride =
     Boolean(effectiveMemberId) &&
-    hasLoadedInitial &&
-    signedInEndingOrPrevYearWorkouts >= NEW_YEARS_MIN_WORKOUTS;
+    (hasLoadedInitial ? liveNewYearsEligible : (cachedNewYearsEligible ?? true));
+
+  useEffect(() => {
+    if (!hasLoadedInitial || !effectiveMemberId || newYearsThemeYear === null) {
+      return;
+    }
+    setStoredNewYearsEligible(
+      effectiveMemberId,
+      newYearsThemeYear,
+      liveNewYearsEligible,
+      isDemo
+    );
+  }, [
+    hasLoadedInitial,
+    effectiveMemberId,
+    newYearsThemeYear,
+    liveNewYearsEligible,
+    isDemo,
+  ]);
 
   const currentClockDate = toLocalDate(currentDate);
   const signedInMemberForTheme =

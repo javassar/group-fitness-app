@@ -616,6 +616,7 @@ export function applyTheme(theme: ThemeId): void {
   const option = getThemeOption(theme);
   document.documentElement.dataset.theme = option.id;
   document.documentElement.style.colorScheme = option.colorScheme;
+  document.documentElement.style.backgroundColor = option.metaThemeColor;
 
   if (option.id === 'christmas' && CHRISTMAS_TRANSPARENT_HEADER) {
     document.documentElement.dataset.christmasHeader = 'transparent';
@@ -640,6 +641,20 @@ export function applyTheme(theme: ThemeId): void {
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
+    const prevContent =
+      typeof metaTheme.getAttribute === 'function'
+        ? metaTheme.getAttribute('content')
+        : null;
     metaTheme.setAttribute('content', option.metaThemeColor);
+    if (
+      prevContent !== option.metaThemeColor &&
+      typeof document.createElement === 'function' &&
+      typeof metaTheme.replaceWith === 'function'
+    ) {
+      const freshMeta = document.createElement('meta');
+      freshMeta.name = 'theme-color';
+      freshMeta.content = option.metaThemeColor;
+      metaTheme.replaceWith(freshMeta);
+    }
   }
 }

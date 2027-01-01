@@ -6,11 +6,13 @@ import {
   getEarlyGoalConfirmed,
   getGoalSetupSkipped,
   getNoGoalTodayBannerDismissed,
+  getStoredNewYearsEligible,
   getUnfeasibleGoalDismissal,
   isUnfeasibleGoalDismissedOnDate,
   setEarlyGoalConfirmed,
   setGoalSetupSkipped,
   setNoGoalTodayBannerDismissed,
+  setStoredNewYearsEligible,
   setUnfeasibleGoalDismissal,
 } from './storage';
 
@@ -106,5 +108,18 @@ describe('unfeasible goal alert dismissal persistence', () => {
     expect(getNoGoalTodayBannerDismissed('m1', 2026, false)).toBe(true);
     clearNoGoalTodayBannerDismissed('m1', 2026, false);
     expect(getNoGoalTodayBannerDismissed('m1', 2026, false)).toBe(false);
+  });
+
+  it('caches New Year theme eligibility per member, occurrence year, and demo scope', () => {
+    expect(getStoredNewYearsEligible('m1', 2027, false)).toBeNull();
+
+    setStoredNewYearsEligible('m1', 2027, true, false);
+    expect(getStoredNewYearsEligible('m1', 2027, false)).toBe(true);
+    expect(getStoredNewYearsEligible('m2', 2027, false)).toBeNull();
+    expect(getStoredNewYearsEligible('m1', 2028, false)).toBeNull();
+    expect(getStoredNewYearsEligible('m1', 2027, true)).toBeNull();
+
+    setStoredNewYearsEligible('m1', 2027, false, false);
+    expect(getStoredNewYearsEligible('m1', 2027, false)).toBe(false);
   });
 });

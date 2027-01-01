@@ -28,6 +28,7 @@ const KEY_GOAL_SKIPPED_PREFIX = 'gfa.goalSetupSkipped';
 const KEY_NO_GOAL_TODAY_DISMISSED_PREFIX = 'gfa.noGoalTodayDismissed';
 const KEY_WRAPPED_DISMISSED_PREFIX = 'gfa.wrappedDismissedToday';
 const KEY_WRAPPED_SEEN_PREFIX = 'gfa.wrappedAutoOpened';
+const KEY_NEW_YEARS_ELIGIBLE_PREFIX = 'gfa.newYearsEligible';
 
 export type UnfeasibleDismissal =
   | { mode: 'year' }
@@ -551,6 +552,35 @@ export function setWrappedAutoOpened(
   isDemo = false
 ): void {
   setScopedFlag(KEY_WRAPPED_SEEN_PREFIX, memberId, wrappedYear, isDemo);
+}
+
+export function getStoredNewYearsEligible(
+  memberId: string,
+  newYearsYear: number,
+  isDemo = false
+): boolean | null {
+  try {
+    const val = localStorage.getItem(
+      wrappedScopedKey(KEY_NEW_YEARS_ELIGIBLE_PREFIX, memberId, newYearsYear, isDemo)
+    );
+    if (val === '1') return true;
+    if (val === '0') return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredNewYearsEligible(
+  memberId: string,
+  newYearsYear: number,
+  eligible: boolean,
+  isDemo = false
+): void {
+  setStorageValue(
+    wrappedScopedKey(KEY_NEW_YEARS_ELIGIBLE_PREFIX, memberId, newYearsYear, isDemo),
+    eligible ? '1' : '0'
+  );
 }
 
 export function isWrappedPreviewQueryParam(

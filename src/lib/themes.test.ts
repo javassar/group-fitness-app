@@ -579,4 +579,39 @@ describe('theme storage and DOM application', () => {
       resolveEffectiveTheme(new Date(2026, 11, 21), { signedInMember: { id: 'u7', name: 'Joie' } })
     ).toBe('paper');
   });
+
+  it('replaces meta theme-color node and syncs root backgroundColor when theme-color changes', () => {
+    let activeContent = '#DAE2F5';
+    const replaceWith = vi.fn((node: { name: string; content: string }) => {
+      activeContent = node.content;
+    });
+    const rootStyle: Record<string, string> = { colorScheme: '' };
+
+    vi.stubGlobal('document', {
+      documentElement: {
+        dataset: {},
+        style: rootStyle,
+      },
+      querySelector: (selector: string) =>
+        selector === 'meta[name="theme-color"]'
+          ? {
+              getAttribute: (name: string) => (name === 'content' ? activeContent : null),
+              setAttribute: (name: string, value: string) => {
+                if (name === 'content') activeContent = value;
+              },
+              replaceWith,
+            }
+          : null,
+      createElement: () => ({ name: '', content: '' }),
+    });
+
+    applyTheme('newyears');
+    expect(rootStyle.backgroundColor).toBe('#0B0B0E');
+    expect(activeContent).toBe('#0B0B0E');
+    expect(replaceWith).toHaveBeenCalledTimes(1);
+
+    // Re-applying the same theme-color does not unnecessarily recreate the meta tag.
+    applyTheme('newyears');
+    expect(replaceWith).toHaveBeenCalledTimes(1);
+  });
 });

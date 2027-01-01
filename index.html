@@ -66,7 +66,25 @@
             }
             if ((m === 12 && d === 31) || (m === 1 && d === 1)) {
               var nyYear = m === 12 ? y + 1 : y;
-              return { key: nyYear + '-newyears', theme: 'newyears' };
+              var nyKey = nyYear + '-newyears';
+              var demoActive = localStorage.getItem('gfa.demoMode') === '1';
+              var activeMemberId = demoActive
+                ? localStorage.getItem('gfa.demoMemberId')
+                : localStorage.getItem('gfa.memberId');
+              var cachedEligible = activeMemberId
+                ? localStorage.getItem(
+                    'gfa.newYearsEligible.' +
+                      (demoActive ? 'demo' : 'live') +
+                      '.' +
+                      nyYear +
+                      '.' +
+                      activeMemberId
+                  )
+                : null;
+              if (cachedEligible !== '0') {
+                return { key: nyKey, theme: 'newyears' };
+              }
+              return null;
             }
             return null;
           }
@@ -97,6 +115,7 @@
               : storedTheme;
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = lightThemes[theme] ? 'light' : 'dark';
+          document.documentElement.style.backgroundColor = metaColors[theme];
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) {
             meta.setAttribute('content', metaColors[theme]);
