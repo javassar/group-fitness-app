@@ -1378,6 +1378,9 @@ export function WrappedModal({
   const showStickRow =
     initialNextGoal !== null && goalsEqual(existingNextGoal, initialNextGoal);
 
+  const isCustomSelected =
+    existingNextGoal !== null && !existingMatchesPreset && !showStickRow;
+
   const footerHidesNext = activeSlide === 'cover';
   const stageKey =
     activeSlide === 'personality'
@@ -1805,9 +1808,7 @@ export function WrappedModal({
                   <button
                     type="button"
                     className={`wrapped-goal-option is-open ${
-                      existingNextGoal && !existingMatchesPreset && !showStickRow
-                        ? 'is-selected'
-                        : ''
+                      isCustomSelected ? 'is-selected' : ''
                     }`}
                     disabled={isSavingGoal}
                     onClick={() => {
@@ -1821,22 +1822,20 @@ export function WrappedModal({
                     <div className="wrapped-goal-option-main">
                       <span className="wrapped-goal-option-title">Custom</span>
                       <span className="wrapped-goal-option-sub">
-                        {existingNextGoal && !existingMatchesPreset
+                        {isCustomSelected && existingNextGoal
                           ? `Current: ${describeGoal(existingNextGoal, nextYear)}`
                           : 'Enter your own % or workout days'}
                       </span>
                     </div>
                     <span
                       className={
-                        existingNextGoal && !existingMatchesPreset
+                        isCustomSelected
                           ? 'wrapped-goal-option-pill is-active'
                           : 'wrapped-goal-custom-action'
                       }
                     >
                       <span>Edit</span>
-                      {!(existingNextGoal && !existingMatchesPreset) && (
-                        <ChevronRightIcon size={14} />
-                      )}
+                      {!isCustomSelected && <ChevronRightIcon size={14} />}
                     </span>
                   </button>
 
