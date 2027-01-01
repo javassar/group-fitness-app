@@ -10,7 +10,7 @@ import type {
 } from '../data/types';
 import { formatDateShort, getBacklogMinDate, getDateRangeDescending } from '../lib/dates';
 import { computeWorkoutLogCelebration } from '../lib/goals';
-import { computeMemberPauseSummary, getUnloggedPastDates } from '../lib/pauses';
+import { computeMemberPauseSummary, getHistoryUnloggedDates } from '../lib/pauses';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
 import { useWorkoutCelebration } from '../lib/useWorkoutCelebration';
 import { ArrowLeftIcon, CheckIcon } from '../components/Icons';
@@ -89,15 +89,17 @@ export function HistoryScreen({
   // All dates from today back to minDate (Jan 1, or up to 7 days into Dec during Jan 1-7), newest first
   const allDates = getDateRangeDescending(minDate, todayDate);
 
-  // Filter dates if "Only unlogged days" is active (same rule as Today's unlogged banner: through yesterday, excluding paused days)
+  // Filter dates if "Only unlogged days" is active (covers editable backlog through yesterday, excluding paused days)
   const displayedDates = onlyUnlogged
-    ? getUnloggedPastDates(
-        currentYear,
-        todayDate,
-        logs.map((l) => l.date),
-        viewingMember.id,
-        memberPauses ?? []
-      )
+    ? getHistoryUnloggedDates({
+        year: currentYear,
+        memberToday: todayDate,
+        minDate,
+        loggedDates: logs.map((l) => l.date),
+        memberId: viewingMember.id,
+        memberPauses,
+        prevYearPauses,
+      })
     : allDates;
 
   const handleRowClick = (date: string) => {

@@ -1,5 +1,11 @@
 import type { DayStatus, MemberPause } from '../data/types';
-import { dayOfYear, daysInYear, getUnloggedDates, getYesterday } from './dates';
+import {
+  dayOfYear,
+  daysInYear,
+  getDateRangeDescending,
+  getUnloggedDates,
+  getYesterday,
+} from './dates';
 
 export interface MemberPauseSummary {
   isPaused: boolean;
@@ -216,4 +222,58 @@ export function getUnloggedPastDates(
   );
   const pausedSet = new Set(pauseSummary.pausedDates);
   return rawUnlogged.filter((d) => !pausedSet.has(d));
+}
+
+/**
+ * Returns editable unlogged past dates for History's "Only unlogged" filter
+ * (`minDate` through yesterday, including Jan 1-7 prior-year grace days),
+ * excluding any date that already has a log or is paused in either year.
+ */
+export function getHistoryUnloggedDates({
+  year,
+  memberToday,
+  minDate,
+  loggedDates,
+  memberId,
+  memberPauses = [],
+  prevYearPauses = [],
+}: {
+  year: number;
+  memberToday: string;
+  minDate: string;
+  loggedDates: Iterable<string>;
+  memberId: string;
+  memberPauses?: MemberPause[];
+  prevYearPauses?: MemberPause[];
+}): string[] {
+  const yesterday = getYesterday(memberToday);
+  if (minDate > yesterday) {
+    return [];
+  }
+
+  const loggedSet = loggedDates instanceof Set ? loggedDates : new Set(loggedDates);
+  const pauseSummary = computeMemberPauseSummary(
+    memberId,
+    memberPauses,
+    year,
+    memberToday
+  );
+  const pausedSet = new Set(pauseSummary.pausedDates);
+
+  const prevYearEnd = `${year - 1}-12-31`;
+  if (minDate <= prevYearEnd && prevYearPauses.length > 0) {
+    const prevSummary = computeMemberPauseSummary(
+      memberId,
+      prevYearPauses,
+      year - 1,
+      prevYearEnd
+    );
+    for (const d of prevSummary.pausedDates) {
+      pausedSet.add(d);
+    }
+  }
+
+  return getDateRangeDescending(minDate, yesterday).filter(
+    (d) => !loggedSet.has(d) && !pausedSet.has(d)
+  );
 }

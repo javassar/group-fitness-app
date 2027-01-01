@@ -22,6 +22,10 @@ describe('isDemoQueryParam', () => {
 });
 
 describe('MockDataClient public demo mode', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('uses fictional placeholder names instead of real group names when useFictionalNames is true', async () => {
     const client = new MockDataClient('test', { useFictionalNames: true });
     const members = await client.listMembers();
@@ -34,19 +38,27 @@ describe('MockDataClient public demo mode', () => {
     const defaultMember = members.find((m) => m.id === DEMO_DEFAULT_MEMBER_ID);
     expect(defaultMember?.name).toBe('Taylor');
 
-    const currentYear = parseInt(todayLocal().slice(0, 4), 10);
-    const changes = await client.getGoalChanges(currentYear);
+    const changes = await client.getGoalChanges(2026);
     expect(changes.some((c) => c.memberName === 'Taylor')).toBe(true);
     expect(changes.some((c) => c.memberName === 'Jackie')).toBe(false);
   });
 
-  it('seeds a goal for the pre-selected default demo member so Demo Mode lands on Today', async () => {
-    const client = new MockDataClient('test', { useFictionalNames: true });
-    const currentYear = parseInt(todayLocal().slice(0, 4), 10);
-    const goals = await client.getGoals(currentYear);
-    const defaultGoal = goals.find((g) => g.memberId === DEMO_DEFAULT_MEMBER_ID);
+  it('seeds a goal for the pre-selected default demo member in 2026 and leaves 2027 open for post-Wrapped setup', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'));
 
-    expect(defaultGoal).toBeDefined();
+    const client2026 = new MockDataClient('test', { useFictionalNames: true });
+    const goals2026 = await client2026.getGoals(parseInt(todayLocal().slice(0, 4), 10));
+    expect(goals2026.find((g) => g.memberId === DEMO_DEFAULT_MEMBER_ID)).toBeDefined();
+
+    vi.setSystemTime(new Date('2027-01-01T12:00:00Z'));
+    const client2027 = new MockDataClient('test', { useFictionalNames: true });
+    const goals2027 = await client2027.getGoals(2027);
+    expect(goals2027.find((g) => g.memberId === DEMO_DEFAULT_MEMBER_ID)).toBeUndefined();
+    expect(goals2027.find((g) => g.memberId === 'm-audrey')).toBeDefined();
+    // Morgan (m-jeannie) keeps her 222 workouts from 2026 in 2027 demo mode too.
+    const stats2026 = await client2027.getGroupStats(2026);
+    expect(stats2026.find((s) => s.memberId === 'm-jeannie')?.workedOutBeforeToday).toBe(222);
   });
 
   it('parses demoPreset query parameter safely', () => {

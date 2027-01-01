@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MockDataClient } from '../data/mockClient';
 import { todayLocal } from './dates';
 import { computeMemberPauseSummary } from './pauses';
@@ -165,7 +165,14 @@ describe('describeWeekDots', () => {
 });
 
 describe('MockDataClient rolling 7-day dots variety', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('provides full, empty, partial, and paused patterns in the rolling 7-day window', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-07-15T12:00:00Z'));
+
     const client = new MockDataClient('test');
     const year = parseInt(todayLocal().slice(0, 4), 10);
     const [rows, workedOutDates, pauses] = await Promise.all([

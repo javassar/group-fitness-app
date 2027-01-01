@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MockDataClient } from '../data/mockClient';
 import type { MemberPause } from '../data/types';
-import { computeMemberPauseSummary, enumerateDateRange } from './pauses';
+import {
+  computeMemberPauseSummary,
+  enumerateDateRange,
+  getHistoryUnloggedDates,
+} from './pauses';
 
 describe('enumerateDateRange', () => {
   it('enumerates dates across month boundaries', () => {
@@ -191,5 +195,37 @@ describe('MockDataClient retrospective pause editing and deletion', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('getHistoryUnloggedDates', () => {
+  it('includes unlogged Dec 25-31 grace days during Jan 1-7 while excluding logged and paused dates', () => {
+    const result = getHistoryUnloggedDates({
+      year: 2027,
+      memberToday: '2027-01-03',
+      minDate: '2026-12-27',
+      loggedDates: ['2026-12-28', '2026-12-30', '2027-01-01'],
+      memberId: 'm1',
+      memberPauses: [
+        { memberId: 'm1', year: 2027, startDate: '2027-01-02', endDate: '2027-01-02' },
+      ],
+      prevYearPauses: [
+        { memberId: 'm1', year: 2026, startDate: '2026-12-29', endDate: '2026-12-29' },
+      ],
+    });
+
+    expect(result).toEqual(['2026-12-31', '2026-12-27']);
+  });
+
+  it('on Jan 1 shows unlogged prior-year grace days and excludes Jan 1 itself', () => {
+    const result = getHistoryUnloggedDates({
+      year: 2027,
+      memberToday: '2027-01-01',
+      minDate: '2026-12-25',
+      loggedDates: ['2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'],
+      memberId: 'm1',
+    });
+
+    expect(result).toEqual(['2026-12-31', '2026-12-30']);
   });
 });

@@ -615,32 +615,44 @@ export class MockDataClient implements DataClient {
         continue;
       }
       if (member.id === 'm-jeannie') {
-        // Seed 222 workout days before November 2, 2026 (or proportional workouts in later years)
-        const jeannieEndDate = currentYear === 2026 ? '2026-11-01' : today;
-        const jeannieDays = getDateRangeDescending(yearStart, jeannieEndDate).reverse();
-        const restCount =
-          currentYear === 2026 ? 83 : Math.floor(jeannieDays.length * 0.27);
-        const restIndices = new Set<number>();
-        if (restCount > 0 && jeannieDays.length > 0) {
-          for (let k = 0; k < restCount; k++) {
-            const idx = Math.min(
-              Math.round((k + 0.5) * (jeannieDays.length / restCount)),
-              jeannieDays.length - 1
-            );
-            restIndices.add(idx);
+        // Always keep Jeannie's exact 222-workout 2026 history (Jan 1 - Nov 1),
+        // and seed proportional workouts in currentYear when currentYear > 2026.
+        const seedJeannieSpan = (spanStart: string, spanEnd: string, restTarget: number) => {
+          const spanDays = getDateRangeDescending(spanStart, spanEnd).reverse();
+          const restIndices = new Set<number>();
+          if (restTarget > 0 && spanDays.length > 0) {
+            for (let k = 0; k < restTarget; k++) {
+              const idx = Math.min(
+                Math.round((k + 0.5) * (spanDays.length / restTarget)),
+                spanDays.length - 1
+              );
+              restIndices.add(idx);
+            }
           }
+          for (let i = 0; i < spanDays.length; i++) {
+            const date = spanDays[i];
+            const isRest = restIndices.has(i);
+            this.logs.set(`${member.id}:${date}`, {
+              date,
+              status: isRest ? 'no_workout' : 'worked_out',
+              note: null,
+            });
+            if (i % 5 < 2) {
+              this.sameDayLogKeys.add(`${member.id}:${date}`);
+            }
+          }
+        };
+
+        if (currentYear >= 2026) {
+          const end2026 =
+            currentYear === 2026 && today < '2026-11-01' ? today : '2026-11-01';
+          const count2026 = getDateRangeDescending('2026-01-01', end2026).length;
+          const rest2026 = end2026 === '2026-11-01' ? 83 : Math.floor(count2026 * 0.27);
+          seedJeannieSpan('2026-01-01', end2026, rest2026);
         }
-        for (let i = 0; i < jeannieDays.length; i++) {
-          const date = jeannieDays[i];
-          const isRest = restIndices.has(i);
-          this.logs.set(`${member.id}:${date}`, {
-            date,
-            status: isRest ? 'no_workout' : 'worked_out',
-            note: null,
-          });
-          if (i % 5 < 2) {
-            this.sameDayLogKeys.add(`${member.id}:${date}`);
-          }
+        if (currentYear > 2026) {
+          const curCount = getDateRangeDescending(yearStart, today).length;
+          seedJeannieSpan(yearStart, today, Math.floor(curCount * 0.27));
         }
         continue;
       }
@@ -767,7 +779,7 @@ export class MockDataClient implements DataClient {
       seedHistory('m-jackie', 2026, [
         { date: '2026-01-01', goal: { type: 'percent', value: 40 } },
         { date: '2026-05-01', goal: { type: 'percent', value: 55 } },
-        { date: '2026-09-01', goal: { type: 'percent', value: 45 } },
+        { date: '2026-09-01', goal: { type: 'percent', value: 50 } },
       ]);
       seedHistory('m-audrey', 2026, [
         { date: '2026-01-01', goal: { type: 'percent', value: 40 } },
@@ -850,13 +862,15 @@ export class MockDataClient implements DataClient {
           });
         }
       }
-      this.memberPauses.push({
-        id: 1,
-        memberId: 'm-audrey',
-        year: currentYear,
-        startDate: pausedDate,
-        endDate: pausedDate === today ? null : pausedDate,
-      });
+      if (pausedDate < today) {
+        this.memberPauses.push({
+          id: 1,
+          memberId: 'm-audrey',
+          year: currentYear,
+          startDate: pausedDate,
+          endDate: pausedDate,
+        });
+      }
     }
 
     this.seedPlannerData(today);
