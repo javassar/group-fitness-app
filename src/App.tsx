@@ -46,7 +46,7 @@ import {
 } from './lib/pauses';
 import { getPlannerFetchRange, resolvePlanForDate } from './lib/plans';
 import { isIOS, isStandalone } from './lib/platform';
-import { getExistingSubscription } from './lib/push';
+import { createPushSyncManager } from './lib/push';
 import {
   clearAllAuth,
   clearGoalSetupSkipped,
@@ -165,6 +165,11 @@ export function App() {
   const isDemo = isEnvMock || demoMode;
   const effectivePasscode = demoMode ? 'test' : passcode;
   const effectiveMemberId = demoMode ? demoMemberId : memberId;
+  const [pushSync] = useState(() => createPushSyncManager());
+
+  useEffect(() => {
+    pushSync.syncActiveMemberId(isDemo ? null : memberId);
+  }, [pushSync, isDemo, memberId]);
 
   // Active DataClient instance based on demo mode or the stored passcode
   const [client, setClient] = useState<DataClient>(() =>
@@ -529,6 +534,7 @@ export function App() {
         } else {
           clearStoredMemberId();
           setMemberId(null);
+          pushSync.detachOnMemberSwitch(client);
         }
         setIsLoading(false);
         return;
@@ -541,6 +547,9 @@ export function App() {
 
       // Check time zone sync for signed-in member (non-fatal if browser reports an unknown zone)
       const signedInMember = memberList.find((m) => m.id === effectiveMemberId);
+      if (!isDemo && signedInMember) {
+        void pushSync.bindMember(client, signedInMember.id);
+      }
       const localTz = deviceTimeZone();
       if (signedInMember && localTz && signedInMember.timeZone !== localTz) {
         try {
@@ -787,6 +796,7 @@ export function App() {
     historyViewingMemberId,
     handleAuthError,
     fetchLogsWithGraceWindow,
+    pushSync,
   ]);
 
   useEffect(() => {
@@ -842,21 +852,7 @@ export function App() {
     };
   }, [loadData, syncWithClock]);
 
-  const cleanupDevicePush = async (activeClient: DataClient) => {
-    try {
-      const sub = await getExistingSubscription();
-      if (!sub) return;
-      try {
-        await activeClient.removePushSubscription(sub.endpoint);
-      } finally {
-        await sub.unsubscribe().catch(() => undefined);
-      }
-    } catch {
-      // Continue even if unsubscribe fails
-    }
-  };
-
-  // Sign out / switch member
+  // Sign out / switch member (keep browser PushSubscription alive so picking the next member re-binds it)
   const handleNotYou = async () => {
     // Immediately clear stored member state so the UI switches to the Name Picker with zero lag
     if (demoMode) {
@@ -872,7 +868,7 @@ export function App() {
       return;
     }
 
-    await cleanupDevicePush(client);
+    await pushSync.detachOnMemberSwitch(client);
   };
 
   // Log out of the current group passcode completely and return to the Passcode screen
@@ -885,7 +881,7 @@ export function App() {
     setMemberId(null);
     setClient(createDataClient(''));
     if (hadSession) {
-      void cleanupDevicePush(prevClient);
+      void pushSync.cleanupOnGroupLogout(prevClient);
     }
   };
 
@@ -1284,6 +1280,9 @@ export function App() {
             } else {
               setStoredMemberId(selectedId);
               setMemberId(selectedId);
+              if (!isEnvMock) {
+                void pushSync.bindMember(client, selectedId);
+              }
             }
           }}
           onLogOutGroup={demoMode ? undefined : handleLogOutGroup}

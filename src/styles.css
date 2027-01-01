@@ -4192,6 +4192,12 @@ select {
   gap: 10px;
 }
 
+.settings-btn-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .settings-explanation {
   font-size: 0.9375rem;
   line-height: 1.45;

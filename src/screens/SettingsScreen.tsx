@@ -9,6 +9,7 @@ import {
   getExistingSubscription,
   sendTestNotification,
   subscribeToPush,
+  syncPushSubscriptionForMember,
 } from '../lib/push';
 import { getReminderUiState, type ReminderUiState } from '../lib/reminderState';
 import { RemindersCard } from '../components/RemindersCard';
@@ -102,13 +103,12 @@ export function SettingsScreen({
     setReminderState(state);
 
     // Silent upsert if permission granted and subscription exists
-    if (!isDemo && permission === 'granted' && sub) {
-      try {
-        const keys = extractSubscriptionKeys(sub);
-        await client.savePushSubscription(signedInMemberId, keys);
-      } catch {
-        // Silently ignore background sync failures
-      }
+    if (!isDemo) {
+      await syncPushSubscriptionForMember(client, signedInMemberId, {
+        isSupported: () => supported,
+        getPermission: () => permission,
+        existingSub: sub,
+      });
     }
 
     // Load pause settings
