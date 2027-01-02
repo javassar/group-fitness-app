@@ -29,6 +29,18 @@ import {
 import { isLastTwoWeeksOfYear } from '../lib/goals';
 import { addDays, getEffectiveRoutineStartDate, getPlannerWeekDates } from '../lib/plans';
 
+function nowLocalIsoTimestamp(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const mo = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const h = String(now.getHours()).padStart(2, '0');
+  const mi = String(now.getMinutes()).padStart(2, '0');
+  const s = String(now.getSeconds()).padStart(2, '0');
+  const ms = String(now.getMilliseconds()).padStart(3, '0');
+  return `${y}-${mo}-${d}T${h}:${mi}:${s}.${ms}000`;
+}
+
 // Simple deterministic Linear Congruential Generator (LCG) pseudo-random function.
 // Using a fixed seed guarantees identical fake data on every reload.
 function createDeterministicRandom(seed: number) {
@@ -68,6 +80,7 @@ export class MockDataClient implements DataClient {
   // Key format: `${memberId}:${date}`
   private logs: Map<string, DayLog> = new Map();
   private sameDayLogKeys: Set<string> = new Set();
+  private loggedLocalAtByKey: Map<string, string> = new Map();
   // Key format: `${memberId}:${year}`
   private memberGoals: Map<string, { goal: Goal; changeCount: number }> = new Map();
   private goalChanges: (GoalChange & { year: number })[] = [];
@@ -1062,6 +1075,9 @@ export class MockDataClient implements DataClient {
       } else {
         this.sameDayLogKeys.delete(key);
       }
+      this.loggedLocalAtByKey.set(key, nowLocalIsoTimestamp());
+    } else if (!this.loggedLocalAtByKey.has(key)) {
+      this.loggedLocalAtByKey.set(key, nowLocalIsoTimestamp());
     }
   }
 
@@ -1079,6 +1095,7 @@ export class MockDataClient implements DataClient {
     const key = `${memberId}:${date}`;
     this.logs.delete(key);
     this.sameDayLogKeys.delete(key);
+    this.loggedLocalAtByKey.delete(key);
   }
 
   private pausedDates: Map<string, string | null> = new Map();
@@ -1874,6 +1891,7 @@ export class MockDataClient implements DataClient {
           logDate: log.date,
           status: log.status,
           loggedSameDay: this.sameDayLogKeys.has(key),
+          loggedLocalAt: this.loggedLocalAtByKey.get(key) ?? null,
         });
       }
     }

@@ -11114,6 +11114,34 @@ select {
   animation: doodleGentlePop 1.4s ease-in-out infinite alternate;
 }
 
+.doodle-anim-caboose {
+  animation: doodleSurf 2.2s ease-in-out infinite alternate;
+}
+
+.doodle-anim-self-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: doodleGentlePop 1.5s ease-in-out infinite alternate;
+}
+
+.doodle-anim-flag-wave {
+  transform-origin: 126px 28px;
+  animation: doodleFlutter 0.45s ease-in-out infinite alternate;
+}
+
+.doodle-anim-rise-ray {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  animation: doodleRiseRay 2.2s ease-out infinite;
+}
+
+@keyframes doodleRiseRay {
+  0% { stroke-dashoffset: 16; opacity: 0; }
+  15% { opacity: 1; }
+  50%, 72% { stroke-dashoffset: 0; opacity: 1; }
+  92%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
 @keyframes doodleStreakRun {
   0% { transform: translateX(-28px); opacity: 0.4; }
   20%, 80% { opacity: 1; }
@@ -11906,6 +11934,29 @@ select {
 
 .wrapped-solo-count {
   font-weight: 600;
+  color: var(--text-muted);
+}
+
+.wrapped-bookends-section.has-top-gap {
+  margin-top: 14px;
+}
+
+.wrapped-bookend-row {
+  gap: 10px;
+}
+
+.wrapped-bookend-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.wrapped-bookend-tag {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-muted);
 }
 

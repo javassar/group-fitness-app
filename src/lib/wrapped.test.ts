@@ -636,7 +636,7 @@ describe('computeYearWrapped', () => {
       yearLogs: logs,
       memberGoals: [
         { memberId: 'm2', goal: { type: 'days', value: 45 }, changeCount: 0 },
-        { memberId: 'm3', goal: { type: 'days', value: 120 }, changeCount: 0 },
+        { memberId: 'm3', goal: { type: 'days', value: 250 }, changeCount: 0 },
       ],
       goalHistory: [
         {
@@ -649,7 +649,7 @@ describe('computeYearWrapped', () => {
         {
           memberId: 'm3',
           oldGoal: null,
-          newGoal: { type: 'days', value: 120 },
+          newGoal: { type: 'days', value: 250 },
           changedAt: '2026-01-01T00:00:00Z',
           effectiveDate: '2026-01-01',
         },
@@ -2410,5 +2410,399 @@ describe('computeYearWrapped', () => {
       referenceDate: '2026-12-31',
     });
     expect(wrapped98!.recommendation.options.map((o) => o.percent)).toEqual([98, 100]);
+  });
+
+  it('awards Line Leader and Night Owl in 2027+ using local timestamps, rest days, grace window, and anti-backlogging', () => {
+    const members: Member[] = [
+      { id: 'champ', name: 'Champ', timeZone: 'America/Phoenix' },
+      { id: 'early', name: 'Early', timeZone: 'America/New_York' },
+      { id: 'owl', name: 'Owl', timeZone: 'America/Los_Angeles' },
+    ];
+    const logs: GroupYearLog[] = [];
+    const addDaysStr = (d: string, offset: number) => {
+      const base = new Date(`${d}T00:00:00Z`).getTime() + offset * 86400000;
+      return new Date(base).toISOString().slice(0, 10);
+    };
+
+    // Build 180 days in 2027 so workouts >= 20 and no unintentional ties claim Line Leader / Night Owl earlier
+    for (let i = 1; i <= 180; i += 1) {
+      const ds = addDaysStr('2027-01-01', i);
+      // Champ works out ~90% of days at noon local time (wins Most Ripped + Real-Time Regular won't steal early/owl if sameDayLogs = 180)
+      logs.push({
+        memberId: 'champ',
+        logDate: ds,
+        status: i % 10 === 0 ? 'no_workout' : 'worked_out',
+        loggedSameDay: true,
+        loggedLocalAt: `${ds}T12:00:00`,
+      });
+
+      // Early logs ~30 workouts + rest days at 06:30 local; also has 25 backlogged logs at 05:00 next day (outside grace window -> MUST NOT count for Line Leader!)
+      const isBacklogTrap = i >= 120 && i < 145;
+      logs.push({
+        memberId: 'early',
+        logDate: ds,
+        status: i <= 35 ? 'worked_out' : 'no_workout',
+        loggedSameDay: !isBacklogTrap,
+        loggedLocalAt: isBacklogTrap
+          ? `${addDaysStr(ds, 1)}T05:00:00`
+          : `${ds}T06:30:00`,
+      });
+
+      // Owl logs 30 workouts + rest days, mixing late same-day (23:30) and post-midnight grace window (01:20 AM next day)
+      const isGraceDay = i >= 1 && i <= 16;
+      const isRegularBacklog = i >= 145 && i < 170;
+      logs.push({
+        memberId: 'owl',
+        logDate: ds,
+        status: i <= 30 ? 'worked_out' : 'no_workout',
+        loggedSameDay: !isGraceDay && !isRegularBacklog,
+        loggedLocalAt: isGraceDay
+          ? `${addDaysStr(ds, 1)}T01:20:00`
+          : isRegularBacklog
+          ? `${addDaysStr(ds, 1)}T09:15:00`
+          : `${ds}T23:30:00`,
+      });
+    }
+
+    // Add a 1-person day on Jan 1 where only Owl logged -> must NOT give Owl a point for being the lone logger
+    logs.push({
+      memberId: 'owl',
+      logDate: '2027-01-01',
+      status: 'no_workout',
+      loggedSameDay: true,
+      loggedLocalAt: '2027-01-01T23:55:00',
+    });
+
+    const summary2027 = computeYearWrapped({
+      year: 2027,
+      signedInMemberId: 'early',
+      members,
+      yearLogs: logs,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+      referenceDate: '2027-12-31',
+    });
+    expect(summary2027).not.toBeNull();
+    const earlyAward = summary2027!.groupAwards.find((a) => a.memberId === 'early');
+    const owlAward = summary2027!.groupAwards.find((a) => a.memberId === 'owl');
+    expect(earlyAward?.id).toBe('line_leader');
+    expect(owlAward?.id).toBe('night_owl');
+
+    // Verify Early's 1-day-off backlog days at 05:00 next day weren't counted toward lineLeaderDays
+    const earlyDiag = summary2027!.diagnostics.find((d) => d.memberId === 'early');
+    const owlDiag = summary2027!.diagnostics.find((d) => d.memberId === 'owl');
+    expect(earlyDiag!.lineLeaderDays).toBeLessThanOrEqual(155);
+    expect(earlyDiag!.lineLeaderDays).toBeGreaterThanOrEqual(120);
+    // Owl includes the 16 grace-window days (01:20 AM next day) and excludes the 1-person Jan 1 day and 09:15 AM regular backlogs
+    expect(owlDiag!.nightOwlDays).toBeLessThanOrEqual(155);
+    expect(owlDiag!.nightOwlDays).toBeGreaterThanOrEqual(120);
+
+    // 2026 Wrapped must ignore timestamp awards & yearBookendsFacts even if loggedLocalAt exists
+    const logs2026 = logs.map((l) => ({
+      ...l,
+      logDate: l.logDate.replace(/^2027-/, '2026-'),
+      loggedLocalAt: l.loggedLocalAt?.replace(/^2027-/, '2026-'),
+    }));
+    const summary2026 = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'early',
+      members,
+      yearLogs: logs2026,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+      referenceDate: '2026-12-31',
+    });
+    expect(summary2026!.yearBookendsFacts).toBeNull();
+    expect(
+      summary2026!.groupAwards.some((a) =>
+        ['line_leader', 'night_owl', 'rise_and_grind', 'caboose'].includes(a.id)
+      )
+    ).toBe(false);
+  });
+
+  it('awards Rise and Grind & Caboose only when both are assignable to distinct members, otherwise surfaces them as Fun Facts', () => {
+    const members: Member[] = [
+      { id: 'champ', name: 'Champ', timeZone: 'America/Phoenix' },
+      { id: 'sunrise', name: 'Sunrise', timeZone: 'America/New_York' },
+      { id: 'closer', name: 'Closer', timeZone: 'America/Los_Angeles' },
+    ];
+    const addDaysStr = (d: string, offset: number) => {
+      const base = new Date(`${d}T00:00:00Z`).getTime() + offset * 86400000;
+      return new Date(base).toISOString().slice(0, 10);
+    };
+
+    const buildBaseLogs = (): GroupYearLog[] => {
+      const out: GroupYearLog[] = [];
+      // Champ logs 200 steady workouts across the year (midday, wins Most Ripped)
+      for (let i = 1; i <= 200; i += 1) {
+        const ds = addDaysStr('2027-01-01', i);
+        out.push({
+          memberId: 'champ',
+          logDate: ds,
+          status: 'worked_out',
+          loggedSameDay: true,
+          loggedLocalAt: `${ds}T12:00:00`,
+        });
+      }
+      // Backlogged Jan 1 workout logged by Champ on Jan 2 at 08:00 AM -> must NOT win Rise and Grind
+      out.push({
+        memberId: 'champ',
+        logDate: '2027-01-01',
+        status: 'worked_out',
+        loggedSameDay: false,
+        loggedLocalAt: '2027-01-02T08:00:00',
+      });
+
+      // Sunrise has 25 workouts (unassigned after #1-#15 because logged midday except Jan 1)
+      for (let i = 5; i < 29; i += 1) {
+        const ds = addDaysStr('2027-01-01', i);
+        out.push({
+          memberId: 'sunrise',
+          logDate: ds,
+          status: 'worked_out',
+          loggedSameDay: false, // avoids triggering Line Leader / Real-Time Regular
+          loggedLocalAt: `${ds}T12:05:00`,
+        });
+      }
+      // Closer has 24 workouts (unassigned after #1-#15, logged midday without Line Leader / Night Owl runs)
+      for (let i = 40; i < 63; i += 1) {
+        const ds = addDaysStr('2027-01-01', i);
+        out.push({
+          memberId: 'closer',
+          logDate: ds,
+          status: 'worked_out',
+          loggedSameDay: false,
+          loggedLocalAt: `${ds}T12:10:00`,
+        });
+      }
+      return out;
+    };
+
+    // Case A: Sunrise logged first workout (Jan 1 06:15 AM) and Closer logged Dec 31 workout in grace window (Jan 1 00:45 AM) -> BOTH awarded!
+    const logsBoth = [
+      ...buildBaseLogs(),
+      {
+        memberId: 'sunrise',
+        logDate: '2027-01-01',
+        status: 'worked_out' as const,
+        loggedSameDay: true,
+        loggedLocalAt: '2027-01-01T06:15:00',
+      },
+      {
+        memberId: 'closer',
+        logDate: '2027-12-31',
+        status: 'worked_out' as const,
+        loggedSameDay: false,
+        loggedLocalAt: '2028-01-01T00:45:00',
+      },
+    ];
+    const bothWrapped = computeYearWrapped({
+      year: 2027,
+      signedInMemberId: 'sunrise',
+      members,
+      yearLogs: logsBoth,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+      referenceDate: '2027-12-31',
+    });
+    expect(bothWrapped!.groupAwards.find((a) => a.memberId === 'sunrise')?.id).toBe(
+      'rise_and_grind'
+    );
+    expect(bothWrapped!.groupAwards.find((a) => a.memberId === 'closer')?.id).toBe(
+      'caboose'
+    );
+    expect(bothWrapped!.yearBookendsFacts).toBeNull();
+
+    // Case B: Champ (already Most Ripped) logged the earliest workout -> Rise blocked -> NEITHER awarded, both shown in Fun Facts!
+    const logsBlockedByExistingAward = [
+      ...buildBaseLogs().filter(
+        (l) => !(l.memberId === 'champ' && l.logDate === '2027-01-01')
+      ),
+      {
+        memberId: 'champ',
+        logDate: '2027-01-01',
+        status: 'worked_out' as const,
+        loggedSameDay: true,
+        loggedLocalAt: '2027-01-01T05:30:00',
+      },
+      {
+        memberId: 'sunrise',
+        logDate: '2027-01-01',
+        status: 'worked_out' as const,
+        loggedSameDay: true,
+        loggedLocalAt: '2027-01-01T06:15:00',
+      },
+      {
+        memberId: 'closer',
+        logDate: '2027-12-31',
+        status: 'worked_out' as const,
+        loggedSameDay: true,
+        loggedLocalAt: '2027-12-31T23:50:00',
+      },
+    ];
+    const funFactsWrapped = computeYearWrapped({
+      year: 2027,
+      signedInMemberId: 'closer',
+      members,
+      yearLogs: logsBlockedByExistingAward,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+      referenceDate: '2027-12-31',
+    });
+    expect(
+      funFactsWrapped!.groupAwards.some(
+        (a) => a.id === 'rise_and_grind' || a.id === 'caboose'
+      )
+    ).toBe(false);
+    expect(funFactsWrapped!.yearBookendsFacts).toEqual({
+      firstWorkout: {
+        memberIds: ['champ'],
+        memberName: 'Champ',
+        logDate: '2027-01-01',
+        displayTime: 'Jan 1 at 5:30 AM',
+      },
+      lastWorkout: {
+        memberIds: ['closer'],
+        memberName: 'Closer',
+        logDate: '2027-12-31',
+        displayTime: 'Dec 31 at 11:50 PM',
+      },
+    });
+
+    // Case C: Same person (Sunrise) logs BOTH first and last workout of the year -> cannot win two awards -> neither awarded, Fun Facts shows Sunrise for both!
+    const logsSamePerson = [
+      ...buildBaseLogs(),
+      {
+        memberId: 'sunrise',
+        logDate: '2027-01-01',
+        status: 'worked_out' as const,
+        loggedSameDay: true,
+        loggedLocalAt: '2027-01-01T06:15:00',
+      },
+      {
+        memberId: 'sunrise',
+        logDate: '2027-12-31',
+        status: 'worked_out' as const,
+        loggedSameDay: true,
+        loggedLocalAt: '2027-12-31T23:58:00',
+      },
+    ];
+    const samePersonWrapped = computeYearWrapped({
+      year: 2027,
+      signedInMemberId: 'sunrise',
+      members,
+      yearLogs: logsSamePerson,
+      memberGoals: [],
+      goalHistory: [],
+      memberPauses: [],
+      referenceDate: '2027-12-31',
+    });
+    expect(
+      samePersonWrapped!.groupAwards.some(
+        (a) => a.id === 'rise_and_grind' || a.id === 'caboose'
+      )
+    ).toBe(false);
+    expect(samePersonWrapped!.yearBookendsFacts?.firstWorkout.memberIds).toEqual(['sunrise']);
+    expect(samePersonWrapped!.yearBookendsFacts?.lastWorkout.memberIds).toEqual(['sunrise']);
+  });
+
+  it('grants Track Star to everyone on a mixed tie (including already-awarded members), but skips when all top leaders already hold awards', () => {
+    const members: Member[] = [
+      { id: 'champ', name: 'Champ', timeZone: 'UTC' },
+      { id: 'cons', name: 'Cons', timeZone: 'UTC' },
+      { id: 'steady', name: 'Steady', timeZone: 'UTC' },
+      { id: 'chase', name: 'Chase', timeZone: 'UTC' },
+    ];
+    const buildLogs = (steadyTrainsFull: boolean): GroupYearLog[] => {
+      const out: GroupYearLog[] = [];
+      for (let i = 0; i < 90; i++) {
+        const utc = Date.UTC(2026, 0, 1 + i);
+        const d = new Date(utc);
+        const ds = d.toISOString().slice(0, 10);
+        // Champ: works out every single day (90/90 -> wins Most Ripped, on track all 90 days for 90% goal)
+        out.push({ memberId: 'champ', logDate: ds, status: 'worked_out' });
+        // Cons: exact Tue/Thu/Sat (3x/wk -> lowest weeklyStdDev -> wins Most Consistent; >= 40% every day for 40% goal)
+        if (d.getUTCDay() === 2 || d.getUTCDay() === 4 || d.getUTCDay() === 6) {
+          out.push({ memberId: 'cons', logDate: ds, status: 'worked_out' });
+        }
+        // Steady: spiky 7/1 weeks (high stdDev, lower total % than champ) -> unassigned before Track Star!
+        const calWeekIdx = Math.floor((utc - Date.UTC(2026, 0, 4)) / (7 * 86400000));
+        if (
+          steadyTrainsFull &&
+          (calWeekIdx < 0 || calWeekIdx % 2 === 0 || d.getUTCDay() === 3)
+        ) {
+          out.push({ memberId: 'steady', logDate: ds, status: 'worked_out' });
+        }
+        // Chase: behind Steady (starts Feb 1 so shorter longestOnTrackRun ~59d)
+        if (i >= 31 && (calWeekIdx % 2 === 0 || d.getUTCDay() === 3)) {
+          out.push({ memberId: 'chase', logDate: ds, status: 'worked_out' });
+        }
+      }
+      return out;
+    };
+
+    // Case 1: 3-way tie at 90 days among Champ (Most Ripped), Cons (Most Consistent), and Steady (unassigned)
+    // Because Steady has no award yet, ALL THREE receive Track Star (exception to single-award rule).
+    const mixedTieWrapped = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'champ',
+      members,
+      yearLogs: buildLogs(true),
+      memberGoals: [
+        { memberId: 'champ', goal: { type: 'percent', value: 90 }, changeCount: 0 }, // ratio 1.0 (< 1.1 Goal Crusher)
+        { memberId: 'cons', goal: { type: 'percent', value: 40 }, changeCount: 0 }, // 39/36 = 1.08 (< 1.1 Goal Crusher)
+        { memberId: 'steady', goal: { type: 'days', value: 65 }, changeCount: 0 },
+        { memberId: 'chase', goal: { type: 'days', value: 45 }, changeCount: 0 },
+      ],
+      goalHistory: [
+        { memberId: 'champ', oldGoal: null, newGoal: { type: 'percent', value: 90 }, changedAt: '2026-01-01T00:00:00Z', effectiveDate: '2026-01-01' },
+        { memberId: 'cons', oldGoal: null, newGoal: { type: 'percent', value: 40 }, changedAt: '2026-01-01T00:00:00Z', effectiveDate: '2026-01-01' },
+        { memberId: 'steady', oldGoal: null, newGoal: { type: 'days', value: 65 }, changedAt: '2026-01-01T00:00:00Z', effectiveDate: '2026-01-01' },
+        { memberId: 'chase', oldGoal: null, newGoal: { type: 'days', value: 45 }, changedAt: '2026-02-01T00:00:00Z', effectiveDate: '2026-02-01' },
+      ],
+      memberPauses: [],
+      referenceDate: '2026-03-31',
+    });
+
+    const mixedTrackWinners = mixedTieWrapped!.groupAwards
+      .filter((a) => a.id === 'track_star')
+      .map((a) => a.memberId)
+      .sort();
+    expect(mixedTrackWinners).toEqual(['champ', 'cons', 'steady']);
+    expect(mixedTieWrapped!.myAwards.map((a) => a.id)).toEqual([
+      'most_ripped',
+      'track_star',
+    ]);
+    expect(
+      mixedTieWrapped!.diagnostics.find((d) => d.memberId === 'champ')?.awardTitle
+    ).toBe('Most Ripped + Track Star');
+
+    // Case 2: All top streak leaders already hold awards (Champ = Most Ripped, Cons = Most Consistent, both at 90d),
+    // while unassigned Chase has a shorter 59d streak -> Track Star MUST NOT be awarded to anyone!
+    const allAssignedWrapped = computeYearWrapped({
+      year: 2026,
+      signedInMemberId: 'chase',
+      members: members.filter((m) => m.id !== 'steady'),
+      yearLogs: buildLogs(false),
+      memberGoals: [
+        { memberId: 'champ', goal: { type: 'percent', value: 90 }, changeCount: 0 },
+        { memberId: 'cons', goal: { type: 'percent', value: 40 }, changeCount: 0 },
+        { memberId: 'chase', goal: { type: 'days', value: 45 }, changeCount: 0 },
+      ],
+      goalHistory: [
+        { memberId: 'champ', oldGoal: null, newGoal: { type: 'percent', value: 90 }, changedAt: '2026-01-01T00:00:00Z', effectiveDate: '2026-01-01' },
+        { memberId: 'cons', oldGoal: null, newGoal: { type: 'percent', value: 40 }, changedAt: '2026-01-01T00:00:00Z', effectiveDate: '2026-01-01' },
+        { memberId: 'chase', oldGoal: null, newGoal: { type: 'days', value: 45 }, changedAt: '2026-02-01T00:00:00Z', effectiveDate: '2026-02-01' },
+      ],
+      memberPauses: [],
+      referenceDate: '2026-03-31',
+    });
+    expect(
+      allAssignedWrapped!.groupAwards.some((a) => a.id === 'track_star')
+    ).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ describe('SupabaseDataClient paginated RPC queries', () => {
       log_date: `2026-01-${String((idx % 28) + 1).padStart(2, '0')}`,
       status: 'worked_out',
       logged_same_day: true,
+      logged_local_at: `2026-01-${String((idx % 28) + 1).padStart(2, '0')}T08:00:00.000000`,
     }));
 
     const rangeCalls: Array<[number, number]> = [];
@@ -33,6 +34,7 @@ describe('SupabaseDataClient paginated RPC queries', () => {
 
     const logs = await client.getGroupYearLogs(2026);
     expect(logs).toHaveLength(1250);
+    expect(logs[0].loggedLocalAt).toBe('2026-01-01T08:00:00.000000');
     expect(logs.filter((l) => l.memberId === 'm-jackie')).toHaveLength(650);
     expect(rangeCalls).toEqual([
       [0, 499],

@@ -113,6 +113,14 @@ export function AwardDoodle({ awardId }: { awardId: string }) {
       return <SpecialGuestDoodle />;
     case 'real_time_regular':
       return <RealTimeRegularDoodle />;
+    case 'line_leader':
+      return <LineLeaderDoodle />;
+    case 'night_owl':
+      return <NightOwlDoodle />;
+    case 'rise_and_grind':
+      return <RiseAndGrindDoodle />;
+    case 'caboose':
+      return <CabooseDoodle />;
     case 'weekday_specialist':
     case 'month_mvp':
     default:
@@ -1083,6 +1091,129 @@ function CalendarFlipDoodle({ className = '' }: DoodleProps) {
   );
 }
 
+/* Rising sun over the horizon for Rise and Grind (first workout of the year) */
+function RiseAndGrindDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage ${className}`}>
+      <svg
+        viewBox="0 0 140 108"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M42 70 A28 28 0 0 1 98 70"
+          fill="none"
+          className="doodle-stroke-gold"
+          strokeWidth="2.5"
+        />
+        <circle cx="70" cy="70" r="14" className="doodle-fill-gold doodle-anim-self-pop" />
+        <line x1="20" y1="70" x2="120" y2="70" className="doodle-stroke" strokeWidth="2.4" />
+        <line x1="34" y1="80" x2="106" y2="80" className="doodle-stroke-muted" strokeWidth="1.6" strokeDasharray="4 6" />
+        <line x1="70" y1="33" x2="70" y2="22" className="doodle-stroke-gold doodle-anim-rise-ray" strokeWidth="2.4" />
+        <line x1="48" y1="42" x2="40" y2="34" className="doodle-stroke-gold doodle-anim-rise-ray" strokeWidth="2.2" />
+        <line x1="92" y1="42" x2="100" y2="34" className="doodle-stroke-gold doodle-anim-rise-ray" strokeWidth="2.2" />
+        <line x1="36" y1="57" x2="26" y2="54" className="doodle-stroke-gold doodle-anim-rise-ray" strokeWidth="2.2" />
+        <line x1="104" y1="57" x2="114" y2="54" className="doodle-stroke-gold doodle-anim-rise-ray" strokeWidth="2.2" />
+      </svg>
+    </div>
+  );
+}
+
+/* Train caboose with glowing rear lantern for Caboose (last workout of the year) */
+function CabooseDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage is-wide ${className}`}>
+      <svg
+        viewBox="0 0 180 100"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <line x1="18" y1="82" x2="162" y2="82" className="doodle-stroke-muted" strokeWidth="1.8" strokeDasharray="5 5" />
+        <g className="doodle-anim-caboose">
+          {/* Cupola + cabin */}
+          <rect x="64" y="22" width="38" height="14" rx="3" fill="none" className="doodle-stroke" strokeWidth="2.2" />
+          <line x1="58" y1="22" x2="108" y2="22" className="doodle-stroke-gold" strokeWidth="2.5" />
+          <rect x="44" y="36" width="84" height="32" rx="6" fill="none" className="doodle-stroke" strokeWidth="2.4" />
+          <line x1="36" y1="36" x2="136" y2="36" className="doodle-stroke" strokeWidth="2.4" />
+          {/* Cabin windows */}
+          <rect x="57" y="45" width="14" height="12" rx="2" fill="none" className="doodle-stroke-muted" strokeWidth="1.8" />
+          <rect x="81" y="45" width="14" height="12" rx="2" fill="none" className="doodle-stroke-muted" strokeWidth="1.8" />
+          <rect x="105" y="45" width="12" height="12" rx="2" fill="none" className="doodle-stroke-muted" strokeWidth="1.8" />
+          {/* Wheels */}
+          <circle cx="62" cy="75" r="7" fill="none" className="doodle-stroke" strokeWidth="2.3" />
+          <circle cx="110" cy="75" r="7" fill="none" className="doodle-stroke" strokeWidth="2.3" />
+          {/* Glowing rear lantern */}
+          <line x1="128" y1="54" x2="140" y2="54" className="doodle-stroke" strokeWidth="2" />
+          <circle cx="144" cy="54" r="5" className="doodle-fill-gold doodle-anim-self-pop" />
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+/* Front-runner dot & checkered flag ahead of the pack for Line Leader */
+function LineLeaderDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage is-wide ${className}`}>
+      <svg
+        viewBox="0 0 180 96"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <line x1="18" y1="68" x2="162" y2="68" className="doodle-stroke-muted" strokeWidth="1.6" strokeDasharray="4 6" />
+        {/* Trailing pack */}
+        <circle cx="38" cy="60" r="5" fill="none" className="doodle-stroke-muted" strokeWidth="2" />
+        <circle cx="62" cy="60" r="5" fill="none" className="doodle-stroke-muted" strokeWidth="2" />
+        <circle cx="86" cy="60" r="5" fill="none" className="doodle-stroke" strokeWidth="2" />
+        {/* Leader */}
+        <circle cx="126" cy="58" r="7" className="doodle-fill-gold doodle-anim-self-pop" />
+        {/* #1 Flag */}
+        <line x1="126" y1="51" x2="126" y2="20" className="doodle-stroke" strokeWidth="2.3" />
+        <path d="M126 20 L152 27 L126 36 Z" className="doodle-fill-gold doodle-anim-flag-wave" />
+      </svg>
+    </div>
+  );
+}
+
+/* Crescent moon and wide-awake stars for Night Owl */
+function NightOwlDoodle({ className = '' }: DoodleProps) {
+  return (
+    <div className={`wrapped-doodle-stage ${className}`}>
+      <svg
+        viewBox="0 0 140 108"
+        className="wrapped-doodle-svg"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {/* Crescent moon */}
+        <path
+          d="M84 22 A28 28 0 1 0 102 74 A21 21 0 1 1 84 22 Z"
+          fill="none"
+          className="doodle-stroke-gold"
+          strokeWidth="2.4"
+        />
+        {/* Owl eyes inside night vignette */}
+        <circle cx="52" cy="60" r="9" fill="none" className="doodle-stroke" strokeWidth="2.2" />
+        <circle cx="72" cy="60" r="9" fill="none" className="doodle-stroke" strokeWidth="2.2" />
+        <circle cx="52" cy="60" r="3" className="doodle-fill-gold" />
+        <circle cx="72" cy="60" r="3" className="doodle-fill-gold" />
+        <path d="M59 68 L62 73 L65 68" fill="none" className="doodle-stroke-gold" strokeWidth="2" />
+        {/* Twinkling stars */}
+        <circle cx="30" cy="30" r="2.8" className="doodle-fill-gold doodle-anim-self-pop" />
+        <circle cx="106" cy="32" r="2.3" className="doodle-fill-gold" />
+        <circle cx="110" cy="54" r="1.8" className="doodle-fill-gold" />
+      </svg>
+    </div>
+  );
+}
+
 /* Gold spark/flame badge icon for Goal Longest Run reveal */
 export function FlameSparkIcon({ className = '' }: DoodleProps) {
   return (
@@ -1202,9 +1333,13 @@ const GALLERY_AWARDS: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'favorite_bestie', label: 'Favorite Bestie' },
   { id: 'master_plan_keeper', label: 'Master Plan Keeper' },
   { id: 'real_time_regular', label: 'Real-Time Regular' },
+  { id: 'line_leader', label: 'Line Leader' },
+  { id: 'night_owl', label: 'Night Owl' },
+  { id: 'rise_and_grind', label: 'Rise and Grind' },
+  { id: 'caboose', label: 'Caboose' },
   { id: 'year_rounder', label: 'Year-Rounder' },
   { id: 'special_guest', label: 'Special Guest' },
-  { id: 'weekday_specialist', label: 'Backup (Calendar)' },
+  { id: 'weekday_specialist', label: 'Calendar Specialist' },
 ];
 
 /** Developer-only gallery displaying every Personality, Award, and Emblem doodle side by side. */
@@ -1222,7 +1357,7 @@ export function WrappedDoodleGallery({
           <div>
             <h1 className="doodle-gallery-title">Wrapped Animations Gallery</h1>
             <p className="doodle-gallery-sub">
-              Dev preview of all 10 Personality doodles, 16 Award doodles, and UI emblems.
+              Dev preview of all 10 Personality doodles, {GALLERY_AWARDS.length} Award doodles, and UI emblems.
             </p>
           </div>
           {onClose && (
@@ -1249,7 +1384,7 @@ export function WrappedDoodleGallery({
       </section>
 
       <section className="doodle-gallery-section">
-        <h3 className="doodle-gallery-heading">Group &amp; Backup Awards ({GALLERY_AWARDS.length})</h3>
+        <h3 className="doodle-gallery-heading">Group Awards ({GALLERY_AWARDS.length})</h3>
         <div className="doodle-gallery-grid">
           {GALLERY_AWARDS.map((item) => (
             <div key={item.id} className="doodle-gallery-card">

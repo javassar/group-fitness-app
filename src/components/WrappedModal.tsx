@@ -630,12 +630,16 @@ function GroupSlide({ summary }: { summary: MemberWrappedSummary }) {
     (award) => award.id === 'solo_adventurer'
   );
   const showSoloMissionsTable = !hasSoloAdventurerAward;
-  const needsScrollCue = showSoloMissionsTable && summary.soloEntries.length > 8;
+  const bookends = summary.yearBookendsFacts;
+  const hasExtraContent = showSoloMissionsTable || Boolean(bookends);
+  const needsScrollCue =
+    showSoloMissionsTable &&
+    (summary.soloEntries.length > (bookends ? 5 : 8) || Boolean(bookends));
 
   return (
     <div
       className={`wrapped-scene is-group ${
-        showSoloMissionsTable ? '' : 'is-solo-hidden'
+        hasExtraContent ? '' : 'is-solo-hidden'
       }`}
     >
       <span className="wrapped-kicker">YOU AND THE GROUP</span>
@@ -655,36 +659,89 @@ function GroupSlide({ summary }: { summary: MemberWrappedSummary }) {
         That&apos;s about {summary.combinedYearsEquivalent} years of daily workouts.
       </p>
 
-      {showSoloMissionsTable && (
+      {hasExtraContent && (
         <>
           <div className="wrapped-hairline-divider" />
 
           <div className={`wrapped-scroll-wrap ${needsScrollCue ? 'has-fade' : ''}`}>
             <div className="wrapped-solo-open wrapped-scroll-area">
-              <div className="wrapped-solo-header">
-                <span>SOLO MISSIONS</span>
-                <span>Days only one trained</span>
-              </div>
-              <ul className="wrapped-solo-list">
-                {summary.soloEntries.map((entry) => (
-                  <li
-                    key={entry.memberId}
-                    className={`wrapped-solo-row ${
-                      entry.memberId === summary.memberId ? 'is-self' : ''
-                    }`}
-                  >
-                    <span className="wrapped-solo-name">
-                      {entry.hasCrown && (
-                        <CrownIcon size={15} className="wrapped-crown-icon" />
-                      )}
-                      <span>{entry.memberName}</span>
-                    </span>
-                    <span className="wrapped-solo-count">
-                      {entry.soloDays} {entry.soloDays === 1 ? 'day' : 'days'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              {showSoloMissionsTable && (
+                <>
+                  <div className="wrapped-solo-header">
+                    <span>SOLO MISSIONS</span>
+                    <span>Days only one trained</span>
+                  </div>
+                  <ul className="wrapped-solo-list">
+                    {summary.soloEntries.map((entry) => (
+                      <li
+                        key={entry.memberId}
+                        className={`wrapped-solo-row ${
+                          entry.memberId === summary.memberId ? 'is-self' : ''
+                        }`}
+                      >
+                        <span className="wrapped-solo-name">
+                          {entry.hasCrown && (
+                            <CrownIcon size={15} className="wrapped-crown-icon" />
+                          )}
+                          <span>{entry.memberName}</span>
+                        </span>
+                        <span className="wrapped-solo-count">
+                          {entry.soloDays} {entry.soloDays === 1 ? 'day' : 'days'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              {bookends && (
+                <div
+                  className={`wrapped-bookends-section ${
+                    showSoloMissionsTable ? 'has-top-gap' : ''
+                  }`}
+                >
+                  <div className="wrapped-solo-header">
+                    <span>YEAR BOOKENDS</span>
+                    <span>First &amp; last workouts</span>
+                  </div>
+                  <ul className="wrapped-solo-list">
+                    <li
+                      className={`wrapped-solo-row wrapped-bookend-row ${
+                        bookends.firstWorkout.memberIds.includes(summary.memberId)
+                          ? 'is-self'
+                          : ''
+                      }`}
+                    >
+                      <span className="wrapped-bookend-left">
+                        <span className="wrapped-bookend-tag">Rise and Grind</span>
+                        <span className="wrapped-solo-name">
+                          {bookends.firstWorkout.memberName}
+                        </span>
+                      </span>
+                      <span className="wrapped-solo-count">
+                        {bookends.firstWorkout.displayTime}
+                      </span>
+                    </li>
+                    <li
+                      className={`wrapped-solo-row wrapped-bookend-row ${
+                        bookends.lastWorkout.memberIds.includes(summary.memberId)
+                          ? 'is-self'
+                          : ''
+                      }`}
+                    >
+                      <span className="wrapped-bookend-left">
+                        <span className="wrapped-bookend-tag">Caboose</span>
+                        <span className="wrapped-solo-name">
+                          {bookends.lastWorkout.memberName}
+                        </span>
+                      </span>
+                      <span className="wrapped-solo-count">
+                        {bookends.lastWorkout.displayTime}
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
         </>
@@ -771,6 +828,15 @@ function AwardsSlide({
 }) {
   const currentAward = spotlights[Math.min(spotlightIdx, Math.max(0, spotlights.length - 1))];
   const isUserFinale = currentAward?.memberId === signedInMemberId;
+  const userAwards = spotlights.filter((a) => a.memberId === signedInMemberId);
+  const userAwardIdx =
+    isUserFinale && currentAward ? userAwards.indexOf(currentAward) : -1;
+  const userFinaleKicker =
+    userAwards.length > 1 && userAwardIdx >= 0
+      ? userAwardIdx === userAwards.length - 1
+        ? `YOUR AWARD ${userAwardIdx + 1} OF ${userAwards.length} · FINALE`
+        : `YOUR AWARD ${userAwardIdx + 1} OF ${userAwards.length}`
+      : 'YOUR AWARD · FINALE';
   const needsScrollCue = spotlights.length > 4;
 
   if (!introDone && !showAllAwards) {
@@ -852,7 +918,7 @@ function AwardsSlide({
       <div className="wrapped-awards-top-bar">
         <span className="wrapped-kicker">
           {isUserFinale
-            ? 'YOUR AWARD · FINALE'
+            ? userFinaleKicker
             : `AWARD ${spotlightIdx + 1} OF ${spotlights.length}`}
         </span>
         {spotlights.length > 1 && (
@@ -928,6 +994,8 @@ function RecapSlide({
           <span className="wrapped-tile-label">
             {summary.soloEntries.length < 2
               ? 'Tracked Days'
+              : summary.myAwards.length > 1
+              ? 'Group Awards'
               : summary.myAward
               ? 'Group Award'
               : 'Solo Missions'}
@@ -935,8 +1003,8 @@ function RecapSlide({
           <span className="wrapped-poster-value">
             {summary.soloEntries.length < 2
               ? `${summary.nonPausedDays} days`
-              : summary.myAward
-              ? summary.myAward.title
+              : summary.myAwards.length > 0
+              ? summary.myAwards.map((a) => a.title).join(' & ')
               : `${
                   summary.soloEntries.find(
                     (e) => e.memberId === summary.memberId
@@ -1051,13 +1119,14 @@ export function WrappedModal({
   }
   slides.push('phase_ahead', 'next_goal', 'note', 'wrap_outro', 'recap');
 
-  // Build spotlight awards queue: crew first, signed-in member's award as the finale
+  // Build spotlight awards queue: crew first, signed-in member's award(s) as the finale
   const crewSpotlights = summary.groupAwards.filter(
     (a) => a.memberId !== summary.memberId
   );
-  const awardSpotlights: WrappedAward[] = summary.myAward
-    ? [...crewSpotlights, summary.myAward]
-    : crewSpotlights;
+  const awardSpotlights: WrappedAward[] = [
+    ...crewSpotlights,
+    ...summary.myAwards,
+  ];
 
   const [slideIndex, setSlideIndex] = useState(0);
   const [showDiagnostics, setShowDiagnostics] = useState(false);
@@ -2247,6 +2316,7 @@ export function WrappedModal({
                         <th>H1→H2</th>
                         <th>Bestie Picks</th>
                         <th>Same-Day</th>
+                        <th>1st/Last</th>
                         <th>Plan Kept</th>
                         <th>Goal Δ</th>
                         <th>Wks %</th>
@@ -2278,6 +2348,7 @@ export function WrappedModal({
                           </td>
                           <td>{d.bestiePickedCount}</td>
                           <td>{d.sameDayLogs}</td>
+                          <td>{d.lineLeaderDays}/{d.nightOwlDays}</td>
                           <td>
                             {d.planFollowThroughPct !== null
                               ? `${d.planFollowThroughPct}% (${d.plannedKeptDays}/${d.plannedDays})`

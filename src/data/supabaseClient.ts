@@ -626,6 +626,7 @@ export class SupabaseDataClient implements DataClient {
       log_date: string;
       status: DayStatus;
       logged_same_day?: boolean;
+      logged_local_at?: string | null;
     }
     const rows = await this.fetchAllRpcRows<GroupYearLogDbRow>(
       'get_group_year_logs',
@@ -639,6 +640,7 @@ export class SupabaseDataClient implements DataClient {
       logDate: row.log_date,
       status: row.status,
       loggedSameDay: Boolean(row.logged_same_day),
+      loggedLocalAt: row.logged_local_at ?? null,
     }));
   }
 

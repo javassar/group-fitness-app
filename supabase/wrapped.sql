@@ -11,11 +11,18 @@ create table if not exists public.wrapped_notes (
 
 alter table public.wrapped_notes enable row level security;
 
--- Ensure logged_same_day exists if day_logs predates fixes_3_timezone.sql.
+-- Ensure logged_same_day and first_logged_at exist if day_logs predates them.
 alter table if exists public.day_logs add column if not exists logged_same_day boolean;
+alter table if exists public.day_logs add column if not exists first_logged_at timestamptz;
+
+-- Preserve timestamps already recorded from 2027-01-01 onward before first_logged_at was added.
+update public.day_logs
+   set first_logged_at = updated_at
+ where first_logged_at is null
+   and log_date >= date '2027-01-01';
 
 -- Fetches all day_logs (worked_out and no_workout, without notes) for all members in a year
--- so Wrapped can compute tracking start dates, Bestie phi, Solo missions, same-day logging, and Awards.
+-- so Wrapped can compute tracking start dates, Bestie phi, Solo missions, same-day logging, local timing awards, and Awards.
 drop function if exists public.get_group_year_logs(text, int);
 
 create or replace function public.get_group_year_logs(
@@ -26,7 +33,8 @@ returns table (
   member_id uuid,
   log_date date,
   status text,
-  logged_same_day boolean
+  logged_same_day boolean,
+  logged_local_at text
 )
 language plpgsql
 security definer
@@ -41,8 +49,16 @@ begin
       l.status,
       coalesce(
         l.logged_same_day,
-        ((l.updated_at at time zone m.time_zone)::date = l.log_date)
-      ) as logged_same_day
+        ((coalesce(l.first_logged_at, l.updated_at) at time zone m.time_zone)::date = l.log_date)
+      ) as logged_same_day,
+      case
+        when p_year >= 2027 and coalesce(l.first_logged_at, l.updated_at) is not null
+          then to_char(
+            (coalesce(l.first_logged_at, l.updated_at) at time zone m.time_zone),
+            'YYYY-MM-DD"T"HH24:MI:SS.US'
+          )
+        else null::text
+      end as logged_local_at
     from day_logs l
     join members m on m.id = l.member_id
     where l.log_date between make_date(p_year, 1, 1) and make_date(p_year, 12, 31)

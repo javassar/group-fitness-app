@@ -304,22 +304,29 @@ describe('MockDataClient realistic demo preset', () => {
 
     // Log Dec 20 on Dec 20 -> same day = true
     await client.setDayLog(targetMemberId, '2026-12-20', 'worked_out', null);
+    let logs = await client.getGroupYearLogs(2026);
+    const initialLoggedLocalAt = logs.find(
+      (l) => l.memberId === targetMemberId && l.logDate === '2026-12-20'
+    )?.loggedLocalAt;
+    expect(initialLoggedLocalAt).toBeTruthy();
 
-    // Move to Dec 22 and edit only the note -> keeps loggedSameDay = true
+    // Move to Dec 22 and edit only the note -> keeps loggedSameDay = true and preserves loggedLocalAt
     vi.setSystemTime(new Date('2026-12-22T12:00:00Z'));
     await client.setDayLog(targetMemberId, '2026-12-20', 'worked_out', 'Leg day');
-    let logs = await client.getGroupYearLogs(2026);
-    expect(
-      logs.find((l) => l.memberId === targetMemberId && l.logDate === '2026-12-20')
-        ?.loggedSameDay
-    ).toBe(true);
+    logs = await client.getGroupYearLogs(2026);
+    const afterNoteEdit = logs.find(
+      (l) => l.memberId === targetMemberId && l.logDate === '2026-12-20'
+    );
+    expect(afterNoteEdit?.loggedSameDay).toBe(true);
+    expect(afterNoteEdit?.loggedLocalAt).toBe(initialLoggedLocalAt);
 
-    // Change status on Dec 22 -> recomputes loggedSameDay = false
+    // Change status on Dec 22 -> recomputes loggedSameDay = false and updates loggedLocalAt
     await client.setDayLog(targetMemberId, '2026-12-20', 'no_workout', 'Actually rested');
     logs = await client.getGroupYearLogs(2026);
-    expect(
-      logs.find((l) => l.memberId === targetMemberId && l.logDate === '2026-12-20')
-        ?.loggedSameDay
-    ).toBe(false);
+    const afterStatusChange = logs.find(
+      (l) => l.memberId === targetMemberId && l.logDate === '2026-12-20'
+    );
+    expect(afterStatusChange?.loggedSameDay).toBe(false);
+    expect(afterStatusChange?.loggedLocalAt).not.toBe(initialLoggedLocalAt);
   });
 });

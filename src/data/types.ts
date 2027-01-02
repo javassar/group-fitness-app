@@ -44,6 +44,7 @@ export interface GroupYearLogEntry {
   logDate: string; // YYYY-MM-DD
   status: DayStatus;
   loggedSameDay?: boolean;
+  loggedLocalAt?: string | null; // YYYY-MM-DDTHH:MM:SS(.SSSSSS) in member local time
 }
 
 export interface WrappedNoteStatus {

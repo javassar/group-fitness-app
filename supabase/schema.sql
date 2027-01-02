@@ -15,12 +15,14 @@ create table if not exists public.day_logs (
   status text not null check (status in ('worked_out', 'no_workout')),
   note text check (note is null or char_length(note) <= 200),
   logged_same_day boolean,
+  first_logged_at timestamptz,
   updated_at timestamptz not null default now(),
   primary key (member_id, log_date)
 );
 
--- Upgrade existing day_logs table if created before logged_same_day was added.
+-- Upgrade existing day_logs table if created before logged_same_day / first_logged_at were added.
 alter table public.day_logs add column if not exists logged_same_day boolean;
+alter table public.day_logs add column if not exists first_logged_at timestamptz;
 
 create table if not exists public.group_settings (
   id int primary key default 1 check (id = 1),
@@ -200,12 +202,17 @@ begin
     v_logged_same_day := (p_log_date = v_today);
   end if;
 
-  insert into day_logs (member_id, log_date, status, note, logged_same_day, updated_at)
-  values (p_member_id, p_log_date, p_status, nullif(btrim(p_note), ''), v_logged_same_day, now())
+  insert into day_logs (member_id, log_date, status, note, logged_same_day, first_logged_at, updated_at)
+  values (p_member_id, p_log_date, p_status, nullif(btrim(p_note), ''), v_logged_same_day, now(), now())
   on conflict (member_id, log_date)
   do update set status = excluded.status,
                 note = excluded.note,
                 logged_same_day = excluded.logged_same_day,
+                first_logged_at = case
+                  when day_logs.status = excluded.status
+                    then coalesce(day_logs.first_logged_at, day_logs.updated_at, now())
+                  else now()
+                end,
                 updated_at = now();
 end;
 $$;

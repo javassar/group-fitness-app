@@ -23,6 +23,7 @@ export interface GroupYearLog {
   logDate: string; // YYYY-MM-DD
   status: DayStatus;
   loggedSameDay?: boolean;
+  loggedLocalAt?: string | null;
 }
 
 export type PersonalityId =
@@ -103,6 +104,18 @@ export interface WrappedSoloEntry {
   hasCrown: boolean;
 }
 
+export interface WrappedYearBookendEntry {
+  memberIds: string[];
+  memberName: string;
+  logDate: string;
+  displayTime: string;
+}
+
+export interface WrappedYearBookendsFacts {
+  firstWorkout: WrappedYearBookendEntry;
+  lastWorkout: WrappedYearBookendEntry;
+}
+
 export interface YearDotCell {
   date: string;
   monthIndex: number; // 0..11
@@ -133,6 +146,8 @@ export interface WrappedDiagnosticsMember {
   h1ToH2Delta: number | null;
   bestiePickedCount: number;
   sameDayLogs: number;
+  lineLeaderDays: number;
+  nightOwlDays: number;
   plannedDays: number;
   plannedKeptDays: number;
   planFollowThroughPct: number | null;
@@ -172,8 +187,10 @@ export interface MemberWrappedSummary {
   combinedWorkouts: number;
   combinedYearsEquivalent: string;
   soloEntries: WrappedSoloEntry[];
+  yearBookendsFacts: WrappedYearBookendsFacts | null;
   groupAwards: WrappedAward[];
   myAward: WrappedAward | null;
+  myAwards: WrappedAward[];
   yearDots: YearDotCell[];
   diagnostics: WrappedDiagnosticsMember[];
 }
@@ -192,6 +209,129 @@ const MONTH_NAMES = [
   'November',
   'December',
 ] as const;
+
+const SHORT_MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+const TIMED_AWARDS_START_YEAR = 2027;
+const NIGHT_OWL_GRACE_SECONDS = 3 * 3600; // 00:00:00..02:59:59.999 local next day
+
+interface ParsedLocalTimestamp {
+  localDate: string;
+  hour: number;
+  minute: number;
+  secondsIntoDay: number;
+  wallEpochSeconds: number;
+}
+
+function parseLocalTimestamp(
+  loggedLocalAt: string | null | undefined
+): ParsedLocalTimestamp | null {
+  if (!loggedLocalAt) return null;
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?$/.exec(
+    loggedLocalAt.trim()
+  );
+  if (!match) return null;
+  const localDate = match[1];
+  const { year, month, day } = parseDateParts(localDate);
+  const hour = Number(match[2]);
+  const minute = Number(match[3]);
+  const second = Number(match[4]);
+  const fracRaw = match[5] ?? '';
+  const fracSec =
+    fracRaw.length > 0
+      ? Number(`0.${fracRaw.slice(0, 6)}`)
+      : 0;
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59 ||
+    second < 0 ||
+    second > 59
+  ) {
+    return null;
+  }
+  const secondsIntoDay = hour * 3600 + minute * 60 + second + fracSec;
+  const wallEpochSeconds =
+    Date.UTC(year, month - 1, day, hour, minute, second) / 1000 + fracSec;
+  return {
+    localDate,
+    hour,
+    minute,
+    secondsIntoDay,
+    wallEpochSeconds,
+  };
+}
+
+interface ClassifiedLogTiming {
+  isSameDay: boolean;
+  isGraceWindow: boolean;
+  dayOffsetSeconds: number;
+  wallEpochSeconds: number;
+  parsed: ParsedLocalTimestamp;
+}
+
+function classifyLogTiming(log: GroupYearLog): ClassifiedLogTiming | null {
+  const parsed = parseLocalTimestamp(log.loggedLocalAt);
+  if (!parsed) return null;
+  if (parsed.localDate === log.logDate && log.loggedSameDay !== false) {
+    return {
+      isSameDay: true,
+      isGraceWindow: false,
+      dayOffsetSeconds: parsed.secondsIntoDay,
+      wallEpochSeconds: parsed.wallEpochSeconds,
+      parsed,
+    };
+  }
+  const nextDate = formatUtcDate(utcMs(log.logDate) + ONE_DAY_MS);
+  if (
+    parsed.localDate === nextDate &&
+    parsed.secondsIntoDay < NIGHT_OWL_GRACE_SECONDS
+  ) {
+    return {
+      isSameDay: false,
+      isGraceWindow: true,
+      dayOffsetSeconds: 86400 + parsed.secondsIntoDay,
+      wallEpochSeconds: parsed.wallEpochSeconds,
+      parsed,
+    };
+  }
+  return null;
+}
+
+function formatLocalBookendTime(
+  logDate: string,
+  parsed: ParsedLocalTimestamp
+): string {
+  const hour12 = parsed.hour % 12 === 0 ? 12 : parsed.hour % 12;
+  const ampm = parsed.hour >= 12 ? 'PM' : 'AM';
+  const timeStr = `${hour12}:${String(parsed.minute).padStart(2, '0')} ${ampm}`;
+  const orig = parseDateParts(logDate);
+  const origMonthDay = `${SHORT_MONTH_NAMES[orig.month - 1]} ${orig.day}`;
+  if (parsed.localDate === logDate) {
+    return `${origMonthDay} at ${timeStr}`;
+  }
+  const logged = parseDateParts(parsed.localDate);
+  const loggedMonthDay = `${SHORT_MONTH_NAMES[logged.month - 1]} ${logged.day}`;
+  return `${origMonthDay} (logged ${loggedMonthDay}, ${timeStr})`;
+}
 
 const WEEKDAY_NAMES = [
   'Sunday',
@@ -308,6 +448,9 @@ interface InternalMemberMetrics {
   sameDayLogs: number;
   loggedRestDays: number;
   sameDayRestRate: number;
+  timelyLogsCount: number;
+  lineLeaderDays: number;
+  nightOwlDays: number;
   plannedDays: number;
   plannedKeptDays: number;
   plannedKeptWeeks: number;
@@ -1169,6 +1312,9 @@ export function computeYearWrapped({
       sameDayLogs: sameDayDateSet.size,
       loggedRestDays: restDateSet.size,
       sameDayRestRate,
+      timelyLogsCount: 0,
+      lineLeaderDays: 0,
+      nightOwlDays: 0,
       plannedDays,
       plannedKeptDays,
       plannedKeptWeeks: plannedKeptWeekSet.size,
@@ -1182,6 +1328,94 @@ export function computeYearWrapped({
   if (!signedInMetrics) {
     // Signed-in user logged 0 workouts -> no Wrapped
     return null;
+  }
+
+  // Time-of-day metrics for 2027+ (Line Leader, Night Owl, Rise & Grind, Caboose)
+  interface TimedWorkoutCandidate {
+    member: InternalMemberMetrics;
+    logDate: string;
+    timing: ClassifiedLogTiming;
+  }
+  let earliestWorkoutCandidates: TimedWorkoutCandidate[] = [];
+  let earliestWorkoutEpoch = Infinity;
+  let latestWorkoutCandidates: TimedWorkoutCandidate[] = [];
+  let latestWorkoutEpoch = -Infinity;
+
+  if (year >= TIMED_AWARDS_START_YEAR) {
+    interface DayTimedLogEntry {
+      member: InternalMemberMetrics;
+      timing: ClassifiedLogTiming;
+    }
+    const dayTimedLogsMap = new Map<string, DayTimedLogEntry[]>();
+
+    for (const m of metricsMap.values()) {
+      const memberAllLogs = logsByMember.get(m.memberId) ?? [];
+      for (const log of memberAllLogs) {
+        const timing = classifyLogTiming(log);
+        if (!timing) continue;
+
+        m.timelyLogsCount += 1;
+
+        let list = dayTimedLogsMap.get(log.logDate);
+        if (!list) {
+          list = [];
+          dayTimedLogsMap.set(log.logDate, list);
+        }
+        list.push({ member: m, timing });
+
+        if (log.status === 'worked_out') {
+          if (timing.isSameDay) {
+            if (timing.wallEpochSeconds < earliestWorkoutEpoch) {
+              earliestWorkoutEpoch = timing.wallEpochSeconds;
+              earliestWorkoutCandidates = [{ member: m, logDate: log.logDate, timing }];
+            } else if (timing.wallEpochSeconds === earliestWorkoutEpoch) {
+              earliestWorkoutCandidates.push({ member: m, logDate: log.logDate, timing });
+            }
+          }
+          if (timing.wallEpochSeconds > latestWorkoutEpoch) {
+            latestWorkoutEpoch = timing.wallEpochSeconds;
+            latestWorkoutCandidates = [{ member: m, logDate: log.logDate, timing }];
+          } else if (timing.wallEpochSeconds === latestWorkoutEpoch) {
+            latestWorkoutCandidates.push({ member: m, logDate: log.logDate, timing });
+          }
+        }
+      }
+    }
+
+    for (const entries of dayTimedLogsMap.values()) {
+      if (entries.length < 2) continue;
+
+      const sameDayEntries = entries.filter((e) => e.timing.isSameDay);
+      if (sameDayEntries.length > 0) {
+        let minSec = Infinity;
+        let firstWinners: InternalMemberMetrics[] = [];
+        for (const entry of sameDayEntries) {
+          if (entry.timing.dayOffsetSeconds < minSec) {
+            minSec = entry.timing.dayOffsetSeconds;
+            firstWinners = [entry.member];
+          } else if (entry.timing.dayOffsetSeconds === minSec) {
+            firstWinners.push(entry.member);
+          }
+        }
+        if (firstWinners.length === 1) {
+          firstWinners[0].lineLeaderDays += 1;
+        }
+      }
+
+      let maxSec = -Infinity;
+      let lastWinners: InternalMemberMetrics[] = [];
+      for (const entry of entries) {
+        if (entry.timing.dayOffsetSeconds > maxSec) {
+          maxSec = entry.timing.dayOffsetSeconds;
+          lastWinners = [entry.member];
+        } else if (entry.timing.dayOffsetSeconds === maxSec) {
+          lastWinners.push(entry.member);
+        }
+      }
+      if (lastWinners.length === 1) {
+        lastWinners[0].nightOwlDays += 1;
+      }
+    }
   }
 
   // Solo missions & Combined total across active members
@@ -1347,14 +1581,25 @@ export function computeYearWrapped({
   }));
 
   // Awards allocation across active members (only when 2+ members are active so a 1-person log doesn't receive a group award)
-  const awardsByMember = new Map<string, WrappedAward>();
+  const awardsByMember = new Map<string, WrappedAward[]>();
+  const hasMemberAward = (memberId: string): boolean =>
+    (awardsByMember.get(memberId)?.length ?? 0) > 0;
+  const addMemberAward = (memberId: string, award: WrappedAward): void => {
+    const existing = awardsByMember.get(memberId);
+    if (existing) {
+      existing.push(award);
+    } else {
+      awardsByMember.set(memberId, [award]);
+    }
+  };
   const allActive = Array.from(metricsMap.values());
+  let yearBookendsFacts: WrappedYearBookendsFacts | null = null;
 
   if (allActive.length >= 2) {
     // Step 1: Special Guest Appearance (1-19 workouts; allowed for multiple members)
   for (const m of allActive) {
     if (m.totalWorkouts >= 1 && m.totalWorkouts <= 19) {
-      awardsByMember.set(m.memberId, {
+      addMemberAward(m.memberId, {
         id: 'special_guest',
         title: 'Special Guest Appearance',
         memberId: m.memberId,
@@ -1393,7 +1638,7 @@ export function computeYearWrapped({
     if (leaders.length === 0 || !passesMinimum(leaders[0], bestScore)) {
       return [];
     }
-    return leaders.filter((c) => !awardsByMember.has(c.memberId));
+    return leaders.filter((c) => !hasMemberAward(c.memberId));
   };
 
   /**
@@ -1510,7 +1755,7 @@ export function computeYearWrapped({
       passesMinimum: () => true,
     });
     for (const winner of winners) {
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'most_ripped',
         title: 'Most Ripped',
         memberId: winner.memberId,
@@ -1549,7 +1794,7 @@ export function computeYearWrapped({
       : leaders;
     for (const winner of winners) {
       const sd3 = round3(winner.weeklyStdDev).toFixed(3);
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'most_consistent',
         title: 'Most Consistent',
         memberId: winner.memberId,
@@ -1611,7 +1856,7 @@ export function computeYearWrapped({
     const tieOrdinal =
       tieRoundUsed !== null ? formatOrdinalWord(tieRoundUsed + 2) : null;
     for (const winner of winners) {
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'best_comeback',
         title: 'Comeback Master',
         memberId: winner.memberId,
@@ -1691,7 +1936,7 @@ export function computeYearWrapped({
               coWinPhrase: 'the bigger goal',
             })
           : null;
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'goal_crusher',
         title: 'Goal Crusher',
         memberId: winner.memberId,
@@ -1707,19 +1952,40 @@ export function computeYearWrapped({
   }
 
   // 5. Track Star (longest uninterrupted on-track goal streak)
+  // Exception to the single-award rule: if top-streak leaders tie and at least one tied leader
+  // is unassigned while at least one already holds an award, award Track Star to ALL tied leaders.
+  // If all top-streak leaders already hold awards, skip Track Star.
   {
     const trackPool = primaryPool.filter(
       (m) => m.goalSummary !== null && m.goalSummary.finalGoalTarget > 0
     );
-    const leaders = getUnassignedCategoryLeaders({
-      candidates: trackPool,
-      getScore: (m) => m.goalSummary!.longestOnTrackRun,
-      passesMinimum: (_m, s) => s >= 14,
-    });
+    let globalLeaders: InternalMemberMetrics[] = [];
+    if (trackPool.length > 0) {
+      let bestStreak = -1;
+      for (const c of trackPool) {
+        const s = c.goalSummary!.longestOnTrackRun;
+        if (s > bestStreak) bestStreak = s;
+      }
+      if (bestStreak >= 14) {
+        globalLeaders = trackPool.filter(
+          (c) => c.goalSummary!.longestOnTrackRun === bestStreak
+        );
+      }
+    }
+
+    const unassignedLeaders = globalLeaders.filter(
+      (m) => !hasMemberAward(m.memberId)
+    );
+    const hasUnassigned = unassignedLeaders.length > 0;
+    const hasAssigned = unassignedLeaders.length < globalLeaders.length;
+    const isMixedTie =
+      globalLeaders.length >= 2 && hasUnassigned && hasAssigned;
+
+    const leaders = hasUnassigned ? globalLeaders : [];
     const isAllFullYear =
       leaders.length > 0 &&
       leaders.every((m) => m.goalSummary?.isFullYearOnTrackStreak);
-    const usedTrackTb = leaders.length >= 3 && !isAllFullYear;
+    const usedTrackTb = leaders.length >= 3 && !isAllFullYear && !isMixedTie;
     let usedGoalSizeTb = false;
     let winners = leaders;
     if (usedTrackTb) {
@@ -1745,7 +2011,7 @@ export function computeYearWrapped({
     for (const winner of winners) {
       if (!winner.goalSummary) continue;
       const streak = winner.goalSummary.longestOnTrackRun;
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'track_star',
         title: 'Track Star',
         memberId: winner.memberId,
@@ -1771,6 +2037,8 @@ export function computeYearWrapped({
             ? winners.length >= 3
               ? `Shared a ${winners.length}-way tie by staying on track for the entire year (${streak} consecutive days).`
               : `Tied by staying on track for the entire year (${streak} consecutive days).`
+            : winners.length >= 3
+            ? `Shared a ${winners.length}-way tie for longest on-track streak at ${streak} consecutive days.`
             : `Tied for the longest on-track streak at ${streak} consecutive days.`
           : `Held an on-track goal streak for ${streak} consecutive days, the group's longest run.`,
         isBackup: false,
@@ -1803,7 +2071,7 @@ export function computeYearWrapped({
     for (const winner of winners) {
       if (winner.h1ToH2Delta === null) continue;
       const jumpPct = Math.round(winner.h1ToH2Delta * 100);
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'on_the_rise',
         title: 'On the Rise',
         memberId: winner.memberId,
@@ -1846,11 +2114,11 @@ export function computeYearWrapped({
       const canAward =
         globalLeaders.length >= 1 &&
         globalLeaders.length <= 2 &&
-        globalLeaders.every((m) => !awardsByMember.has(m.memberId));
+        globalLeaders.every((m) => !hasMemberAward(m.memberId));
       if (canAward) {
         for (const winner of globalLeaders) {
           const shortGoal = describeGoalShort(winner.goalSummary!.finalGoal);
-          awardsByMember.set(winner.memberId, {
+          addMemberAward(winner.memberId, {
             id: 'bold_aim',
             title: 'Bold Aim',
             memberId: winner.memberId,
@@ -1889,7 +2157,7 @@ export function computeYearWrapped({
       : leaders;
     for (const winner of winners) {
       const sharePct = Math.round(winner.weekendShare * 100);
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'weekend_champion',
         title: 'Weekend Champion',
         memberId: winner.memberId,
@@ -1950,7 +2218,7 @@ export function computeYearWrapped({
       if (!winner.goalSummary?.hitDate) continue;
       const hitLabel = formatMonthDay(winner.goalSummary.hitDate);
       const shortGoal = describeGoalShort(winner.goalSummary.finalGoal);
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'early_finisher',
         title: 'Early Finisher',
         memberId: winner.memberId,
@@ -2008,7 +2276,7 @@ export function computeYearWrapped({
         [first, second],
         [second, first],
       ] as const) {
-        awardsByMember.set(winner.memberId, {
+        addMemberAward(winner.memberId, {
           id: 'solo_adventurer',
           title: 'Solo Adventurer',
           memberId: winner.memberId,
@@ -2021,7 +2289,7 @@ export function computeYearWrapped({
       }
     } else if (winners.length === 1) {
       const winner = winners[0];
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'solo_adventurer',
         title: 'Solo Adventurer',
         memberId: winner.memberId,
@@ -2061,7 +2329,7 @@ export function computeYearWrapped({
         ).winners
       : leaders;
     for (const winner of winners) {
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'favorite_bestie',
         title: 'Favorite Bestie',
         memberId: winner.memberId,
@@ -2116,7 +2384,7 @@ export function computeYearWrapped({
     for (const winner of winners) {
       if (winner.planFollowThroughRate === null) continue;
       const pct = Math.round(winner.planFollowThroughRate * 100);
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'master_plan_keeper',
         title: 'Master Plan Keeper',
         memberId: winner.memberId,
@@ -2177,7 +2445,7 @@ export function computeYearWrapped({
       }
     }
     for (const winner of winners) {
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'real_time_regular',
         title: 'Real-Time Regular',
         memberId: winner.memberId,
@@ -2197,7 +2465,178 @@ export function computeYearWrapped({
     }
   }
 
-  // 14. Year-Rounder (highest % of tracked weeks with >=1 workout, min >=12 tracked weeks & >=85%; 3+ ties break by >=2/wk, >=3/wk, then total active weeks)
+  // 14. Line Leader (2027+; 2-way tie OK; 3+ ties break by timely logs count, else ditch)
+  if (year >= TIMED_AWARDS_START_YEAR) {
+    const leaders = getUnassignedCategoryLeaders({
+      candidates: primaryPool,
+      getScore: (m) => m.lineLeaderDays,
+      passesMinimum: (_m, s) => s >= 10,
+    });
+    const usedTiebreaker = leaders.length >= 3;
+    const winners = usedTiebreaker
+      ? resolveCloseTopTwo(
+          leaders,
+          [
+            {
+              getValue: (m) => m.timelyLogsCount,
+              higherIsBetter: true,
+              getCloseLimit: (best) => Math.max(2, best * 0.05),
+            },
+          ],
+          'ditch'
+        ).winners
+      : leaders;
+    for (const winner of winners) {
+      addMemberAward(winner.memberId, {
+        id: 'line_leader',
+        title: 'Line Leader',
+        memberId: winner.memberId,
+        memberName: winner.memberName,
+        reason: usedTiebreaker
+          ? formatTiebreakReason({
+              tieCount: leaders.length,
+              winnerCount: winners.length,
+              soloPhrase: 'logging on time more consistently overall',
+              coWinPhrase: 'on-time logs overall',
+            })
+          : winners.length > 1
+          ? `Tied as the first in the group to log the day ${winner.lineLeaderDays} times.`
+          : `First in the group to log the day ${winner.lineLeaderDays} times.`,
+        isBackup: false,
+      });
+    }
+  }
+
+  // 15. Night Owl (2027+; 2-way tie OK; 3+ ties break by timely logs count, else ditch)
+  if (year >= TIMED_AWARDS_START_YEAR) {
+    const leaders = getUnassignedCategoryLeaders({
+      candidates: primaryPool,
+      getScore: (m) => m.nightOwlDays,
+      passesMinimum: (_m, s) => s >= 10,
+    });
+    const usedTiebreaker = leaders.length >= 3;
+    const winners = usedTiebreaker
+      ? resolveCloseTopTwo(
+          leaders,
+          [
+            {
+              getValue: (m) => m.timelyLogsCount,
+              higherIsBetter: true,
+              getCloseLimit: (best) => Math.max(2, best * 0.05),
+            },
+          ],
+          'ditch'
+        ).winners
+      : leaders;
+    for (const winner of winners) {
+      addMemberAward(winner.memberId, {
+        id: 'night_owl',
+        title: 'Night Owl',
+        memberId: winner.memberId,
+        memberName: winner.memberName,
+        reason: usedTiebreaker
+          ? formatTiebreakReason({
+              tieCount: leaders.length,
+              winnerCount: winners.length,
+              soloPhrase: 'logging on time more consistently overall',
+              coWinPhrase: 'on-time logs overall',
+            })
+          : winners.length > 1
+          ? `Tied as the last in the group to log the day ${winner.nightOwlDays} times.`
+          : `Last in the group to log the day ${winner.nightOwlDays} times.`,
+        isBackup: false,
+      });
+    }
+  }
+
+  // 16. Rise and Grind & Caboose (2027+; awarded ONLY when BOTH can be awarded to distinct unassigned members; otherwise surfaced as Fun Facts)
+  if (
+    year >= TIMED_AWARDS_START_YEAR &&
+    earliestWorkoutCandidates.length > 0 &&
+    latestWorkoutCandidates.length > 0
+  ) {
+    const primaryPoolIds = new Set(primaryPool.map((m) => m.memberId));
+    const riseIds = new Set(earliestWorkoutCandidates.map((c) => c.member.memberId));
+    const cabooseIds = new Set(latestWorkoutCandidates.map((c) => c.member.memberId));
+    const hasOverlap = Array.from(riseIds).some((id) => cabooseIds.has(id));
+    const allRiseEligible =
+      riseIds.size >= 1 &&
+      riseIds.size <= 2 &&
+      Array.from(riseIds).every((id) => primaryPoolIds.has(id) && !hasMemberAward(id));
+    const allCabooseEligible =
+      cabooseIds.size >= 1 &&
+      cabooseIds.size <= 2 &&
+      Array.from(cabooseIds).every((id) => primaryPoolIds.has(id) && !hasMemberAward(id));
+
+    const firstSample = earliestWorkoutCandidates[0];
+    const lastSample = latestWorkoutCandidates[0];
+    const firstTimeText = formatLocalBookendTime(
+      firstSample.logDate,
+      firstSample.timing.parsed
+    );
+    const lastTimeText = formatLocalBookendTime(
+      lastSample.logDate,
+      lastSample.timing.parsed
+    );
+
+    if (allRiseEligible && allCabooseEligible && !hasOverlap) {
+      for (const candidate of earliestWorkoutCandidates) {
+        if (hasMemberAward(candidate.member.memberId)) continue;
+        addMemberAward(candidate.member.memberId, {
+          id: 'rise_and_grind',
+          title: 'Rise and Grind',
+          memberId: candidate.member.memberId,
+          memberName: candidate.member.memberName,
+          reason:
+            riseIds.size > 1
+              ? `Tied for the first workout logged in ${year} (${firstTimeText}).`
+              : `Logged the very first workout of ${year} (${firstTimeText}).`,
+          isBackup: false,
+        });
+      }
+      for (const candidate of latestWorkoutCandidates) {
+        if (hasMemberAward(candidate.member.memberId)) continue;
+        addMemberAward(candidate.member.memberId, {
+          id: 'caboose',
+          title: 'Caboose',
+          memberId: candidate.member.memberId,
+          memberName: candidate.member.memberName,
+          reason:
+            cabooseIds.size > 1
+              ? `Tied for the last workout logged in ${year} (${lastTimeText}).`
+              : `Logged the very last workout of ${year} (${lastTimeText}).`,
+          isBackup: false,
+        });
+      }
+    } else {
+      const uniqueRiseMembers = Array.from(
+        new Map(
+          earliestWorkoutCandidates.map((c) => [c.member.memberId, c.member])
+        ).values()
+      ).sort((a, b) => a.memberName.localeCompare(b.memberName));
+      const uniqueCabooseMembers = Array.from(
+        new Map(
+          latestWorkoutCandidates.map((c) => [c.member.memberId, c.member])
+        ).values()
+      ).sort((a, b) => a.memberName.localeCompare(b.memberName));
+      yearBookendsFacts = {
+        firstWorkout: {
+          memberIds: uniqueRiseMembers.map((m) => m.memberId),
+          memberName: uniqueRiseMembers.map((m) => m.memberName).join(' & '),
+          logDate: firstSample.logDate,
+          displayTime: firstTimeText,
+        },
+        lastWorkout: {
+          memberIds: uniqueCabooseMembers.map((m) => m.memberId),
+          memberName: uniqueCabooseMembers.map((m) => m.memberName).join(' & '),
+          logDate: lastSample.logDate,
+          displayTime: lastTimeText,
+        },
+      };
+    }
+  }
+
+  // 17. Year-Rounder (highest % of tracked weeks with >=1 workout, min >=12 tracked weeks & >=85%; 3+ ties break by >=2/wk, >=3/wk, then total active weeks)
   {
     const yearRoundPool = primaryPool.filter((m) => m.trackedWeeksCount >= 12);
     const getWeek1Pct = (m: InternalMemberMetrics) =>
@@ -2238,7 +2677,7 @@ export function computeYearWrapped({
     }
     for (const winner of winners) {
       const activePct = Math.round(getWeek1Pct(winner) * 100);
-      awardsByMember.set(winner.memberId, {
+      addMemberAward(winner.memberId, {
         id: 'year_rounder',
         title: 'Year-Rounder',
         memberId: winner.memberId,
@@ -2275,7 +2714,9 @@ export function computeYearWrapped({
 
   // Step 4: Personal backup awards for anyone remaining (ensuring unique titles across group)
   const usedBackupTitles = new Set(
-    Array.from(awardsByMember.values()).map((a) => a.title)
+    Array.from(awardsByMember.values())
+      .flat()
+      .map((a) => a.title)
   );
   const assignBackupAward = (m: InternalMemberMetrics): WrappedAward => {
     // Compare tracked weekday rates vs tracked month rates together so each member gets their strongest unused slot
@@ -2366,17 +2807,16 @@ export function computeYearWrapped({
   };
 
   for (const m of primaryPool) {
-    if (awardsByMember.has(m.memberId)) continue;
-    awardsByMember.set(m.memberId, assignBackupAward(m));
+    if (hasMemberAward(m.memberId)) continue;
+    addMemberAward(m.memberId, assignBackupAward(m));
   }
   }
 
   const groupAwards = allActive
-    .map((m) => awardsByMember.get(m.memberId))
-    .filter((a): a is WrappedAward => Boolean(a))
+    .flatMap((m) => awardsByMember.get(m.memberId) ?? [])
     .sort((a, b) => {
-      if (a.memberId === signedInMemberId) return -1;
-      if (b.memberId === signedInMemberId) return 1;
+      if (a.memberId === signedInMemberId && b.memberId !== signedInMemberId) return -1;
+      if (b.memberId === signedInMemberId && a.memberId !== signedInMemberId) return 1;
       return a.memberName.localeCompare(b.memberName);
     });
 
@@ -2412,7 +2852,7 @@ export function computeYearWrapped({
 
   const diagnostics: WrappedDiagnosticsMember[] = allActive
     .map((m) => {
-      const award = awardsByMember.get(m.memberId);
+      const memberAwards = awardsByMember.get(m.memberId) ?? [];
       return {
         memberId: m.memberId,
         memberName: m.memberName,
@@ -2436,6 +2876,8 @@ export function computeYearWrapped({
           m.h1ToH2Delta !== null ? Math.round(m.h1ToH2Delta * 100) : null,
         bestiePickedCount: m.bestiePickedCount,
         sameDayLogs: m.sameDayLogs,
+        lineLeaderDays: m.lineLeaderDays,
+        nightOwlDays: m.nightOwlDays,
         plannedDays: m.plannedDays,
         plannedKeptDays: m.plannedKeptDays,
         planFollowThroughPct:
@@ -2453,8 +2895,11 @@ export function computeYearWrapped({
             : null,
         goalHitDate: m.goalSummary?.hitDate ?? null,
         personalityTitle: m.personality.title,
-        awardTitle: award?.title ?? '—',
-        awardReason: award?.reason ?? '',
+        awardTitle:
+          memberAwards.length > 0
+            ? memberAwards.map((a) => a.title).join(' + ')
+            : '—',
+        awardReason: memberAwards.map((a) => a.reason).join(' / '),
       };
     })
     .sort((a, b) => b.totalWorkouts - a.totalWorkouts);
@@ -2493,8 +2938,10 @@ export function computeYearWrapped({
     combinedWorkouts,
     combinedYearsEquivalent: (combinedWorkouts / daysInYear(year)).toFixed(1),
     soloEntries,
+    yearBookendsFacts,
     groupAwards,
-    myAward: awardsByMember.get(signedInMemberId) ?? null,
+    myAward: (awardsByMember.get(signedInMemberId) ?? [])[0] ?? null,
+    myAwards: awardsByMember.get(signedInMemberId) ?? [],
     yearDots,
     diagnostics,
   };
