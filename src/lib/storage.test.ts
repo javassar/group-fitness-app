@@ -6,13 +6,17 @@ import {
   getEarlyGoalConfirmed,
   getGoalSetupSkipped,
   getNoGoalTodayBannerDismissed,
+  getSeenSmallWinIds,
   getStoredNewYearsEligible,
+  getStoredSmallWinsMode,
   getUnfeasibleGoalDismissal,
   isUnfeasibleGoalDismissedOnDate,
+  markSmallWinSeen,
   setEarlyGoalConfirmed,
   setGoalSetupSkipped,
   setNoGoalTodayBannerDismissed,
   setStoredNewYearsEligible,
+  setStoredSmallWinsMode,
   setUnfeasibleGoalDismissal,
 } from './storage';
 
@@ -121,5 +125,21 @@ describe('unfeasible goal alert dismissal persistence', () => {
 
     setStoredNewYearsEligible('m1', 2027, false, false);
     expect(getStoredNewYearsEligible('m1', 2027, false)).toBe(false);
+  });
+
+  it('persists opt-in Small Wins mode and seen win IDs per member and demo scope', () => {
+    expect(getStoredSmallWinsMode('m1', false)).toBe('off');
+    setStoredSmallWinsMode('m1', 'more', false);
+    expect(getStoredSmallWinsMode('m1', false)).toBe('more');
+    expect(getStoredSmallWinsMode('m2', false)).toBe('off');
+    expect(getStoredSmallWinsMode('m1', true)).toBe('off');
+
+    setStoredSmallWinsMode('m1', 'off', false);
+    expect(getStoredSmallWinsMode('m1', false)).toBe('off');
+
+    expect(getSeenSmallWinIds('m1', 2027, false).size).toBe(0);
+    markSmallWinSeen('m1', 2027, 'milestone:10', false);
+    expect(getSeenSmallWinIds('m1', 2027, false).has('milestone:10')).toBe(true);
+    expect(getSeenSmallWinIds('m1', 2027, true).has('milestone:10')).toBe(false);
   });
 });

@@ -22,7 +22,6 @@ import { addDays, getBacklogMinDate, resolveSelectedDateOnRollover } from '../li
 import {
   computeGoalStatus,
   computeRequiredWeeklyPace,
-  computeWorkoutLogCelebration,
   describeGoal,
   GOALS_START_YEAR,
   isGoalMet,
@@ -32,7 +31,9 @@ import {
 import { computeMemberStatusHistory } from '../lib/goalStatus';
 import { computeMemberYearAccounting } from '../lib/pauses';
 import { getPlannerFetchRange, resolvePlanForDate } from '../lib/plans';
+import { computeTodayCelebration } from '../lib/smallWins';
 import { computeStats } from '../lib/stats';
+import type { SmallWinsMode } from '../lib/storage';
 
 interface TodayScreenProps {
   todayDate: string;
@@ -53,6 +54,9 @@ interface TodayScreenProps {
   memberPauses?: MemberPause[];
   workedOutDates?: MemberWorkedOutDate[];
   goalHistory?: GoalHistoryEntry[];
+  smallWinsMode?: SmallWinsMode;
+  seenSmallWinIds?: ReadonlySet<string>;
+  onSmallWinTriggered?: (winId: string) => void;
   onSetCurrentGoal?: () => void;
   isNoGoalBannerDismissed?: boolean;
   onDismissNoGoalBanner?: () => void;
@@ -94,6 +98,9 @@ export function TodayScreen({
   memberPauses,
   workedOutDates,
   goalHistory,
+  smallWinsMode = 'off',
+  seenSmallWinIds,
+  onSmallWinTriggered,
   onSetCurrentGoal,
   isNoGoalBannerDismissed = false,
   onDismissNoGoalBanner,
@@ -165,16 +172,16 @@ export function TodayScreen({
     (selectedDate === todayDate ? todayLog : null);
 
   let selectedPlan: string | null = selectedDate === todayDate ? (todayPlan ?? null) : null;
+  const signedInPlanMap = new Map<string, Plan>();
+  const signedInRoutines = (planRoutines ?? []).filter(
+    (r) => r.memberId === signedInMemberId
+  );
   if (plans || planRoutines) {
-    const signedInPlanMap = new Map<string, Plan>();
     for (const p of plans ?? []) {
       if (p.memberId === signedInMemberId) {
         signedInPlanMap.set(p.date, p);
       }
     }
-    const signedInRoutines = (planRoutines ?? []).filter(
-      (r) => r.memberId === signedInMemberId
-    );
     selectedPlan = resolvePlanForDate(
       selectedDate,
       signedInPlanMap,
@@ -263,7 +270,8 @@ export function TodayScreen({
   const effectiveWorkedOutDates = signedInRow
     ? signedInWorkedOutDates
     : memberLogs.filter((l) => l.status === 'worked_out').map((l) => l.date);
-  const celebrationInfo = computeWorkoutLogCelebration({
+  const celebrationInfo = computeTodayCelebration({
+    mode: smallWinsMode,
     year: currentYear,
     targetDate: selectedDate,
     memberId: signedInMemberId,
@@ -271,7 +279,11 @@ export function TodayScreen({
     todayStatus: effectiveTodayStatus,
     workedOutDates: effectiveWorkedOutDates,
     goal: signedInGoal?.goal,
+    goalHistory: goalHistory ?? [],
     memberPauses: memberPauses ?? [],
+    memberPlanMap: signedInPlanMap,
+    memberRoutines: signedInRoutines,
+    seenWinIds: seenSmallWinIds,
   });
 
   const goalReplayInfo: WorkoutCelebrationInfo | null =
@@ -387,6 +399,7 @@ export function TodayScreen({
         celebrationHandleRef={todayCardCelebrationRef}
         onGoalCompleted={() => setGoalCompletionBurstKey((k) => k + 1)}
         onCelebrationCancelled={() => setGoalCompletionBurstKey(0)}
+        onSmallWinTriggered={onSmallWinTriggered}
         memberLogs={memberLogs}
         isSaving={isSaving}
         onSave={(status, note) => onSaveDayLog(selectedDate, status, note)}

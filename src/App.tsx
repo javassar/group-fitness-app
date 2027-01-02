@@ -61,12 +61,14 @@ import {
   getEarlyHolidayOptInKey,
   getGoalSetupSkipped,
   getNoGoalTodayBannerDismissed,
+  getSeenSmallWinIds,
   getStoredDemoMemberId,
   getStoredDemoMode,
   getStoredInstallHintDismissed,
   getStoredMemberId,
   getStoredNewYearsEligible,
   getStoredPasscode,
+  getStoredSmallWinsMode,
   getStoredTheme,
   getUnfeasibleGoalDismissal,
   getWrappedAutoOpened,
@@ -74,6 +76,7 @@ import {
   isDoodleGalleryQueryParam,
   isUnfeasibleGoalDismissedOnDate,
   isWrappedPreviewQueryParam,
+  markSmallWinSeen,
   resolveEffectiveTheme,
   saveUserThemeChoice,
   setEarlyGoalConfirmed,
@@ -85,9 +88,11 @@ import {
   setStoredInstallHintDismissed,
   setStoredMemberId,
   setStoredNewYearsEligible,
+  setStoredSmallWinsMode,
   setUnfeasibleGoalDismissal,
   setWrappedAutoOpened,
   setWrappedDismissedFromToday,
+  type SmallWinsMode,
   type UnfeasibleDismissal,
 } from './lib/storage';
 import { computeYearWrapped } from './lib/wrapped';
@@ -259,6 +264,7 @@ export function App() {
     getStoredInstallHintDismissed()
   );
   const [themeRevision, setThemeRevision] = useState(0);
+  const [smallWinsRevision, setSmallWinsRevision] = useState(0);
   const [holidayOfferPrompt, setHolidayOfferPrompt] = useState<HolidayOffer | null>(() =>
     getActiveHolidayOfferPrompt(toLocalDate(todayLocal()))
   );
@@ -373,6 +379,28 @@ export function App() {
       signedInMember: signedInMemberForTheme,
     });
     setThemeRevision((v) => v + 1);
+  };
+
+  const smallWinsMode: SmallWinsMode =
+    smallWinsRevision >= 0 && effectiveMemberId
+      ? getStoredSmallWinsMode(effectiveMemberId, isDemo)
+      : 'off';
+
+  const seenSmallWinIds =
+    smallWinsRevision >= 0 && effectiveMemberId
+      ? getSeenSmallWinIds(effectiveMemberId, currentYear, isDemo)
+      : new Set<string>();
+
+  const handleSelectSmallWinsMode = (nextMode: SmallWinsMode) => {
+    if (!effectiveMemberId) return;
+    setStoredSmallWinsMode(effectiveMemberId, nextMode, isDemo);
+    setSmallWinsRevision((v) => v + 1);
+  };
+
+  const handleSmallWinTriggered = (winId: string) => {
+    if (!effectiveMemberId) return;
+    markSmallWinSeen(effectiveMemberId, currentYear, winId, isDemo);
+    setSmallWinsRevision((v) => v + 1);
   };
 
   const handleToggleHolidayOffer = (enabled: boolean) => {
@@ -1745,6 +1773,9 @@ export function App() {
             memberPauses={memberPauses}
             workedOutDates={groupWorkedOutDates}
             goalHistory={goalHistory}
+            smallWinsMode={smallWinsMode}
+            seenSmallWinIds={seenSmallWinIds}
+            onSmallWinTriggered={handleSmallWinTriggered}
             onGoToSettings={() => setActiveTab('settings')}
             onDismissInstallHint={handleDismissInstallHint}
             onReviewUnlogged={() => {
@@ -1843,6 +1874,8 @@ export function App() {
             todayDate={effectiveCurrentDate}
             theme={theme}
             onSelectTheme={handleSelectTheme}
+            smallWinsMode={smallWinsMode}
+            onSelectSmallWinsMode={handleSelectSmallWinsMode}
             isDemo={isDemo}
             currentGoal={signedInGoal?.goal ?? null}
             currentYear={currentYear}

@@ -4304,6 +4304,35 @@ select {
   color: var(--text-muted);
 }
 
+.small-wins-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.small-wins-option-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-card-muted);
+  color: var(--text-main);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.small-wins-option-btn:hover {
+  border-color: var(--border-hover);
+}
+
+.small-wins-option-btn.is-active {
+  background-color: var(--accent-color);
+  border-color: var(--accent-border);
+  color: var(--text-on-accent);
+  font-weight: 700;
+}
+
 .btn-secondary {
   min-height: 44px;
   background-color: var(--bg-card-muted);

@@ -14,8 +14,10 @@ import {
 import { getReminderUiState, type ReminderUiState } from '../lib/reminderState';
 import { RemindersCard } from '../components/RemindersCard';
 import { PauseCard } from '../components/PauseCard';
+import { SmallWinsCard } from '../components/SmallWinsCard';
 import { ThemeCard } from '../components/ThemeCard';
 import { VacationPauseCard } from '../components/VacationPauseCard';
+import type { SmallWinsMode } from '../lib/storage';
 import type { ThemeId } from '../lib/themes';
 
 interface SettingsScreenProps {
@@ -27,6 +29,8 @@ interface SettingsScreenProps {
   todayDate: string;
   theme: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
+  smallWinsMode?: SmallWinsMode;
+  onSelectSmallWinsMode?: (mode: SmallWinsMode) => void;
   isDemo?: boolean;
   currentGoal?: Goal | null;
   currentYear?: number;
@@ -55,6 +59,8 @@ export function SettingsScreen({
   todayDate,
   theme,
   onSelectTheme,
+  smallWinsMode = 'off',
+  onSelectSmallWinsMode,
   isDemo: isDemoProp,
   currentGoal,
   currentYear,
@@ -401,6 +407,10 @@ export function SettingsScreen({
         isLoading={isLoading}
         onSetPausedUntil={handleSetPausedUntil}
       />
+
+      {onSelectSmallWinsMode && (
+        <SmallWinsCard mode={smallWinsMode} onSelectMode={onSelectSmallWinsMode} />
+      )}
     </div>
   );
 }

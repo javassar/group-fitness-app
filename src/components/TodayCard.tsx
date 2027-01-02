@@ -39,6 +39,7 @@ interface TodayCardProps {
   celebrationHandleRef?: RefObject<TodayCardCelebrationHandle | null>;
   onGoalCompleted?: () => void;
   onCelebrationCancelled?: () => void;
+  onSmallWinTriggered?: (winId: string) => void;
   memberLogs?: DayLog[];
   isSaving: boolean;
   onSave: (status: DayStatus, note: string | null) => Promise<boolean | void>;
@@ -62,6 +63,7 @@ export function TodayCard({
   celebrationHandleRef,
   onGoalCompleted,
   onCelebrationCancelled,
+  onSmallWinTriggered,
   memberLogs = [],
   isSaving,
   onSave,
@@ -178,6 +180,9 @@ export function TodayCard({
       if (ok) {
         setIsPrefilledFromPlan(false);
         runCelebrationRef.current(pendingCelebration);
+        if (pendingCelebration?.smallWinId) {
+          onSmallWinTriggered?.(pendingCelebration.smallWinId);
+        }
       }
       return;
     }
@@ -216,6 +221,9 @@ export function TodayCard({
       setIsPrefilledFromPlan(false);
       if (shouldCelebrate) {
         runCelebrationRef.current(pendingCelebration);
+        if (pendingCelebration?.smallWinId) {
+          onSmallWinTriggered?.(pendingCelebration.smallWinId);
+        }
       }
     }
   };

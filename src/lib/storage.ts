@@ -29,6 +29,10 @@ const KEY_NO_GOAL_TODAY_DISMISSED_PREFIX = 'gfa.noGoalTodayDismissed';
 const KEY_WRAPPED_DISMISSED_PREFIX = 'gfa.wrappedDismissedToday';
 const KEY_WRAPPED_SEEN_PREFIX = 'gfa.wrappedAutoOpened';
 const KEY_NEW_YEARS_ELIGIBLE_PREFIX = 'gfa.newYearsEligible';
+const KEY_SMALL_WINS_MODE_PREFIX = 'gfa.smallWinsMode';
+const KEY_SMALL_WINS_SEEN_PREFIX = 'gfa.smallWinsSeen';
+
+export type SmallWinsMode = 'off' | 'less' | 'more';
 
 export type UnfeasibleDismissal =
   | { mode: 'year' }
@@ -581,6 +585,69 @@ export function setStoredNewYearsEligible(
     wrappedScopedKey(KEY_NEW_YEARS_ELIGIBLE_PREFIX, memberId, newYearsYear, isDemo),
     eligible ? '1' : '0'
   );
+}
+
+function smallWinsModeKey(memberId: string, isDemo: boolean): string {
+  return `${KEY_SMALL_WINS_MODE_PREFIX}.${isDemo ? 'demo' : 'live'}.${memberId}`;
+}
+
+export function getStoredSmallWinsMode(
+  memberId: string,
+  isDemo = false
+): SmallWinsMode {
+  try {
+    const val = localStorage.getItem(smallWinsModeKey(memberId, isDemo));
+    if (val === 'less' || val === 'more') return val;
+    return 'off';
+  } catch {
+    return 'off';
+  }
+}
+
+export function setStoredSmallWinsMode(
+  memberId: string,
+  mode: SmallWinsMode,
+  isDemo = false
+): void {
+  if (mode === 'off') {
+    removeStorageValue(smallWinsModeKey(memberId, isDemo));
+    return;
+  }
+  setStorageValue(smallWinsModeKey(memberId, isDemo), mode);
+}
+
+export function getSeenSmallWinIds(
+  memberId: string,
+  year: number,
+  isDemo = false
+): Set<string> {
+  try {
+    const raw = localStorage.getItem(
+      wrappedScopedKey(KEY_SMALL_WINS_SEEN_PREFIX, memberId, year, isDemo)
+    );
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((item): item is string => typeof item === 'string'));
+  } catch {
+    return new Set();
+  }
+}
+
+export function markSmallWinSeen(
+  memberId: string,
+  year: number,
+  winId: string,
+  isDemo = false
+): Set<string> {
+  const next = getSeenSmallWinIds(memberId, year, isDemo);
+  next.add(winId);
+  const trimmed = Array.from(next).slice(-200);
+  setStorageValue(
+    wrappedScopedKey(KEY_SMALL_WINS_SEEN_PREFIX, memberId, year, isDemo),
+    JSON.stringify(trimmed)
+  );
+  return new Set(trimmed);
 }
 
 export function isWrappedPreviewQueryParam(

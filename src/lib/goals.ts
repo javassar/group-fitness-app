@@ -297,6 +297,7 @@ export interface WorkoutCelebrationInfo {
   goalUnitWord: string | null;
   isGoalCompletion: boolean;
   isFinalCountdown: boolean;
+  smallWinId?: string | null;
 }
 
 export const WORKOUT_MILESTONES = [50, 100, 200, 300] as const;
