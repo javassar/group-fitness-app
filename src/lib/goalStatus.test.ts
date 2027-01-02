@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MockDataClient } from '../data/mockClient';
-import type { Goal, GoalHistoryEntry, GroupStatsRow } from '../data/types';
+import type { Goal, GoalHistoryEntry, GroupStatsRow, MemberPause } from '../data/types';
+import {
+  evaluateMorningStreakRisk,
+  type StreakPauseRange,
+} from '../../api/_lib/streakRisk';
 import { daysInYear } from './dates';
 import { computeGoalStatus } from './goals';
 import { computeMemberYearAccounting } from './pauses';
@@ -531,5 +535,105 @@ describe('computeMemberStatusHistory and computeStatusHistory', () => {
       ],
     });
     expect(hist?.currentGoal).toEqual({ type: 'percent', value: 50 });
+  });
+
+  it('matches api/_lib/streakRisk evaluateMorningStreakRisk 1:1 across goals, pauses, and 24h changes', () => {
+    const isoSpan = (startDate: string, count: number): string[] => {
+      const [y, m, d] = startDate.split('-').map(Number);
+      return Array.from({ length: count }, (_, i) => {
+        const dt = new Date(Date.UTC(y, m - 1, d + i));
+        const yy = dt.getUTCFullYear();
+        const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getUTCDate()).padStart(2, '0');
+        return `${yy}-${mm}-${dd}`;
+      });
+    };
+
+    const scenarios: Array<{
+      label: string;
+      today: string;
+      workedOutDates: string[];
+      goalHistory: GoalHistoryEntry[];
+      pauses: MemberPause[];
+    }> = [
+      {
+        label: '90% goal after 1 rest day',
+        today: '2027-01-12',
+        workedOutDates: isoSpan('2027-01-01', 10),
+        goalHistory: [makeGoalEntry('2027-01-01', { type: 'percent', value: 90 })],
+        pauses: [],
+      },
+      {
+        label: '75% goal with pause block in week 1',
+        today: '2027-01-18',
+        workedOutDates: isoSpan('2027-01-08', 8),
+        goalHistory: [makeGoalEntry('2027-01-01', { type: 'percent', value: 75 })],
+        pauses: [{ memberId: MEMBER_ID, year: YEAR, startDate: '2027-01-01', endDate: '2027-01-07' }],
+      },
+      {
+        label: '24h collapsed goal change mid-month',
+        today: '2027-01-20',
+        workedOutDates: isoSpan('2027-01-01', 12),
+        goalHistory: [
+          makeGoalEntry('2027-01-01', { type: 'days', value: 200 }, null, '2027-01-01T08:00:00Z'),
+          makeGoalEntry('2027-01-15', { type: 'percent', value: 80 }, { type: 'days', value: 200 }, '2027-01-15T10:00:00Z'),
+          makeGoalEntry('2027-01-15', { type: 'percent', value: 65 }, { type: 'percent', value: 80 }, '2027-01-15T15:00:00Z'),
+        ],
+        pauses: [],
+      },
+    ];
+
+    for (const sc of scenarios) {
+      const before = computeMemberStatusHistory({
+        year: YEAR,
+        memberId: MEMBER_ID,
+        memberToday: sc.today,
+        todayStatus: null,
+        workedOutDates: sc.workedOutDates,
+        goalHistory: sc.goalHistory,
+        memberPauses: sc.pauses,
+      });
+      const afterRest = computeMemberStatusHistory({
+        year: YEAR,
+        memberId: MEMBER_ID,
+        memberToday: sc.today,
+        todayStatus: 'no_workout',
+        workedOutDates: sc.workedOutDates,
+        goalHistory: sc.goalHistory,
+        memberPauses: sc.pauses,
+      });
+      const accounting = computeMemberYearAccounting({
+        year: YEAR,
+        memberId: MEMBER_ID,
+        memberToday: sc.today,
+        todayStatus: null,
+        workedOutDates: sc.workedOutDates,
+        memberPauses: sc.pauses,
+      });
+      const met = before ? isGoalMet(before.currentGoal, YEAR, accounting) : false;
+      const expectedAtRisk =
+        !met && before?.state === 'on_track' && afterRest?.state === 'behind';
+
+      const riskPauses: StreakPauseRange[] = sc.pauses.map((p) => ({
+        startDate: p.startDate,
+        endDate: p.endDate,
+      }));
+      const actual = evaluateMorningStreakRisk({
+        memberToday: sc.today,
+        workedOutDates: sc.workedOutDates,
+        goalHistory: sc.goalHistory.map((h) => ({
+          oldGoal: h.oldGoal,
+          newGoal: h.newGoal,
+          changedAt: h.changedAt,
+          effectiveDate: h.effectiveDate,
+        })),
+        pauses: riskPauses,
+      });
+
+      expect(actual.atRisk, sc.label).toBe(expectedAtRisk);
+      if (actual.atRisk && before) {
+        expect(actual.currentStreakDays, sc.label).toBe(before.runDays);
+      }
+    }
   });
 });

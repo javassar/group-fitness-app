@@ -24,3 +24,22 @@ export function buildReminderMessage(
 
   return { title, body };
 }
+
+export function buildStreakReminderMessage(
+  streakDays: number,
+  plannedText?: string | null
+): ReminderMessage {
+  const safeDays = Math.max(1, Math.floor(streakDays));
+  const lead =
+    safeDays >= 3
+      ? `Don't break your ${safeDays}-day streak`
+      : 'Keep your streak alive';
+  const baseBody = `${lead} — resting today puts you behind pace.`;
+  const trimmedPlan = plannedText ? plannedText.trim() : '';
+  const body = trimmedPlan.length > 0 ? `${baseBody} Planned today: ${trimmedPlan}` : baseBody;
+
+  return {
+    title: 'Group Fitness',
+    body,
+  };
+}

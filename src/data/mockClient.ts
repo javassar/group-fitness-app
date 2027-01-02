@@ -16,6 +16,7 @@ import type {
   Plan,
   PlanRoutine,
   PlanRoutineInput,
+  ReminderSettings,
   WrappedNoteStatus,
 } from './types';
 import {
@@ -1081,6 +1082,7 @@ export class MockDataClient implements DataClient {
   }
 
   private pausedDates: Map<string, string | null> = new Map();
+  private streakReminderEnabledMap: Map<string, boolean> = new Map();
 
   async savePushSubscription(): Promise<void> {
     this.assertPasscode();
@@ -1090,14 +1092,22 @@ export class MockDataClient implements DataClient {
     this.assertPasscode();
   }
 
-  async getReminderSettings(memberId: string): Promise<{ pausedUntil: string | null }> {
+  async getReminderSettings(memberId: string): Promise<ReminderSettings> {
     this.assertPasscode();
-    return { pausedUntil: this.pausedDates.get(memberId) ?? null };
+    return {
+      pausedUntil: this.pausedDates.get(memberId) ?? null,
+      streakReminderEnabled: this.streakReminderEnabledMap.get(memberId) ?? false,
+    };
   }
 
   async setRemindersPausedUntil(memberId: string, date: string | null): Promise<void> {
     this.assertPasscode();
     this.pausedDates.set(memberId, date);
+  }
+
+  async setStreakReminderEnabled(memberId: string, enabled: boolean): Promise<void> {
+    this.assertPasscode();
+    this.streakReminderEnabledMap.set(memberId, enabled);
   }
 
   async getGoals(year: number): Promise<MemberGoal[]> {

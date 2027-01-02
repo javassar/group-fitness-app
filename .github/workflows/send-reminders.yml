@@ -2,7 +2,7 @@ name: Send Hourly Workout Reminders
 
 on:
   schedule:
-    # Run every hour so each member receives their ~8pm reminder in their own time zone
+    # Run every hour so members receive ~8am opt-in streak alerts and ~8pm reminders in their own time zone
     - cron: '0 * * * *'
   workflow_dispatch:
 

@@ -6,6 +6,9 @@ interface RemindersCardProps {
   isLoading: boolean;
   isSendingTest?: boolean;
   testMessage?: { type: 'success' | 'error'; text: string } | null;
+  streakReminderEnabled?: boolean;
+  isTogglingStreakReminder?: boolean;
+  onToggleStreakReminder?: (enabled: boolean) => Promise<void>;
   onTurnOn: () => Promise<void>;
   onTurnOff: () => Promise<void>;
   onSendTest?: () => Promise<void>;
@@ -17,6 +20,9 @@ export function RemindersCard({
   isLoading,
   isSendingTest,
   testMessage,
+  streakReminderEnabled = false,
+  isTogglingStreakReminder = false,
+  onToggleStreakReminder,
   onTurnOn,
   onTurnOff,
   onSendTest,
@@ -87,6 +93,27 @@ export function RemindersCard({
                 {isLoading ? 'Turning off...' : 'Turn off reminders'}
               </button>
             </div>
+            {onToggleStreakReminder && (
+              <label className="reminders-optin-row">
+                <input
+                  type="checkbox"
+                  className="reminders-optin-checkbox"
+                  checked={streakReminderEnabled}
+                  disabled={isLoading || isTogglingStreakReminder}
+                  onChange={(e) => {
+                    void onToggleStreakReminder(e.target.checked);
+                  }}
+                />
+                <span className="reminders-optin-copy">
+                  <span className="reminders-optin-title">
+                    Morning streak-saver alert (~8am)
+                  </span>
+                  <span className="reminders-optin-desc">
+                    Opt-in: get a morning notification only if not working out today will lose your on-track streak.
+                  </span>
+                </span>
+              </label>
+            )}
             {testMessage && (
               <p
                 className={

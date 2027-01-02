@@ -18,6 +18,7 @@ import type {
   Plan,
   PlanRoutine,
   PlanRoutineInput,
+  ReminderSettings,
   RoutineFrequency,
   WrappedNoteStatus,
 } from './types';
@@ -223,7 +224,7 @@ export class SupabaseDataClient implements DataClient {
     }
   }
 
-  async getReminderSettings(memberId: string): Promise<{ pausedUntil: string | null }> {
+  async getReminderSettings(memberId: string): Promise<ReminderSettings> {
     const { data, error } = await this.client.rpc('get_reminder_settings', {
       p_passcode: this.passcode,
       p_member_id: memberId,
@@ -233,9 +234,15 @@ export class SupabaseDataClient implements DataClient {
     }
     const row =
       Array.isArray(data) && data.length > 0
-        ? (data[0] as { paused_until: string | null })
+        ? (data[0] as {
+            paused_until: string | null;
+            streak_reminder_enabled?: boolean | null;
+          })
         : null;
-    return { pausedUntil: row?.paused_until ?? null };
+    return {
+      pausedUntil: row?.paused_until ?? null,
+      streakReminderEnabled: row?.streak_reminder_enabled === true,
+    };
   }
 
   async setRemindersPausedUntil(memberId: string, date: string | null): Promise<void> {
@@ -243,6 +250,17 @@ export class SupabaseDataClient implements DataClient {
       p_passcode: this.passcode,
       p_member_id: memberId,
       p_paused_until: date,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  async setStreakReminderEnabled(memberId: string, enabled: boolean): Promise<void> {
+    const { error } = await this.client.rpc('set_streak_reminder_enabled', {
+      p_passcode: this.passcode,
+      p_member_id: memberId,
+      p_enabled: enabled,
     });
     if (error) {
       throw new Error(error.message);

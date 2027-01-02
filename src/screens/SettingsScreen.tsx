@@ -73,7 +73,9 @@ export function SettingsScreen({
   const isDemo = isDemoProp ?? isMockMode();
   const [reminderState, setReminderState] = useState<ReminderUiState>('off');
   const [pausedUntil, setPausedUntil] = useState<string | null>(null);
+  const [streakReminderEnabled, setStreakReminderEnabled] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isTogglingStreakReminder, setIsTogglingStreakReminder] = useState(false);
   const [isTogglingPause, setIsTogglingPause] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [testMessage, setTestMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -111,11 +113,12 @@ export function SettingsScreen({
       });
     }
 
-    // Load pause settings
+    // Load pause & opt-in streak reminder settings
     if (!isDemo) {
       try {
         const settings = await client.getReminderSettings(signedInMemberId);
         setPausedUntil(settings.pausedUntil);
+        setStreakReminderEnabled(settings.streakReminderEnabled);
       } catch {
         // Silently ignore
       }
@@ -199,6 +202,21 @@ export function SettingsScreen({
       setErrorMessage(msg);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleToggleStreakReminder = async (enabled: boolean) => {
+    setIsTogglingStreakReminder(true);
+    setErrorMessage(null);
+    setStreakReminderEnabled(enabled);
+    try {
+      await client.setStreakReminderEnabled(signedInMemberId, enabled);
+    } catch (err) {
+      setStreakReminderEnabled(!enabled);
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMessage(msg);
+    } finally {
+      setIsTogglingStreakReminder(false);
     }
   };
 
@@ -368,6 +386,9 @@ export function SettingsScreen({
         isLoading={isLoading}
         isSendingTest={isSendingTest}
         testMessage={testMessage}
+        streakReminderEnabled={streakReminderEnabled}
+        isTogglingStreakReminder={isTogglingStreakReminder}
+        onToggleStreakReminder={handleToggleStreakReminder}
         onTurnOn={handleTurnOn}
         onTurnOff={handleTurnOff}
         onSendTest={handleSendTest}

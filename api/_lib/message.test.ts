@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReminderMessage } from './message.js';
+import { buildReminderMessage, buildStreakReminderMessage } from './message.js';
 
 describe('buildReminderMessage', () => {
   it('gives the Nobody text when loggedCount is 0 and memberCount is 5', () => {
@@ -38,6 +38,31 @@ describe('buildReminderMessage', () => {
     expect(buildReminderMessage(0, 5, '   ')).toEqual({
       title: 'Group Fitness',
       body: 'Nobody has logged today yet. Log yours.',
+    });
+  });
+});
+
+describe('buildStreakReminderMessage', () => {
+  it('shows streak length when >= 3 days and omits it for 1-2 day streaks', () => {
+    expect(buildStreakReminderMessage(14)).toEqual({
+      title: 'Group Fitness',
+      body: "Don't break your 14-day streak — resting today puts you behind pace.",
+    });
+    expect(buildStreakReminderMessage(3)).toEqual({
+      title: 'Group Fitness',
+      body: "Don't break your 3-day streak — resting today puts you behind pace.",
+    });
+    expect(buildStreakReminderMessage(2)).toEqual({
+      title: 'Group Fitness',
+      body: 'Keep your streak alive — resting today puts you behind pace.',
+    });
+    expect(buildStreakReminderMessage(1, '  upper body  ')).toEqual({
+      title: 'Group Fitness',
+      body: 'Keep your streak alive — resting today puts you behind pace. Planned today: upper body',
+    });
+    expect(buildStreakReminderMessage(7, '  5k run  ')).toEqual({
+      title: 'Group Fitness',
+      body: "Don't break your 7-day streak — resting today puts you behind pace. Planned today: 5k run",
     });
   });
 });

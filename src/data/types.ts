@@ -113,6 +113,11 @@ export interface PlanRoutineInput {
   anchorDate?: string | null;
 }
 
+export interface ReminderSettings {
+  pausedUntil: string | null;
+  streakReminderEnabled: boolean;
+}
+
 export interface DataClient {
   checkPasscode(passcode: string): Promise<boolean>;
   listMembers(): Promise<Member[]>;
@@ -123,8 +128,9 @@ export interface DataClient {
   clearDayLog(memberId: string, date: string): Promise<void>;
   savePushSubscription(memberId: string, sub: { endpoint: string; p256dh: string; auth: string }): Promise<void>;
   removePushSubscription(endpoint: string): Promise<void>;
-  getReminderSettings(memberId: string): Promise<{ pausedUntil: string | null }>;
+  getReminderSettings(memberId: string): Promise<ReminderSettings>;
   setRemindersPausedUntil(memberId: string, date: string | null): Promise<void>;
+  setStreakReminderEnabled(memberId: string, enabled: boolean): Promise<void>;
   getGoals(year: number): Promise<MemberGoal[]>;
   setGoal(memberId: string, year: number, goal: Goal): Promise<void>;
   getGoalChanges(year: number): Promise<GoalChange[]>;

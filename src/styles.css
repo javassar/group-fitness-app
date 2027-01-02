@@ -4266,6 +4266,44 @@ select {
   gap: 12px;
 }
 
+.reminders-optin-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background-color: var(--bg-card-muted);
+  cursor: pointer;
+}
+
+.reminders-optin-checkbox {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--accent-color);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.reminders-optin-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reminders-optin-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.reminders-optin-desc {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
 .btn-secondary {
   min-height: 44px;
   background-color: var(--bg-card-muted);

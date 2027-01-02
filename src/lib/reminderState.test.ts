@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MockDataClient } from '../data/mockClient';
 import { getReminderUiState } from './reminderState';
 
 describe('getReminderUiState', () => {
@@ -92,5 +93,31 @@ describe('getReminderUiState', () => {
         hasSubscription: false,
       })
     ).toBe('off');
+  });
+});
+
+describe('streak reminder opt-in preference', () => {
+  it('defaults to false (opt-in) and toggles per member', async () => {
+    const client = new MockDataClient('test');
+
+    expect(await client.getReminderSettings('m-gray')).toEqual({
+      pausedUntil: null,
+      streakReminderEnabled: false,
+    });
+    expect(await client.getReminderSettings('m-jackie')).toEqual({
+      pausedUntil: null,
+      streakReminderEnabled: false,
+    });
+
+    await client.setStreakReminderEnabled('m-gray', true);
+
+    expect(await client.getReminderSettings('m-gray')).toEqual({
+      pausedUntil: null,
+      streakReminderEnabled: true,
+    });
+    expect(await client.getReminderSettings('m-jackie')).toEqual({
+      pausedUntil: null,
+      streakReminderEnabled: false,
+    });
   });
 });
