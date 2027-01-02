@@ -109,7 +109,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   },
   {
     id: 'matcha',
-    name: 'Matcha & Cream',
+    name: 'Chic Matcha-llenial',
     description: 'Warm neutrals and green accents',
     colorScheme: 'light',
     metaThemeColor: '#EFECE4',
@@ -126,7 +126,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   {
     
     id: 'espresso',
-    name: 'Espresso & Clay',
+    name: 'Coffeehouse',
     description: 'Roasted mocha and desert terracotta',
     colorScheme: 'dark',
     metaThemeColor: '#1C1512',
@@ -156,7 +156,7 @@ export const THEME_OPTIONS: readonly ThemeOption[] = [
   },
   {
     id: 'paper',
-    name: 'Paper & Ink',
+    name: 'New York Times',
     description: 'Crisp newsprint and editorial ink',
     colorScheme: 'light',
     metaThemeColor: '#EAE7E1',

@@ -31,6 +31,8 @@ const KEY_WRAPPED_SEEN_PREFIX = 'gfa.wrappedAutoOpened';
 const KEY_NEW_YEARS_ELIGIBLE_PREFIX = 'gfa.newYearsEligible';
 const KEY_SMALL_WINS_MODE_PREFIX = 'gfa.smallWinsMode';
 const KEY_SMALL_WINS_SEEN_PREFIX = 'gfa.smallWinsSeen';
+const KEY_QUARTER_AUTO_OPENED_PREFIX = 'gfa.quarterAutoOpened';
+const KEY_QUARTER_DISMISSED_PREFIX = 'gfa.quarterDismissed';
 
 export type SmallWinsMode = 'off' | 'less' | 'more';
 
@@ -669,5 +671,92 @@ export function isDoodleGalleryQueryParam(
     return params.get('doodleGallery') === '1';
   } catch {
     return false;
+  }
+}
+
+export type QuarterPreviewParam = 'auto' | 1 | 2 | 3 | null;
+
+function quarterScopedKey(
+  prefix: string,
+  memberId: string,
+  year: number,
+  quarter: 1 | 2 | 3,
+  isDemo: boolean
+): string {
+  return `${prefix}.${isDemo ? 'demo' : 'live'}.${year}.Q${quarter}.${memberId}`;
+}
+
+export function getQuarterAutoOpened(
+  memberId: string,
+  year: number,
+  quarter: 1 | 2 | 3,
+  isDemo = false
+): boolean {
+  try {
+    return (
+      localStorage.getItem(
+        quarterScopedKey(KEY_QUARTER_AUTO_OPENED_PREFIX, memberId, year, quarter, isDemo)
+      ) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function setQuarterAutoOpened(
+  memberId: string,
+  year: number,
+  quarter: 1 | 2 | 3,
+  isDemo = false
+): void {
+  setStorageValue(
+    quarterScopedKey(KEY_QUARTER_AUTO_OPENED_PREFIX, memberId, year, quarter, isDemo),
+    '1'
+  );
+}
+
+export function getQuarterDismissedFromToday(
+  memberId: string,
+  year: number,
+  quarter: 1 | 2 | 3,
+  isDemo = false
+): boolean {
+  try {
+    return (
+      localStorage.getItem(
+        quarterScopedKey(KEY_QUARTER_DISMISSED_PREFIX, memberId, year, quarter, isDemo)
+      ) === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function setQuarterDismissedFromToday(
+  memberId: string,
+  year: number,
+  quarter: 1 | 2 | 3,
+  isDemo = false
+): void {
+  setStorageValue(
+    quarterScopedKey(KEY_QUARTER_DISMISSED_PREFIX, memberId, year, quarter, isDemo),
+    '1'
+  );
+}
+
+export function getQuarterPreviewQueryParam(
+  search: string = typeof window !== 'undefined' ? window.location.search : ''
+): QuarterPreviewParam {
+  try {
+    const params = new URLSearchParams(search);
+    const raw = params.get('quarterPreview')?.trim().toLowerCase();
+    if (!raw) return null;
+    if (raw === '1' || raw === 'auto' || raw === 'true') return 'auto';
+    if (raw === 'q1') return 1;
+    if (raw === 'q2' || raw === '2') return 2;
+    if (raw === 'q3' || raw === '3') return 3;
+    return null;
+  } catch {
+    return null;
   }
 }

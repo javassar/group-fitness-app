@@ -48,6 +48,13 @@ interface SettingsScreenProps {
     isPreview: boolean;
   } | null;
   onOpenWrapped?: () => void;
+  quarterEntry?: {
+    label: 'Q1' | 'Q2' | 'Q3';
+    rangeLabel: string;
+    year: number;
+    isPreview: boolean;
+  } | null;
+  onOpenQuarterCheckIn?: () => void;
 }
 
 export function SettingsScreen({
@@ -75,6 +82,8 @@ export function SettingsScreen({
   onConfigureNextYearGoal,
   wrappedEntry = null,
   onOpenWrapped,
+  quarterEntry = null,
+  onOpenQuarterCheckIn,
 }: SettingsScreenProps) {
   const isDemo = isDemoProp ?? isMockMode();
   const [reminderState, setReminderState] = useState<ReminderUiState>('off');
@@ -367,6 +376,32 @@ export function SettingsScreen({
                 {wrappedEntry.isPreview
                   ? `Preview ${wrappedEntry.year} Wrapped`
                   : `Open ${wrappedEntry.year} Wrapped`}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {quarterEntry && onOpenQuarterCheckIn && (
+        <section className="settings-card" aria-label={`${quarterEntry.label} Check-In`}>
+          <h2 className="settings-card-title">
+            {quarterEntry.label} Check-In{quarterEntry.isPreview ? ' (Preview)' : ''}
+          </h2>
+          <div className="settings-section-body">
+            <p className="settings-explanation">
+              {quarterEntry.isPreview
+                ? `Preview your ${quarterEntry.label} (${quarterEntry.rangeLabel} ${quarterEntry.year}) snapshot, weekly pace graph, and habit insights.`
+                : `Revisit your ${quarterEntry.label} (${quarterEntry.rangeLabel}) snapshot, goal pace, and exercise rhythm anytime.`}
+            </p>
+            <div className="settings-btn-row">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={onOpenQuarterCheckIn}
+              >
+                {quarterEntry.isPreview
+                  ? `Preview ${quarterEntry.label} Check-In`
+                  : `Open ${quarterEntry.label} Check-In`}
               </button>
             </div>
           </div>

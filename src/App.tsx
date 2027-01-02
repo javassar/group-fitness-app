@@ -61,6 +61,9 @@ import {
   getEarlyHolidayOptInKey,
   getGoalSetupSkipped,
   getNoGoalTodayBannerDismissed,
+  getQuarterAutoOpened,
+  getQuarterDismissedFromToday,
+  getQuarterPreviewQueryParam,
   getSeenSmallWinIds,
   getStoredDemoMemberId,
   getStoredDemoMode,
@@ -83,6 +86,8 @@ import {
   setEarlyHolidayOptIn,
   setGoalSetupSkipped,
   setNoGoalTodayBannerDismissed,
+  setQuarterAutoOpened,
+  setQuarterDismissedFromToday,
   setStoredDemoMemberId,
   setStoredDemoMode,
   setStoredInstallHintDismissed,
@@ -96,6 +101,12 @@ import {
   type UnfeasibleDismissal,
 } from './lib/storage';
 import { computeYearWrapped } from './lib/wrapped';
+import {
+  buildSampleQuarterlySummary,
+  computeQuarterlyCheckIn,
+  getActiveQuarterWindow,
+} from './lib/quarterly';
+import { QuarterlyCheckInModal } from './components/QuarterlyCheckInModal';
 import {
   applyTheme,
   getBirthdayThemeOverride,
@@ -227,6 +238,11 @@ export function App() {
   const [isWrappedOpen, setIsWrappedOpen] = useState(false);
   const [sessionWrappedHandledKeys, setSessionWrappedHandledKeys] = useState<string[]>([]);
   const [sessionWrappedDismissedKey, setSessionWrappedDismissedKey] = useState<string | null>(
+    null
+  );
+  const [quarterYearLogs, setQuarterYearLogs] = useState<GroupYearLogEntry[] | null>(null);
+  const [isQuarterOpen, setIsQuarterOpen] = useState(false);
+  const [sessionQuarterDismissedKey, setSessionQuarterDismissedKey] = useState<string | null>(
     null
   );
   const [sessionUnfeasibleDismissal, setSessionUnfeasibleDismissal] = useState<{
@@ -435,6 +451,9 @@ export function App() {
     setIsWrappedOpen(false);
     setSessionWrappedHandledKeys([]);
     setSessionWrappedDismissedKey(null);
+    setQuarterYearLogs(null);
+    setIsQuarterOpen(false);
+    setSessionQuarterDismissedKey(null);
     setSessionUnfeasibleDismissal(null);
     setGoalErrorMessage(null);
     setViewingMemberLogs([]);
@@ -480,6 +499,9 @@ export function App() {
     setIsWrappedOpen(false);
     setSessionWrappedHandledKeys([]);
     setSessionWrappedDismissedKey(null);
+    setQuarterYearLogs(null);
+    setIsQuarterOpen(false);
+    setSessionQuarterDismissedKey(null);
     setSessionUnfeasibleDismissal(null);
     setHasLoadedInitial(false);
     setActiveTab('today');
@@ -704,6 +726,32 @@ export function App() {
               })
           : Promise.resolve<Plan[]>([]);
 
+      const quarterPreviewParam = getQuarterPreviewQueryParam();
+      const loadQuarterWindow =
+        currentYear >= GOALS_START_YEAR
+          ? getActiveQuarterWindow(currentDate, quarterPreviewParam)
+          : null;
+      const quarterLogsPromise =
+        loadQuarterWindow !== null
+          ? targetWrappedYear === loadQuarterWindow.year
+            ? wrappedLogsPromise
+            : client.getGroupYearLogs(loadQuarterWindow.year).catch((err) => {
+                if (isMissingRpcError(err)) return [] as GroupYearLogEntry[];
+                throw err;
+              })
+          : Promise.resolve<GroupYearLogEntry[] | null>(null);
+      const quarterPlansPromise =
+        loadQuarterWindow !== null
+          ? targetWrappedYear === loadQuarterWindow.year
+            ? wrappedYearPlansPromise
+            : client
+                .getPlans(`${loadQuarterWindow.year}-01-01`, loadQuarterWindow.evalEnd)
+                .catch((err) => {
+                  if (isMissingRpcError(err)) return [] as Plan[];
+                  throw err;
+                })
+          : Promise.resolve<Plan[]>([]);
+
       const mergePlansSnapshot = (loadedPlans: Plan[]) => {
         loadedPlanRangesRef.current = mergePlanRanges(loadedPlanRangesRef.current, {
           startDate: planStart,
@@ -739,6 +787,8 @@ export function App() {
           wPastHistory,
           wPastPauses,
           wYearPlans,
+          qLogs,
+          qPlans,
         ] = await Promise.all([
           client.getGoals(currentYear),
           nextYearGoalsPromise,
@@ -755,6 +805,8 @@ export function App() {
           wrappedPastHistoryPromise,
           wrappedPastPausesPromise,
           wrappedYearPlansPromise,
+          quarterLogsPromise,
+          quarterPlansPromise,
         ]);
         if (requestSeq !== loadSeqRef.current) return;
         setMemberGoals(goals);
@@ -764,9 +816,51 @@ export function App() {
         setPrevYearPauses(loadedPrevPauses);
         setGroupWorkedOutDates(workedOutDates);
         setGoalHistory(history);
-        mergePlansSnapshot(loadedPlans);
+        const allFetchedPlans =
+          qPlans.length > 0 ? [...loadedPlans, ...qPlans] : loadedPlans;
+        mergePlansSnapshot(allFetchedPlans);
         setPlanRoutines(loadedRoutines);
         setWrappedNoteStatus(wNoteStatus);
+        if (loadQuarterWindow && qLogs !== null) {
+          setQuarterYearLogs(qLogs);
+          if (loadQuarterWindow.isAutoOpenWindow || quarterPreviewParam !== null) {
+            const qGoal = goals.find((g) => g.memberId === effectiveMemberId)?.goal ?? null;
+            const qTodayStatus = logs.find((l) => l.date === currentDate)?.status ?? null;
+            const qSummary = computeQuarterlyCheckIn({
+              year: loadQuarterWindow.year,
+              quarter: loadQuarterWindow.quarter,
+              todayDate: currentDate,
+              isPreview: loadQuarterWindow.isPreview,
+              memberId: effectiveMemberId,
+              memberName: signedInMember?.name ?? '',
+              yearLogs: qLogs,
+              memberGoal: qGoal,
+              memberPauses: pauses,
+              plans: allFetchedPlans,
+              planRoutines: loadedRoutines,
+              todayStatus: qTodayStatus,
+            });
+            if (
+              (qSummary.eligibility !== 'none' || quarterPreviewParam !== null) &&
+              !getQuarterAutoOpened(
+                effectiveMemberId,
+                loadQuarterWindow.year,
+                loadQuarterWindow.quarter,
+                isDemo
+              )
+            ) {
+              setQuarterAutoOpened(
+                effectiveMemberId,
+                loadQuarterWindow.year,
+                loadQuarterWindow.quarter,
+                isDemo
+              );
+              setIsQuarterOpen(true);
+            }
+          }
+        } else {
+          setQuarterYearLogs(null);
+        }
         if (targetWrappedYear !== null) {
           setWrappedDataset({
             year: targetWrappedYear,
@@ -1453,6 +1547,50 @@ export function App() {
         })
       : null;
 
+  const quarterPreviewParam = getQuarterPreviewQueryParam();
+  const activeQuarterWindow =
+    currentYear >= GOALS_START_YEAR
+      ? getActiveQuarterWindow(effectiveCurrentDate, quarterPreviewParam)
+      : null;
+
+  const quarterSummary = (() => {
+    if (!activeQuarterWindow || quarterYearLogs === null) return null;
+    const mergedByKey = new Map<string, GroupYearLogEntry>();
+    for (const row of quarterYearLogs) {
+      mergedByKey.set(`${row.memberId}:${row.logDate}`, row);
+    }
+    const yearPrefix = `${activeQuarterWindow.year}-`;
+    for (const l of memberLogs) {
+      if (!l.date.startsWith(yearPrefix)) continue;
+      const key = `${signedInMember.id}:${l.date}`;
+      const existing = mergedByKey.get(key);
+      if (existing && existing.status === l.status) continue;
+      mergedByKey.set(key, {
+        memberId: signedInMember.id,
+        logDate: l.date,
+        status: l.status,
+        loggedSameDay: l.date === effectiveCurrentDate,
+        loggedLocalAt: existing?.loggedLocalAt ?? null,
+      });
+    }
+    return computeQuarterlyCheckIn({
+      year: activeQuarterWindow.year,
+      quarter: activeQuarterWindow.quarter,
+      todayDate: effectiveCurrentDate,
+      isPreview: activeQuarterWindow.isPreview,
+      memberId: signedInMember.id,
+      memberName: signedInMember.name,
+      yearLogs: Array.from(mergedByKey.values()),
+      memberGoal: signedInGoal?.goal ?? null,
+      memberPauses,
+      plans,
+      planRoutines,
+      todayStatus: signedInRow
+        ? signedInRow.todayStatus
+        : (signedInTodayLog?.status ?? null),
+    });
+  })();
+
   const isJan1 = effectiveCurrentDate === `${currentYear}-01-01`;
   const wrappedScopeKey = wrappedSummary
     ? `${isDemo ? 'demo' : 'live'}:${wrappedSummary.year}:${signedInMember.id}`
@@ -1666,6 +1804,44 @@ export function App() {
     isJanuaryWindow && wrappedSummary !== null && !isWrappedDismissedFromToday;
   const showWrappedInSettings =
     wrappedSummary !== null && (isQ1WrappedWindow || isWrappedPreview);
+  const quarterScopeKey = activeQuarterWindow
+    ? `${isDemo ? 'demo' : 'live'}:${activeQuarterWindow.year}:Q${activeQuarterWindow.quarter}:${signedInMember.id}`
+    : null;
+  const isQuarterDismissedFromToday =
+    activeQuarterWindow !== null &&
+    quarterScopeKey !== null &&
+    (sessionQuarterDismissedKey === quarterScopeKey ||
+      getQuarterDismissedFromToday(
+        signedInMember.id,
+        activeQuarterWindow.year,
+        activeQuarterWindow.quarter,
+        isDemo
+      ));
+  const showQuarterTodayCard =
+    Boolean(
+      activeQuarterWindow?.isBannerWindow &&
+        quarterSummary &&
+        quarterSummary.eligibility !== 'none'
+    ) && !isQuarterDismissedFromToday;
+  const hasRealQuarterData =
+    quarterSummary !== null && quarterSummary.eligibility !== 'none';
+  const effectiveQuarterModalSummary = hasRealQuarterData
+    ? quarterSummary
+    : quarterPreviewParam !== null || isDemo
+    ? buildSampleQuarterlySummary(
+        quarterPreviewParam === 2
+          ? 'ten_day_q2'
+          : quarterPreviewParam === 3
+          ? 'eod_q3'
+          : 'mwf_q1',
+        currentYear,
+        signedInMember.name
+      )
+    : null;
+  const showQuarterInSettings = Boolean(
+    hasRealQuarterData ||
+      (currentYear >= GOALS_START_YEAR && (quarterPreviewParam !== null || isDemo))
+  );
   const canEditNextYearGoalInWrapped =
     wrappedSummary !== null &&
     (wrappedSummary.year === currentYear
@@ -1707,6 +1883,13 @@ export function App() {
     !showWrappedModal &&
     !showEarlyGoalConfirmModal &&
     !showUnfeasibleGoalModal;
+  const showQuarterModal =
+    isQuarterOpen &&
+    effectiveQuarterModalSummary !== null &&
+    !showWrappedModal &&
+    !showEarlyGoalConfirmModal &&
+    !showUnfeasibleGoalModal &&
+    !showHolidayOfferModal;
 
   return (
     <div className="app-layout">
@@ -1820,6 +2003,28 @@ export function App() {
               setWrappedDismissedFromToday(signedInMember.id, wrappedSummary.year, isDemo);
               setSessionWrappedDismissedKey(wrappedScopeKey);
             }}
+            quarterBanner={
+              showQuarterTodayCard && quarterSummary
+                ? {
+                    label: quarterSummary.label,
+                    rangeLabel: quarterSummary.rangeLabel,
+                    workouts: quarterSummary.quarterWorkouts,
+                    percent: quarterSummary.quarterPercent,
+                    isPreview: quarterSummary.isPreview,
+                  }
+                : null
+            }
+            onOpenQuarterCheckIn={() => setIsQuarterOpen(true)}
+            onDismissQuarterCheckIn={() => {
+              if (!activeQuarterWindow || !quarterScopeKey) return;
+              setQuarterDismissedFromToday(
+                signedInMember.id,
+                activeQuarterWindow.year,
+                activeQuarterWindow.quarter,
+                isDemo
+              );
+              setSessionQuarterDismissedKey(quarterScopeKey);
+            }}
           />
         )}
         {activeTab === 'history' && (
@@ -1907,6 +2112,17 @@ export function App() {
                 : null
             }
             onOpenWrapped={() => setIsWrappedOpen(true)}
+            quarterEntry={
+              showQuarterInSettings && effectiveQuarterModalSummary
+                ? {
+                    label: effectiveQuarterModalSummary.label,
+                    rangeLabel: effectiveQuarterModalSummary.rangeLabel,
+                    year: effectiveQuarterModalSummary.year,
+                    isPreview: effectiveQuarterModalSummary.isPreview,
+                  }
+                : null
+            }
+            onOpenQuarterCheckIn={() => setIsQuarterOpen(true)}
           />
         )}
       </main>
@@ -2011,6 +2227,34 @@ export function App() {
           enabled={holidayPromptEnabled}
           onToggle={handleToggleHolidayOffer}
           onDismiss={handleDismissHolidayOffer}
+        />
+      )}
+
+      {showQuarterModal && effectiveQuarterModalSummary && (
+        <QuarterlyCheckInModal
+          summary={effectiveQuarterModalSummary}
+          hasRealData={hasRealQuarterData}
+          onAdjustGoal={
+            effectiveQuarterModalSummary.goalPath?.canAdjustGoal
+              ? () => {
+                  setIsQuarterOpen(false);
+                  setSkipFrictionPassage(true);
+                  setIsPenaltyFreeGoalChange(false);
+                  setIsChangingGoal(true);
+                }
+              : undefined
+          }
+          onClose={() => {
+            setIsQuarterOpen(false);
+            if (quarterScopeKey && activeQuarterWindow) {
+              setQuarterAutoOpened(
+                signedInMember.id,
+                activeQuarterWindow.year,
+                activeQuarterWindow.quarter,
+                isDemo
+              );
+            }
+          }}
         />
       )}
 

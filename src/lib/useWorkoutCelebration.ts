@@ -348,7 +348,7 @@ export function useWorkoutCelebration({
       celebrationTimerRef.current = setTimeout(() => {
         setActiveCelebration(null);
         celebrationTimerRef.current = null;
-      }, isGoalCompletion ? 10250 : 2400);
+      }, isGoalCompletion ? 10250 : 3400);
     } else {
       setActiveCelebration(null);
     }

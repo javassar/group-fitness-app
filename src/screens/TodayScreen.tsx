@@ -70,6 +70,15 @@ interface TodayScreenProps {
   } | null;
   onOpenWrapped?: () => void;
   onDismissWrapped?: () => void;
+  quarterBanner?: {
+    label: 'Q1' | 'Q2' | 'Q3';
+    rangeLabel: string;
+    workouts: number;
+    percent: number;
+    isPreview: boolean;
+  } | null;
+  onOpenQuarterCheckIn?: () => void;
+  onDismissQuarterCheckIn?: () => void;
   onGoToSettings?: () => void;
   onDismissInstallHint: () => void;
   onReviewUnlogged: () => void;
@@ -110,6 +119,9 @@ export function TodayScreen({
   wrappedBanner = null,
   onOpenWrapped,
   onDismissWrapped,
+  quarterBanner = null,
+  onOpenQuarterCheckIn,
+  onDismissQuarterCheckIn,
   onGoToSettings,
   onDismissInstallHint,
   onReviewUnlogged,
@@ -373,6 +385,46 @@ export function TodayScreen({
                 type="button"
                 className="btn-text-link wrapped-today-dismiss-btn"
                 onClick={onDismissWrapped}
+                title="Hide from Today (still available in Settings)"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {quarterBanner && onOpenQuarterCheckIn && (
+        <aside
+          className="wrapped-today-card"
+          aria-label={`${quarterBanner.label} Check-In notice`}
+        >
+          <div className="wrapped-today-info">
+            <div className="wrapped-today-title-row">
+              <SparkleStarIcon size={15} className="wrapped-today-icon" />
+              <span className="wrapped-today-title">
+                Your {quarterBanner.label} Check-In is ready
+                {quarterBanner.isPreview ? ' (Preview)' : ''}
+              </span>
+            </div>
+            <span className="wrapped-today-sub">
+              {quarterBanner.rangeLabel} · {quarterBanner.workouts}{' '}
+              {quarterBanner.workouts === 1 ? 'workout' : 'workouts'} ({quarterBanner.percent}%)
+            </span>
+          </div>
+          <div className="wrapped-today-actions">
+            <button
+              type="button"
+              className="btn-primary wrapped-today-open-btn"
+              onClick={onOpenQuarterCheckIn}
+            >
+              Open
+            </button>
+            {onDismissQuarterCheckIn && (
+              <button
+                type="button"
+                className="btn-text-link wrapped-today-dismiss-btn"
+                onClick={onDismissQuarterCheckIn}
                 title="Hide from Today (still available in Settings)"
               >
                 Dismiss
